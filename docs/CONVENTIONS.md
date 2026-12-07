@@ -148,3 +148,5 @@ Roles are **not enforced** yet. Until auth exists, the placeholder user comes fr
 - Tests: `php artisan test`. Add every new GET screen to `tests/Feature/PageRenderTest.php` (and remove it from the
   placeholder list); a change to a component needs its check in `tests/Feature/ComponentRenderTest.php`.
 - Commits: imperative mood, prefixed with the module, e.g. `Sales: add returns screen`.
+- Docs: after every change, update the team docs listed in `README.md` (checklist status and ticks, briefing,
+  this file) and post a short "Docs updated" note in the team chat.
