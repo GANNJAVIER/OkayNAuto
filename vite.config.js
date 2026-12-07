@@ -9,9 +9,9 @@ export default defineConfig({
                 'resources/scss/app.scss',
                 'resources/js/app.js',
 
-                // Page-specific entry points (loaded with @vite inside @push('scripts'))
-                'resources/js/pages/sales-pos.js',
-                'resources/js/pages/purchase-order-form.js',
+                // Page-specific entry points: add one per page script,
+                // e.g. 'resources/js/pages/sales-pos.js', then load it in the
+                // view with @push('scripts') @vite('resources/js/pages/sales-pos.js') @endpush
             ],
             refresh: true,
         }),

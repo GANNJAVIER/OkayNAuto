@@ -4,9 +4,9 @@
 |--------------------------------------------------------------------------
 | OkayNAuto store settings
 |--------------------------------------------------------------------------
-| Business information printed on receipts and Statements of Account,
-| plus billing rules from the client interview. These will move to the
-| System Administration > Settings screen once the database is in place.
+| Business information shown in the app (footer, receipts, statements).
+| These will move to the System Administration > Settings screen once the
+| database is in place.
 */
 
 return [
@@ -22,13 +22,6 @@ return [
     'currency' => [
         'code' => 'PHP',
         'symbol' => '₱',
-    ],
-
-    'billing' => [
-        // Monthly cutoff is the last day of each month.
-        'cutoff' => 'end_of_month',
-        // Payment is generally due 7–15 days after cutoff.
-        'due_days_after_cutoff' => 15,
     ],
 
     // Placeholder signed-in user for frontend-first development (no auth yet).

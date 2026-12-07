@@ -1,7 +1,20 @@
 # OkayNAuto: coding conventions
 
 These rules keep the eight modules consistent while several people build screens in parallel.
-When in doubt, copy the pattern of an existing module (Inventory → Products is the reference).
+When in doubt, copy the pattern of the Dashboard module (route → controller → service → view), which is the reference.
+
+## 0. Module status and ownership
+
+| Module | Status |
+|---|---|
+| Dashboard | Built (sample data) |
+| Login | Built (stub: any username/password signs in) |
+| Reusable components, layouts, sidebar | Built |
+| Inventory, Purchasing, Suppliers, Sales, Customers & Billing, Reports, Administration | **Placeholder**: each sidebar link opens a "not built yet" page |
+
+Placeholders live in `routes/modules/<module>.php` as `Route::view(..., 'coming-soon', ...)` lines. To build a screen,
+replace its line with a controller route **with the same URL and route name**. The sidebar, top bar and dashboard link
+to those names, so nothing else needs to change.
 
 ## 1. Development phases
 
@@ -20,24 +33,25 @@ Views and controllers should **not** need rewriting in phase 2. That is why:
 
 ```
 app/
-  Enums/                    Role, PaymentType, PaymentTerm, PurchaseOrderStatus, SaleStatus, BalanceStatus, StockMovementType
-  Http/Controllers/<Module>/  one folder per module (Inventory, Purchasing, Supplier, Sales, Billing, Report, Admin)
-  Services/<Module>/        business logic + data access (sample data for now)
+  Enums/                    Role, PaymentType, BalanceStatus (add your module's statuses here)
+  Http/Controllers/         DashboardController, Auth/LoginController; add <Module>/ folders (Inventory, Purchasing, …)
+  Services/<Module>/        business logic + data access (Dashboard/DashboardService holds sample data for now)
   Support/                  Navigation (sidebar menu), Format (money/date), SampleData (phase 1 only)
   View/Components/          class-based Blade components (Sidebar)
-config/okaynauto.php        store info, currency, billing rules, demo user
+config/okaynauto.php        store info, currency, demo user
 routes/web.php              guest routes + includes routes/modules/*.php
 routes/modules/<module>.php one route file per module
 resources/
   scss/                     abstracts/ → Bootstrap → base/ → layout/ → components/ → pages/ → _print
   js/app.js                 global entry (Bootstrap, charts, confirm, password toggle)
   js/components/            reusable behaviours, auto-initialised from data-* attributes
-  js/pages/                 page-specific entries, loaded with @vite inside @push('scripts')
+  js/pages/                 page-specific entries (create when needed; register in vite.config.js), loaded with @vite inside @push('scripts')
   js/utils/                 helpers (formatPeso)
   views/layouts/            app (sidebar shell), guest (login)
   views/partials/           topbar, flash
   views/components/         x-page-header, x-card, x-stat-card, x-data-table, x-status-badge, x-modal,
                             x-chart, x-filter-bar, x-money, x-empty-state, x-form.input/select/textarea
+  views/coming-soon.blade.php  placeholder page for modules not built yet
   views/<module>/<resource>/  index, create, edit, show, _form
 public/images/logo.png
 ```
@@ -131,5 +145,6 @@ Roles are **not enforced** yet. Until auth exists, the placeholder user comes fr
 
 - PHP: PSR-12 via Laravel Pint. Run `vendor/bin/pint` before committing.
 - Editor: `.editorconfig` (4 spaces for PHP/Blade, 2 for JS/SCSS/JSON/YAML).
-- Tests: `php artisan test`. `tests/Feature/PageRenderTest.php` must list every new GET screen.
+- Tests: `php artisan test`. Add every new GET screen to `tests/Feature/PageRenderTest.php` (and remove it from the
+  placeholder list); a change to a component needs its check in `tests/Feature/ComponentRenderTest.php`.
 - Commits: imperative mood, prefixed with the module, e.g. `Sales: add returns screen`.

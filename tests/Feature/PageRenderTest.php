@@ -6,36 +6,26 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 /**
- * Frontend-first smoke test: every screen renders without a database.
+ * Frontend-first smoke test: the screens render without a database.
  */
 class PageRenderTest extends TestCase
 {
-    /**
-     * @return array<string, array{0: string}>
-     */
-    public static function pages(): array
+    public function test_login_page_renders(): void
     {
-        $uris = [
-            '/login', '/dashboard',
-            '/inventory/products', '/inventory/products/create', '/inventory/products/1', '/inventory/products/1/edit',
-            '/inventory/categories', '/inventory/stock-movements', '/inventory/stock-counts', '/inventory/stock-counts/create',
-            '/purchasing/purchase-orders', '/purchasing/purchase-orders/create', '/purchasing/purchase-orders/31',
-            '/purchasing/deliveries', '/purchasing/deliveries/create', '/purchasing/supplier-returns',
-            '/suppliers', '/suppliers/create', '/suppliers/1', '/suppliers/1/edit', '/suppliers/payables',
-            '/sales', '/sales/create', '/sales/142', '/sales/returns',
-            '/billing/customers', '/billing/customers/create', '/billing/customers/1', '/billing/customers/1/edit',
-            '/billing/statements', '/billing/statements/12', '/billing/payments',
-            '/reports', '/reports/inventory', '/reports/sales',
-            '/admin/users', '/admin/users/create', '/admin/roles', '/admin/audit-logs', '/admin/backups', '/admin/settings',
-        ];
-
-        return array_combine($uris, array_map(fn ($uri) => [$uri], $uris));
+        $this->withoutVite()->get('/login')
+            ->assertOk()
+            ->assertSee('Sign in');
     }
 
-    #[DataProvider('pages')]
-    public function test_page_renders(string $uri): void
+    public function test_login_requires_username_and_password(): void
     {
-        $this->withoutVite()->get($uri)->assertOk();
+        $this->post('/login')->assertSessionHasErrors(['username', 'password']);
+    }
+
+    public function test_login_stub_goes_to_dashboard(): void
+    {
+        $this->post('/login', ['username' => 'owner', 'password' => 'anything'])
+            ->assertRedirect(route('dashboard'));
     }
 
     public function test_root_redirects_to_dashboard(): void
@@ -43,15 +33,47 @@ class PageRenderTest extends TestCase
         $this->get('/')->assertRedirect('/dashboard');
     }
 
-    public function test_unknown_record_returns_not_found(): void
+    public function test_dashboard_renders_every_section(): void
     {
-        $this->withoutVite()->get('/inventory/products/999')->assertNotFound();
+        $this->withoutVite()->get('/dashboard')
+            ->assertOk()
+            ->assertSeeInOrder([
+                "Today's sales", '₱6,590.00', '6 transactions',
+                'Sales, last 7 days', 'Receivables aging',
+                'Best-selling products', 'Low-stock items',
+                'Recent transactions', 'Supplier payments due', 'Recent deliveries',
+            ]);
     }
 
-    public function test_write_actions_redirect_with_pending_notice(): void
+    /**
+     * Placeholder screens of the other modules, linked from the sidebar and dashboard.
+     *
+     * @return array<string, array{0: string}>
+     */
+    public static function placeholderPages(): array
     {
-        $this->post('/inventory/products')
-            ->assertRedirect(route('inventory.products.index'))
-            ->assertSessionHas('info');
+        $uris = [
+            '/inventory/products', '/inventory/products/3', '/inventory/categories', '/inventory/stock-movements', '/inventory/stock-counts',
+            '/purchasing/purchase-orders', '/purchasing/purchase-orders/create', '/purchasing/deliveries', '/purchasing/supplier-returns',
+            '/suppliers', '/suppliers/payables',
+            '/sales', '/sales/create', '/sales/returns', '/sales/148',
+            '/billing/customers', '/billing/statements', '/billing/payments',
+            '/reports', '/reports/sales',
+            '/admin/users', '/admin/roles', '/admin/audit-logs', '/admin/backups', '/admin/settings',
+        ];
+
+        return array_combine($uris, array_map(fn ($uri) => [$uri], $uris));
+    }
+
+    #[DataProvider('placeholderPages')]
+    public function test_placeholder_page_renders(string $uri): void
+    {
+        $file = 'routes/modules/'.strtok(ltrim($uri, '/'), '/').'.php';
+
+        $this->assertFileExists(base_path($file));
+        $this->withoutVite()->get($uri)
+            ->assertOk()
+            ->assertSee('This screen is not built yet')
+            ->assertSee($file);
     }
 }

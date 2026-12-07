@@ -1,18 +1,15 @@
 <?php
 
-use App\Http\Controllers\Purchasing\DeliveryController;
-use App\Http\Controllers\Purchasing\PurchaseOrderController;
-use App\Http\Controllers\Purchasing\SupplierReturnController;
 use Illuminate\Support\Facades\Route;
 
 // 03 / Purchasing Management
+// PLACEHOLDER routes: the Purchasing team replaces each Route::view() with its
+// controller route, keeping the same URL and route name.
 Route::prefix('purchasing')->name('purchasing.')->group(function () {
-    Route::resource('purchase-orders', PurchaseOrderController::class)
-        ->only(['index', 'create', 'store', 'show'])
-        ->names('orders')
-        ->parameters(['purchase-orders' => 'order']);
-    Route::resource('deliveries', DeliveryController::class)->only(['index', 'create', 'store']);
-    Route::resource('supplier-returns', SupplierReturnController::class)
-        ->only(['index', 'store'])
-        ->names('returns');
+    $module = ['module' => 'Purchasing'];
+
+    Route::view('/purchase-orders', 'coming-soon', $module + ['page' => 'Purchase orders'])->name('orders.index');
+    Route::view('/purchase-orders/create', 'coming-soon', $module + ['page' => 'New purchase order'])->name('orders.create');
+    Route::view('/deliveries', 'coming-soon', $module + ['page' => 'Deliveries'])->name('deliveries.index');
+    Route::view('/supplier-returns', 'coming-soon', $module + ['page' => 'Supplier returns'])->name('returns.index');
 });
