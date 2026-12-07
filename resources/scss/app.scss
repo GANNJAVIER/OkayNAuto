@@ -1,0 +1,24 @@
+// ==========================================================================
+// OkayNAuto: main stylesheet
+// Order: abstracts → Bootstrap → base → layout → components → pages → print
+// ==========================================================================
+
+@import 'abstracts/variables';
+@import 'bootstrap/scss/bootstrap';
+@import 'abstracts/tokens';
+
+@import 'base/base';
+
+@import 'layout/app-shell';
+@import 'layout/sidebar';
+@import 'layout/topbar';
+
+@import 'components/cards';
+@import 'components/tables';
+@import 'components/forms';
+
+@import 'pages/auth';
+@import 'pages/pos';
+@import 'pages/statement';
+
+@import 'print';

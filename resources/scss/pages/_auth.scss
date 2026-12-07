@@ -1,0 +1,68 @@
+// Login page (ported from loginfolder/style.css)
+.ona-auth {
+  background: #fff;
+}
+
+.ona-auth__brand {
+  position: relative;
+  gap: 2rem;
+  background: radial-gradient(circle at 100% 100%, rgba($ona-cyan, 0.18), transparent 40%), $ona-navy;
+  color: #fff;
+  overflow: hidden;
+
+  &::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    width: 3px;
+    background: linear-gradient(to bottom, transparent, $ona-cyan, transparent);
+    opacity: 0.6;
+  }
+
+  h1 {
+    max-width: 14ch;
+    font-size: clamp(1.6rem, 2.4vw, 2.2rem);
+    font-weight: 700;
+    line-height: 1.2;
+    letter-spacing: -0.02em;
+  }
+
+  p {
+    margin-top: 0.75rem;
+    color: #cbd5e1;
+  }
+
+  @include media-breakpoint-down(md) {
+    border-bottom: 3px solid $ona-cyan;
+
+    &::after {
+      display: none;
+    }
+  }
+}
+
+.ona-auth__logo {
+  height: 96px;
+  width: auto;
+  mix-blend-mode: lighten;
+
+  @include media-breakpoint-down(md) {
+    height: 44px;
+  }
+}
+
+.ona-auth__form {
+  max-width: 360px;
+
+  h2 {
+    font-size: 1.75rem;
+    letter-spacing: -0.02em;
+  }
+}
+
+.ona-auth__foot {
+  color: #94a3b8;
+  font-size: 0.75rem;
+}

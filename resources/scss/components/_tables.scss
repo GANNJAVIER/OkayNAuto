@@ -1,0 +1,23 @@
+.ona-table {
+  margin-bottom: 0;
+
+  thead th {
+    background: $ona-slate-50;
+    color: $ona-muted;
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+
+  td {
+    vertical-align: middle;
+  }
+
+  .ona-num {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+}

@@ -1,0 +1,19 @@
+// Point-of-sale screen (sales/create)
+.ona-pos-products {
+  max-height: 520px;
+  overflow-y: auto;
+}
+
+.ona-pos-product {
+  cursor: pointer;
+
+  &:hover {
+    background: $ona-slate-100;
+  }
+}
+
+.ona-pos-total {
+  font-size: 1.75rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}

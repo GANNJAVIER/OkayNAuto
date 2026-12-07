@@ -1,0 +1,25 @@
+.ona-topbar {
+  position: sticky;
+  top: 0;
+  z-index: $zindex-sticky;
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  height: $ona-topbar-height;
+  padding: 0 1.5rem;
+  background: #fff;
+  border-bottom: 1px solid $ona-line;
+}
+
+.ona-avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: $ona-navy;
+  color: #fff;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
