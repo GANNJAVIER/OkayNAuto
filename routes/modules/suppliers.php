@@ -1,12 +1,13 @@
 <?php
 
-use App\Http\Controllers\Supplier\PayableController;
-use App\Http\Controllers\Supplier\SupplierController;
 use Illuminate\Support\Facades\Route;
 
 // 04 / Supplier Management
-// Fixed paths (payables) are registered before the {supplier} wildcard.
-Route::get('/suppliers/payables', [PayableController::class, 'index'])->name('suppliers.payables.index');
-Route::post('/suppliers/payables/{payable}/pay', [PayableController::class, 'pay'])->name('suppliers.payables.pay');
+// PLACEHOLDER routes: the Suppliers team replaces each Route::view() with its
+// controller route, keeping the same URL and route name.
+Route::prefix('suppliers')->name('suppliers.')->group(function () {
+    $module = ['module' => 'Suppliers'];
 
-Route::resource('suppliers', SupplierController::class)->except('destroy');
+    Route::view('/', 'coming-soon', $module + ['page' => 'Supplier list'])->name('index');
+    Route::view('/payables', 'coming-soon', $module + ['page' => 'Accounts payable'])->name('payables.index');
+});

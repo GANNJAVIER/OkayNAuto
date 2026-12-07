@@ -1,20 +1,16 @@
 <?php
 
-use App\Http\Controllers\Admin\AuditLogController;
-use App\Http\Controllers\Admin\BackupController;
-use App\Http\Controllers\Admin\RoleController;
-use App\Http\Controllers\Admin\SettingController;
-use App\Http\Controllers\Admin\UserController;
 use Illuminate\Support\Facades\Route;
 
-// 08 / System Administration (Owner only once roles are enforced)
+// 08 / System Administration
+// PLACEHOLDER routes: the Administration team replaces each Route::view() with
+// its controller route, keeping the same URL and route name.
 Route::prefix('admin')->name('admin.')->group(function () {
-    Route::resource('users', UserController::class)->only(['index', 'create', 'store']);
-    Route::get('/roles', [RoleController::class, 'index'])->name('roles.index');
-    Route::get('/audit-logs', [AuditLogController::class, 'index'])->name('audit-logs.index');
-    Route::get('/backups', [BackupController::class, 'index'])->name('backups.index');
-    Route::post('/backups', [BackupController::class, 'store'])->name('backups.store');
-    Route::post('/backups/restore', [BackupController::class, 'restore'])->name('backups.restore');
-    Route::get('/settings', [SettingController::class, 'index'])->name('settings.index');
-    Route::put('/settings', [SettingController::class, 'update'])->name('settings.update');
+    $module = ['module' => 'Administration'];
+
+    Route::view('/users', 'coming-soon', $module + ['page' => 'Users'])->name('users.index');
+    Route::view('/roles', 'coming-soon', $module + ['page' => 'Roles & permissions'])->name('roles.index');
+    Route::view('/audit-logs', 'coming-soon', $module + ['page' => 'Audit trail'])->name('audit-logs.index');
+    Route::view('/backups', 'coming-soon', $module + ['page' => 'Backup & restore'])->name('backups.index');
+    Route::view('/settings', 'coming-soon', $module + ['page' => 'Settings'])->name('settings.index');
 });

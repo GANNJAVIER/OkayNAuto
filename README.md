@@ -4,21 +4,23 @@
 
 A locally deployed web system for a single store. Stack: **Laravel 13 · PostgreSQL · Blade · Bootstrap 5 · JavaScript · Chart.js** (bundled with Vite).
 
-> **Status: frontend-first phase.** Every screen is built and navigable with sample data.
-> Forms post to real routes but nothing is saved yet. No database is required to run the app.
+> **Status: frontend-first phase.** The dashboard, login page and reusable components are built with sample data.
+> The other seven modules are placeholders, each owned by its own team. No database is required to run the app.
 
 ## Modules
 
-| # | Module | Screens |
+| # | Module | Status |
 |---|---|---|
-| 1 | Dashboard | KPIs, 7-day sales, receivables aging, best sellers, low stock, payables due, recent deliveries |
-| 2 | Inventory | Products (with unit conversions and pricing), categories, stock movements, physical counts |
-| 3 | Purchasing | Purchase orders, delivery receiving (partial/rejected), supplier returns |
-| 4 | Suppliers | Supplier list, cost comparison, supplier profile, accounts payable |
-| 5 | Sales | Point of sale (cash/credit, pending items), sales history, receipt, returns & exchanges |
-| 6 | Customers & Billing | Trusted customers, Statements of Account (printable), customer payments |
-| 7 | Reports | Inventory, purchasing, supplier, sales & profit, receivables, billing |
-| 8 | Administration | Users, roles & permissions, audit trail, backup & restore, settings |
+| 1 | Dashboard | Built: sales and transaction totals, 7-day sales chart, receivables aging, best sellers, low stock, recent transactions, supplier payments due, recent deliveries |
+| – | Login | Built: any username and password signs in (stub) |
+| – | Reusable components | Built: layouts, sidebar, top bar, `x-page-header`, `x-card`, `x-stat-card`, `x-data-table`, `x-status-badge`, `x-modal`, `x-chart`, `x-filter-bar`, `x-money`, `x-empty-state`, `x-form.*` |
+| 2 | Inventory | Placeholder |
+| 3 | Purchasing | Placeholder |
+| 4 | Suppliers | Placeholder |
+| 5 | Sales | Placeholder |
+| 6 | Customers & Billing | Placeholder |
+| 7 | Reports | Placeholder |
+| 8 | Administration | Placeholder |
 
 ## Requirements
 
