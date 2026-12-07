@@ -51,6 +51,14 @@ php artisan test
 vendor/bin/pint
 ```
 
+## Team docs
+
+- [OkayNAuto Module Checklist and Status](https://claude.ai/artifact/8BdSTDh9u54w3uMWbY8nba): owners, status and checklists per module
+- [OkayNAuto Team Briefing: Project Setup and Status](https://claude.ai/artifact/TPEx3hBtCsBq6fmDwvA6nm): setup, known errors, where files are
+
+**After every change, update the docs** (tick your checklist items, set your module's status, update this README or
+`docs/CONVENTIONS.md` if the structure changed) and tell the team in chat what changed.
+
 ## Project conventions
 
 See **[docs/CONVENTIONS.md](docs/CONVENTIONS.md)** for the folder layout, naming rules, reusable Blade components and the
