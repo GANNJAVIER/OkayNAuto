@@ -1,0 +1,121 @@
+<?php
+
+namespace App\Support;
+
+use App\Enums\Role;
+
+/**
+ * Single source of truth for the sidebar menu.
+ *
+ * Each module has a label, a Bootstrap Icons name, the roles allowed to
+ * see it, and either a route (single link) or a list of child links.
+ * "active" is a route-name pattern passed to request()->routeIs().
+ */
+class Navigation
+{
+    /**
+     * @return array<int, array<string, mixed>>
+     */
+    public static function modules(): array
+    {
+        $all = Role::cases();
+
+        return [
+            [
+                'label' => 'Dashboard',
+                'icon' => 'speedometer2',
+                'route' => 'dashboard',
+                'active' => 'dashboard',
+                'roles' => $all,
+            ],
+            [
+                'label' => 'Inventory',
+                'icon' => 'box-seam',
+                'active' => 'inventory.*',
+                'roles' => $all,
+                'children' => [
+                    ['label' => 'Products', 'route' => 'inventory.products.index', 'active' => 'inventory.products.*'],
+                    ['label' => 'Categories', 'route' => 'inventory.categories.index', 'active' => 'inventory.categories.*'],
+                    ['label' => 'Stock Movements', 'route' => 'inventory.movements.index', 'active' => 'inventory.movements.*'],
+                    ['label' => 'Physical Counts', 'route' => 'inventory.counts.index', 'active' => 'inventory.counts.*'],
+                ],
+            ],
+            [
+                'label' => 'Purchasing',
+                'icon' => 'cart-plus',
+                'active' => 'purchasing.*',
+                'roles' => [Role::Owner, Role::InventoryBilling],
+                'children' => [
+                    ['label' => 'Purchase Orders', 'route' => 'purchasing.orders.index', 'active' => 'purchasing.orders.*'],
+                    ['label' => 'Deliveries', 'route' => 'purchasing.deliveries.index', 'active' => 'purchasing.deliveries.*'],
+                    ['label' => 'Supplier Returns', 'route' => 'purchasing.returns.index', 'active' => 'purchasing.returns.*'],
+                ],
+            ],
+            [
+                'label' => 'Suppliers',
+                'icon' => 'truck',
+                'active' => 'suppliers.*',
+                'roles' => [Role::Owner, Role::InventoryBilling],
+                'children' => [
+                    ['label' => 'Supplier List', 'route' => 'suppliers.index', 'active' => ['suppliers.index', 'suppliers.create', 'suppliers.show', 'suppliers.edit']],
+                    ['label' => 'Accounts Payable', 'route' => 'suppliers.payables.index', 'active' => 'suppliers.payables.*'],
+                ],
+            ],
+            [
+                'label' => 'Sales',
+                'icon' => 'receipt',
+                'active' => 'sales.*',
+                'roles' => [Role::Owner, Role::Cashier],
+                'children' => [
+                    ['label' => 'New Sale', 'route' => 'sales.create', 'active' => 'sales.create'],
+                    ['label' => 'Sales History', 'route' => 'sales.index', 'active' => ['sales.index', 'sales.show']],
+                    ['label' => 'Returns & Exchanges', 'route' => 'sales.returns.index', 'active' => 'sales.returns.*'],
+                ],
+            ],
+            [
+                'label' => 'Customers & Billing',
+                'icon' => 'people',
+                'active' => 'billing.*',
+                'roles' => [Role::Owner, Role::InventoryBilling],
+                'children' => [
+                    ['label' => 'Customers', 'route' => 'billing.customers.index', 'active' => 'billing.customers.*'],
+                    ['label' => 'Statements of Account', 'route' => 'billing.statements.index', 'active' => 'billing.statements.*'],
+                    ['label' => 'Customer Payments', 'route' => 'billing.payments.index', 'active' => 'billing.payments.*'],
+                ],
+            ],
+            [
+                'label' => 'Reports',
+                'icon' => 'bar-chart-line',
+                'route' => 'reports.index',
+                'active' => 'reports.*',
+                'roles' => [Role::Owner, Role::InventoryBilling],
+            ],
+            [
+                'label' => 'Administration',
+                'icon' => 'shield-lock',
+                'active' => 'admin.*',
+                'roles' => [Role::Owner],
+                'children' => [
+                    ['label' => 'Users', 'route' => 'admin.users.index', 'active' => 'admin.users.*'],
+                    ['label' => 'Roles & Permissions', 'route' => 'admin.roles.index', 'active' => 'admin.roles.*'],
+                    ['label' => 'Audit Trail', 'route' => 'admin.audit-logs.index', 'active' => 'admin.audit-logs.*'],
+                    ['label' => 'Backup & Restore', 'route' => 'admin.backups.index', 'active' => 'admin.backups.*'],
+                    ['label' => 'Settings', 'route' => 'admin.settings.index', 'active' => 'admin.settings.*'],
+                ],
+            ],
+        ];
+    }
+
+    /**
+     * Modules visible to the given role.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    public static function for(Role $role): array
+    {
+        return array_values(array_filter(
+            self::modules(),
+            fn (array $module) => in_array($role, $module['roles'], true),
+        ));
+    }
+}

@@ -1,0 +1,33 @@
+// Brand palette (taken from the logo and the original login page)
+$ona-navy: #041432;
+$ona-navy-700: #0a2149;
+$ona-cyan: #00a8f3;
+$ona-blue: #0d6efd;
+$ona-green: #10b981;
+$ona-slate-50: #f8fafc;
+$ona-slate-100: #f1f5f9;
+$ona-line: #e2e8f0;
+$ona-text: #0f172a;
+$ona-muted: #64748b;
+
+// Layout sizes
+$ona-sidebar-width: 260px;
+$ona-topbar-height: 64px;
+
+// Bootstrap overrides (must come before importing Bootstrap)
+$primary: $ona-blue;
+$info: $ona-cyan;
+$success: $ona-green;
+$body-color: $ona-text;
+$body-bg: $ona-slate-50;
+$border-color: $ona-line;
+$secondary-color: $ona-muted;
+$font-family-sans-serif: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+$font-size-base: 0.9375rem;
+$border-radius: 0.5rem;
+$border-radius-lg: 0.75rem;
+$card-border-color: $ona-line;
+$card-cap-bg: #fff;
+$table-cell-padding-y: 0.65rem;
+$table-cell-padding-x: 0.75rem;
+$enable-shadows: false;

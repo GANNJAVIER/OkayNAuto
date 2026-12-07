@@ -1,0 +1,29 @@
+// Sidebar + main content shell (layouts/app.blade.php)
+.ona-shell {
+  min-height: 100vh;
+}
+
+.ona-main {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+
+  @include media-breakpoint-up(lg) {
+    margin-left: $ona-sidebar-width;
+  }
+}
+
+.ona-content {
+  flex: 1;
+  padding: 1.5rem;
+
+  @include media-breakpoint-up(lg) {
+    padding: 2rem;
+  }
+}
+
+.ona-footer {
+  padding: 1rem 2rem;
+  color: $ona-muted;
+  font-size: 0.75rem;
+}

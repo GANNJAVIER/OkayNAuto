@@ -1,0 +1,28 @@
+// Print: hide the app chrome and print only the document (receipts, SOAs, reports).
+@media print {
+  .ona-sidebar,
+  .ona-topbar,
+  .ona-footer,
+  .ona-page-header .btn,
+  .d-print-none,
+  .alert {
+    display: none !important;
+  }
+
+  .ona-main {
+    margin-left: 0 !important;
+  }
+
+  .ona-content {
+    padding: 0 !important;
+  }
+
+  body {
+    background: #fff;
+  }
+
+  .card {
+    border: 0;
+    box-shadow: none;
+  }
+}

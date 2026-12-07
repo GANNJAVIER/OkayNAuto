@@ -1,0 +1,136 @@
+.ona-sidebar {
+  width: $ona-sidebar-width;
+  // Navy is drawn as an image layer: Bootstrap's .offcanvas-lg forces
+  // background-color to transparent on large screens.
+  background-image:
+    radial-gradient(circle at 100% 100%, rgba($ona-cyan, 0.14), transparent 45%),
+    linear-gradient($ona-navy, $ona-navy);
+  color: #cbd5e1;
+
+  // Fixed on large screens; becomes a Bootstrap offcanvas on small screens.
+  @include media-breakpoint-up(lg) {
+    position: fixed;
+    inset: 0 auto 0 0;
+    z-index: $zindex-fixed;
+    visibility: visible !important;
+    transform: none !important;
+  }
+
+  .offcanvas-body {
+    display: flex;
+    flex-direction: column;
+    padding: 0;
+  }
+}
+
+.ona-sidebar__brand {
+  display: flex;
+  align-items: center;
+  height: $ona-topbar-height;
+  padding: 0 1.25rem;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+
+  img {
+    height: 56px;
+    mix-blend-mode: lighten; // hides the logo's dark background
+  }
+}
+
+.ona-nav {
+  flex: 1;
+  overflow-y: auto;
+  padding: 1rem 0.75rem;
+  list-style: none;
+  margin: 0;
+}
+
+.ona-nav__link {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  width: 100%;
+  padding: 0.55rem 0.75rem;
+  border: 0;
+  border-radius: $border-radius;
+  background: transparent;
+  color: #cbd5e1;
+  font-size: 0.9rem;
+  font-weight: 500;
+  text-align: left;
+  text-decoration: none;
+
+  &:hover {
+    background: rgba(255, 255, 255, 0.06);
+    color: #fff;
+  }
+
+  &.active {
+    background: rgba($ona-cyan, 0.16);
+    color: #fff;
+  }
+
+  .bi {
+    font-size: 1.05rem;
+  }
+
+  .ona-nav__chevron {
+    margin-left: auto;
+    font-size: 0.75rem;
+    transition: transform 0.15s;
+  }
+
+  &[aria-expanded='true'] .ona-nav__chevron {
+    transform: rotate(90deg);
+  }
+}
+
+.ona-nav__sub {
+  list-style: none;
+  margin: 0.15rem 0 0.35rem;
+  padding: 0 0 0 2.4rem;
+
+  a {
+    display: block;
+    padding: 0.4rem 0.75rem;
+    border-radius: $border-radius;
+    color: #94a3b8;
+    font-size: 0.85rem;
+    text-decoration: none;
+
+    &:hover {
+      color: #fff;
+    }
+
+    &.active {
+      color: #fff;
+      background: rgba(255, 255, 255, 0.06);
+    }
+  }
+}
+
+.ona-sidebar__footer {
+  padding: 1rem 1.25rem;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  font-size: 0.75rem;
+}
+
+.ona-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.3rem 0.75rem;
+  border: 1px solid rgba($ona-green, 0.35);
+  border-radius: 999px;
+  background: rgba($ona-green, 0.12);
+  color: #ecfdf5;
+  font-size: 0.75rem;
+  font-weight: 600;
+
+  &__dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: $ona-green;
+    box-shadow: 0 0 0 3px rgba($ona-green, 0.25);
+  }
+}

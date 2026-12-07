@@ -1,0 +1,12 @@
+// CSS custom properties so page scripts and inline charts can read brand colours.
+:root {
+  --ona-navy: #{$ona-navy};
+  --ona-navy-700: #{$ona-navy-700};
+  --ona-cyan: #{$ona-cyan};
+  --ona-blue: #{$ona-blue};
+  --ona-green: #{$ona-green};
+  --ona-line: #{$ona-line};
+  --ona-muted: #{$ona-muted};
+  --ona-sidebar-width: #{$ona-sidebar-width};
+  --ona-topbar-height: #{$ona-topbar-height};
+}

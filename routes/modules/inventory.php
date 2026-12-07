@@ -1,0 +1,19 @@
+<?php
+
+use App\Http\Controllers\Inventory\CategoryController;
+use App\Http\Controllers\Inventory\ProductController;
+use App\Http\Controllers\Inventory\StockCountController;
+use App\Http\Controllers\Inventory\StockMovementController;
+use Illuminate\Support\Facades\Route;
+
+// 02 / Inventory Management
+Route::prefix('inventory')->name('inventory.')->group(function () {
+    Route::resource('products', ProductController::class)->except('destroy');
+    Route::resource('categories', CategoryController::class)->only(['index', 'store']);
+    Route::resource('stock-movements', StockMovementController::class)
+        ->only(['index', 'store'])
+        ->names('movements');
+    Route::resource('stock-counts', StockCountController::class)
+        ->only(['index', 'create', 'store'])
+        ->names('counts');
+});

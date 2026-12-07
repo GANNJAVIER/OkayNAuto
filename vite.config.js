@@ -1,0 +1,33 @@
+import { defineConfig } from 'vite';
+import laravel from 'laravel-vite-plugin';
+
+export default defineConfig({
+    plugins: [
+        laravel({
+            input: [
+                // Global entry points (loaded by every layout)
+                'resources/scss/app.scss',
+                'resources/js/app.js',
+
+                // Page-specific entry points (loaded with @vite inside @push('scripts'))
+                'resources/js/pages/sales-pos.js',
+                'resources/js/pages/purchase-order-form.js',
+            ],
+            refresh: true,
+        }),
+    ],
+    css: {
+        preprocessorOptions: {
+            scss: {
+                // Bootstrap 5.3 still uses @import / global functions internally.
+                quietDeps: true,
+                silenceDeprecations: ['import', 'global-builtin', 'color-functions', 'if-function'],
+            },
+        },
+    },
+    server: {
+        watch: {
+            ignored: ['**/storage/framework/views/**'],
+        },
+    },
+});
