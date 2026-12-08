@@ -58,6 +58,7 @@ class Navigation
                 'roles' => [Role::Owner, Role::InventoryBilling],
                 'children' => [
                     ['label' => 'Supplier List', 'route' => 'suppliers.index', 'active' => ['suppliers.index', 'suppliers.create', 'suppliers.show', 'suppliers.edit']],
+                    ['label' => 'Price Comparison', 'route' => 'suppliers.comparison.index', 'active' => 'suppliers.comparison.*'],
                     ['label' => 'Accounts Payable', 'route' => 'suppliers.payables.index', 'active' => 'suppliers.payables.*'],
                 ],
             ],

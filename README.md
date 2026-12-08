@@ -16,7 +16,7 @@ A locally deployed web system for a single store. Stack: **Laravel 13 · Postgre
 | – | Reusable components | Built: layouts, sidebar, top bar, `x-page-header`, `x-card`, `x-stat-card`, `x-data-table`, `x-status-badge`, `x-modal`, `x-chart`, `x-filter-bar`, `x-money`, `x-empty-state`, `x-form.*` |
 | 2 | Inventory | Placeholder |
 | 3 | Purchasing | Placeholder |
-| 4 | Suppliers | Placeholder |
+| 4 | Suppliers | Built (frontend, sample data): supplier list, add/edit form with agents, supplier details (products, invoices, payments, purchase history), price comparison, accounts payable list and invoice page with record/void payment. Not saved yet |
 | 5 | Sales | Placeholder |
 | 6 | Customers & Billing | Placeholder |
 | 7 | Reports | Placeholder |

@@ -55,7 +55,6 @@ class PageRenderTest extends TestCase
         $uris = [
             '/inventory/products', '/inventory/products/3', '/inventory/categories', '/inventory/stock-movements', '/inventory/stock-counts',
             '/purchasing/purchase-orders', '/purchasing/purchase-orders/create', '/purchasing/deliveries', '/purchasing/supplier-returns',
-            '/suppliers', '/suppliers/payables',
             '/sales', '/sales/create', '/sales/returns', '/sales/148',
             '/billing/customers', '/billing/statements', '/billing/payments',
             '/reports', '/reports/sales',
