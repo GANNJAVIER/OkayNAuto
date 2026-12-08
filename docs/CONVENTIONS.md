@@ -12,7 +12,8 @@ When in doubt, copy the pattern of the Dashboard module (route → controller �
 | Reusable components, layouts, sidebar | Built |
 | Inventory | Built (sample data): Products (list, details, edit; price = cost + markup from `okaynauto.markup_rates`, rounded to the nearest ₱5), Categories (the 22 categories are in `CategoryService::NAMES`), Stock Movements, Physical Counts. Forms answer "not connected yet" |
 | Customers & Billing | Built (sample data): Customers, Statements of Account, Customer Payments. Records in `Services/Billing/Ledger`; rules in section 12 |
-| Purchasing, Suppliers, Sales, Reports, Administration | **Placeholder**: each sidebar link opens a "not built yet" page |
+| Suppliers | Built (sample data): Supplier List, Price Comparison, Accounts Payable. Records in `Services/Suppliers/SupplierService`; forms validate, then answer with `pending()` |
+| Purchasing, Sales, Reports, Administration | **Placeholder**: each sidebar link opens a "not built yet" page |
 
 Placeholders live in `routes/modules/<module>.php` as `Route::view(..., 'coming-soon', ...)` lines. To build a screen,
 replace its line with a controller route **with the same URL and route name**. The sidebar, top bar and dashboard link
@@ -35,9 +36,9 @@ Views and controllers should **not** need rewriting in phase 2. That is why:
 
 ```
 app/
-  Enums/                    Role, PaymentType, BalanceStatus, StockStatus, MovementType, CountStatus, PaymentMethod (add your module's statuses here)
+  Enums/                    Role, PaymentType, BalanceStatus, StockStatus, MovementType, CountStatus, PaymentMethod, PaymentTerm, SupplierStatus (add your module's statuses here)
   Http/Controllers/         DashboardController, Auth/LoginController; add <Module>/ folders (Inventory, Purchasing, …)
-  Services/<Module>/        business logic + data access (Dashboard/DashboardService holds sample data for now)
+  Services/<Module>/        business logic + data access (Dashboard/DashboardService and Suppliers/SupplierService hold sample data for now)
   Support/                  Navigation (sidebar menu), Format (money/date), SampleData (phase 1 only)
   View/Components/          class-based Blade components (Sidebar)
 config/okaynauto.php        store info, currency, demo user
@@ -47,7 +48,7 @@ resources/
   scss/                     abstracts/ → Bootstrap → base/ → layout/ → components/ → pages/ → _print
   js/app.js                 global entry (Bootstrap, charts, confirm, password toggle)
   js/components/            reusable behaviours, auto-initialised from data-* attributes
-  js/pages/                 page-specific entries (create when needed; register in vite.config.js), loaded with @vite inside @push('scripts')
+  js/pages/                 page-specific entries (register in vite.config.js), loaded with @vite inside @push('scripts'); suppliers.js is the example
   js/utils/                 helpers (formatPeso)
   views/layouts/            app (sidebar shell), guest (login)
   views/partials/           topbar, flash
@@ -123,6 +124,10 @@ public/images/logo.png
 - Status badges: `<x-status-badge :status="$enum" />`.
 - Every form has `@csrf`; `PUT` forms add `@method('PUT')`.
 - Never hard-code the store name or currency. Use `config('okaynauto.*')`.
+- List pages show three states: records, empty (with a next step) and a loading error. In phase 1 the Suppliers
+  pages accept `?preview=empty|error` (the "Preview state" menu) so reviewers can see them; remove it in phase 2.
+- Confirmations for destructive or important actions use a modal (see `suppliers/_confirm-modal.blade.php`),
+  and voiding asks for a reason. A form inside a modal posts a hidden `_modal` field so the modal reopens on errors.
 - Cost and profit columns are owner-only. Leave a `{{-- owner only --}}` comment so they are easy to gate in phase 2.
 
 ## 7. Sidebar and roles

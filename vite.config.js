@@ -14,6 +14,7 @@ export default defineConfig({
                 // view with @push('scripts') @vite('resources/js/pages/sales-pos.js') @endpush
                 'resources/js/pages/product-form.js',
                 'resources/js/pages/billing-payment.js',
+                'resources/js/pages/suppliers.js',
             ],
             refresh: true,
         }),

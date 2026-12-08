@@ -376,7 +376,6 @@ class PageRenderTest extends TestCase
     {
         $uris = [
             '/purchasing/purchase-orders', '/purchasing/purchase-orders/create', '/purchasing/deliveries', '/purchasing/supplier-returns',
-            '/suppliers', '/suppliers/payables',
             '/sales', '/sales/create', '/sales/returns', '/sales/148',
             '/reports', '/reports/sales',
             '/admin/users', '/admin/roles', '/admin/audit-logs', '/admin/backups', '/admin/settings',
