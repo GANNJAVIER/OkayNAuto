@@ -96,9 +96,9 @@ class DashboardService
     public function lowStock(): Collection
     {
         return SampleData::collect([
-            ['id' => 8, 'name' => 'Wiper Blade 22"', 'category' => 'Accessories', 'stock' => 0],
+            ['id' => 8, 'name' => 'Wiper Blade 22"', 'category' => 'Wiper Blades', 'stock' => 0],
             ['id' => 5, 'name' => 'Battery NS40 Maintenance-Free', 'category' => 'Batteries', 'stock' => 3],
-            ['id' => 3, 'name' => 'Oil Filter', 'category' => 'Filters', 'stock' => 4],
+            ['id' => 3, 'name' => 'Oil Filter', 'category' => 'Oil Filters', 'stock' => 4],
         ])->filter(fn ($p) => $p->stock <= self::LOW_STOCK_THRESHOLD)->values();
     }
 

@@ -10,7 +10,8 @@ When in doubt, copy the pattern of the Dashboard module (route → controller �
 | Dashboard | Built (sample data) |
 | Login | Built (stub: any username/password signs in) |
 | Reusable components, layouts, sidebar | Built |
-| Inventory, Purchasing, Suppliers, Sales, Customers & Billing, Reports, Administration | **Placeholder**: each sidebar link opens a "not built yet" page |
+| Inventory | Built (sample data): Products (list, details, edit; price = cost + markup from `okaynauto.markup_rates`, rounded to the nearest ₱5), Categories (the 22 categories are in `CategoryService::NAMES`), Stock Movements, Physical Counts. Forms answer "not connected yet" |
+| Purchasing, Suppliers, Sales, Customers & Billing, Reports, Administration | **Placeholder**: each sidebar link opens a "not built yet" page |
 
 Placeholders live in `routes/modules/<module>.php` as `Route::view(..., 'coming-soon', ...)` lines. To build a screen,
 replace its line with a controller route **with the same URL and route name**. The sidebar, top bar and dashboard link
@@ -33,7 +34,7 @@ Views and controllers should **not** need rewriting in phase 2. That is why:
 
 ```
 app/
-  Enums/                    Role, PaymentType, BalanceStatus (add your module's statuses here)
+  Enums/                    Role, PaymentType, BalanceStatus, StockStatus, MovementType, CountStatus (add your module's statuses here)
   Http/Controllers/         DashboardController, Auth/LoginController; add <Module>/ folders (Inventory, Purchasing, …)
   Services/<Module>/        business logic + data access (Dashboard/DashboardService holds sample data for now)
   Support/                  Navigation (sidebar menu), Format (money/date), SampleData (phase 1 only)
@@ -150,3 +151,14 @@ Roles are **not enforced** yet. Until auth exists, the placeholder user comes fr
 - Commits: imperative mood, prefixed with the module, e.g. `Sales: add returns screen`.
 - Docs: after every change, update the team docs listed in `README.md` (checklist status and ticks, briefing,
   this file) and post a short "Docs updated" note in the team chat.
+
+## 11. Prices and costs
+
+- A product's selling price is never typed in: it is **cost + markup** (a percent from `okaynauto.markup_rates`),
+  rounded to the nearest ₱5 by `ProductService::priceFor()`. Use that method everywhere a price is worked out.
+- When a product's cost changes (edited, or a delivery arrives at a new cost) or its markup changes, the selling
+  price changes with it, and a price-history entry is added (date, cost, markup, price, who and why).
+- **Past transactions keep their amounts.** Every sale line stores the `unit_price` and `unit_cost` at the moment
+  of the sale, and every purchase or delivery line stores its `unit_cost`. Receipts, returns, SOAs, profit reports
+  and stock value history read these stored amounts, never the product's current price or cost.
+- A return or exchange refunds the price stored on the original sale line, not today's price.

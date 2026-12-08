@@ -24,6 +24,11 @@ return [
         'symbol' => '₱',
     ],
 
+    // Markup choices (percent added to cost) for a product's selling price:
+    // price = cost + cost × markup ÷ 100, rounded to the nearest ₱5
+    // (see ProductService::priceFor()).
+    'markup_rates' => [5, 10, 15, 20, 25, 30],
+
     // Placeholder signed-in user for frontend-first development (no auth yet).
     'demo_user' => [
         'name' => 'Store Owner',

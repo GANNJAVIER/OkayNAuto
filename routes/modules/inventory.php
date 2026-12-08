@@ -1,17 +1,17 @@
 <?php
 
+use App\Http\Controllers\Inventory\CategoryController;
+use App\Http\Controllers\Inventory\ProductController;
+use App\Http\Controllers\Inventory\StockCountController;
+use App\Http\Controllers\Inventory\StockMovementController;
 use Illuminate\Support\Facades\Route;
 
 // 02 / Inventory Management
-// PLACEHOLDER routes: the Inventory team replaces each Route::view() with its
-// controller route, keeping the same URL and route name (the sidebar, top bar
-// and dashboard link to these names).
+// The sidebar, top bar and dashboard link to these route names: keep them.
 Route::prefix('inventory')->name('inventory.')->group(function () {
-    $module = ['module' => 'Inventory'];
-
-    Route::view('/products', 'coming-soon', $module + ['page' => 'Products'])->name('products.index');
-    Route::view('/products/{product}', 'coming-soon', $module + ['page' => 'Product details'])->name('products.show');
-    Route::view('/categories', 'coming-soon', $module + ['page' => 'Categories'])->name('categories.index');
-    Route::view('/stock-movements', 'coming-soon', $module + ['page' => 'Stock movements'])->name('movements.index');
-    Route::view('/stock-counts', 'coming-soon', $module + ['page' => 'Physical counts'])->name('counts.index');
+    Route::resource('products', ProductController::class)->only(['index', 'show', 'edit', 'update']);
+    Route::resource('categories', CategoryController::class)->only(['index', 'store']);
+    Route::resource('stock-movements', StockMovementController::class)->only(['index', 'store'])->names('movements');
+    Route::resource('stock-counts', StockCountController::class)->only(['index', 'create', 'store', 'show'])
+        ->names('counts')->parameters(['stock-counts' => 'count']);
 });

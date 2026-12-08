@@ -5,7 +5,7 @@
 A locally deployed web system for a single store. Stack: **Laravel 13 · PostgreSQL · Blade · Bootstrap 5 · JavaScript · Chart.js** (bundled with Vite).
 
 > **Status: frontend-first phase.** The dashboard, login page and reusable components are built with sample data.
-> The other seven modules are placeholders, each owned by its own team. No database is required to run the app.
+> Inventory is built too. The other six modules are placeholders, each owned by its own team. No database is required to run the app.
 
 ## Modules
 
@@ -14,7 +14,7 @@ A locally deployed web system for a single store. Stack: **Laravel 13 · Postgre
 | 1 | Dashboard | Built: sales and transaction totals, 7-day sales chart, receivables aging, best sellers, low stock, recent transactions, supplier payments due, recent deliveries |
 | – | Login | Built: any username and password signs in (stub) |
 | – | Reusable components | Built: layouts, sidebar, top bar, `x-page-header`, `x-card`, `x-stat-card`, `x-data-table`, `x-status-badge`, `x-modal`, `x-chart`, `x-filter-bar`, `x-money`, `x-empty-state`, `x-form.*` |
-| 2 | Inventory | Placeholder |
+| 2 | Inventory | Built (sample data): Products list, details with price history, and edit (selling price = cost + a 5–30% markup, rounded to the nearest ₱5; rates in `config/okaynauto.php`), Categories (22 fixed categories with product totals, add form), Stock Movements (history with type, date and search filters; record-movement form), Physical Counts (list, count sheet with variances, new count). Forms are not saved yet |
 | 3 | Purchasing | Placeholder |
 | 4 | Suppliers | Placeholder |
 | 5 | Sales | Placeholder |
