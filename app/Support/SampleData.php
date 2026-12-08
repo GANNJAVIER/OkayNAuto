@@ -17,6 +17,13 @@ use Illuminate\Support\Collection;
 class SampleData
 {
     /**
+     * The "today" the sample data is written around, so due dates, overdue
+     * days and aging stay the same whatever day the app runs. Real data uses
+     * today() instead.
+     */
+    public const TODAY = '2026-12-07';
+
+    /**
      * @param  array<int, array<string, mixed>>  $rows
      */
     public static function collect(array $rows): Collection

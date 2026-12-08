@@ -26,7 +26,7 @@ class AppServiceProvider extends ServiceProvider
     {
         // Numeric IDs for every resource parameter used by the modules.
         Route::patterns(array_fill_keys(
-            ['product', 'order', 'supplier', 'payable', 'sale', 'customer', 'statement'],
+            ['product', 'count', 'payment', 'order', 'supplier', 'payable', 'sale', 'customer', 'statement'],
             '[0-9]+',
         ));
 

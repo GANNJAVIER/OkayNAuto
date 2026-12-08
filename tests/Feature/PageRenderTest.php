@@ -2,6 +2,8 @@
 
 namespace Tests\Feature;
 
+use App\Services\Inventory\CategoryService;
+use App\Services\Inventory\ProductService;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
@@ -45,6 +47,326 @@ class PageRenderTest extends TestCase
             ]);
     }
 
+    public function test_products_list_renders(): void
+    {
+        $this->withoutVite()->get('/inventory/products')
+            ->assertOk()
+            ->assertSeeInOrder(['Products', 'Stock value', 'Low stock', 'Out of stock'])
+            ->assertSee('Engine Oil 10W-40 (1L)')
+            ->assertSee('Wiper Blade 22"')
+            ->assertSeeInOrder(['All categories', 'Air Filters', 'Battery Terminals', 'Tire Sealants', 'Wiper Fluid']);
+    }
+
+    public function test_products_list_filters(): void
+    {
+        $this->withoutVite()->get('/inventory/products?q=filter')
+            ->assertOk()
+            ->assertSee('Oil Filter')
+            ->assertSee('Air Filter')
+            ->assertDontSee('SPK-PLG-IR');
+
+        $this->withoutVite()->get('/inventory/products?status=out')
+            ->assertOk()
+            ->assertSee('Wiper Blade')
+            ->assertDontSee('OIL-1040-1L');
+
+        $this->withoutVite()->get('/inventory/products?category=Oil+Filters')
+            ->assertOk()
+            ->assertSee('FLT-OIL-01')
+            ->assertDontSee('FLT-AIR-02');
+
+        $this->withoutVite()->get('/inventory/products?q=nothing-matches')
+            ->assertOk()
+            ->assertSee('No products match your filters');
+    }
+
+    public function test_product_details_render(): void
+    {
+        $this->withoutVite()->get('/inventory/products/3')
+            ->assertOk()
+            ->assertSeeInOrder(['Oil Filter', 'FLT-OIL-01', 'On hand', 'Low stock', 'Recent stock movements', 'SR-0147', 'DR-0031']);
+    }
+
+    public function test_selling_price_is_cost_plus_markup(): void
+    {
+        $this->assertSame(235.00, ProductService::priceFor(180.00, 30)); // 234.00 → 235
+        $this->assertSame(1315.00, ProductService::priceFor(1050.00, 25)); // 1,312.50 → 1,315 (halfway goes up)
+        $this->assertSame(235.00, ProductService::priceFor(186.00, 25)); // 232.50 → 235 (halves go up)
+        $this->assertSame(100.00, ProductService::priceFor(97.00, 5)); // 101.85 → 100
+        $this->assertSame(105.00, ProductService::priceFor(100.00, 5));
+
+        // Oil Filter: cost 180 + 30% = 234, rounded to 235
+        $this->withoutVite()->get('/inventory/products/3')
+            ->assertOk()
+            ->assertSeeInOrder(['Edit product', 'Selling price', '₱235.00', 'cost + 30%']);
+    }
+
+    public function test_product_details_show_price_history(): void
+    {
+        // Oil Filter: now 180 + 30% = 235; before, 171 + 30% = 222.30 → 220; first, 171 + 25% = 213.75 → 215
+        $this->withoutVite()->get('/inventory/products/3')
+            ->assertOk()
+            ->assertSeeInOrder([
+                'Price history',
+                'Current', 'Cost changed', '₱180.00', '30%', '₱235.00',
+                'Markup changed', '₱171.00', '30%', '₱220.00',
+                'Product added', '₱171.00', '25%', '₱215.00',
+                'future sales only',
+            ]);
+    }
+
+    public function test_product_edit_form_renders(): void
+    {
+        $response = $this->withoutVite()->get('/inventory/products/3/edit')
+            ->assertOk()
+            ->assertSeeInOrder(['Edit Oil Filter', 'Product name', 'SKU / part number', 'Category', 'Pricing', 'Cost', 'Markup on cost', 'Selling price', '₱235.00'])
+            ->assertSee('value="180"', false)
+            ->assertSee('name="_method" value="PUT"', false);
+
+        foreach (config('okaynauto.markup_rates') as $rate) {
+            $response->assertSee("<option value=\"{$rate}\"", false);
+        }
+
+        $this->assertMatchesRegularExpression('/<option value="30"\s+selected>30%/', $response->getContent());
+        $this->withoutVite()->get('/inventory/products/999/edit')->assertNotFound();
+    }
+
+    public function test_product_update_answers_pending(): void
+    {
+        $this->put('/inventory/products/3', ['cost' => 200, 'markup' => 15])
+            ->assertRedirect(route('inventory.products.show', 3))
+            ->assertSessionHas('info');
+    }
+
+    public function test_unknown_product_is_404(): void
+    {
+        $this->withoutVite()->get('/inventory/products/999')->assertNotFound();
+    }
+
+    public function test_categories_list_renders_every_category(): void
+    {
+        $response = $this->withoutVite()->get('/inventory/categories')
+            ->assertOk()
+            ->assertSeeInOrder(['Categories', 'In use', 'Empty', 'Need restocking'])
+            ->assertSee('Add category');
+
+        foreach (CategoryService::NAMES as $name) {
+            $response->assertSee($name);
+        }
+    }
+
+    public function test_categories_search(): void
+    {
+        $this->withoutVite()->get('/inventory/categories?q=filter')
+            ->assertOk()
+            ->assertSee('Cabin Filters')
+            ->assertDontSee('Tire Sealants');
+
+        $this->withoutVite()->get('/inventory/categories?q=nothing-matches')
+            ->assertOk()
+            ->assertSee('No categories match your search');
+    }
+
+    public function test_stock_movements_list_and_filters(): void
+    {
+        $this->withoutVite()->get('/inventory/stock-movements')
+            ->assertOk()
+            ->assertSeeInOrder(['Stock in', 'Stock out', 'Adjustments', 'SR-0148', 'DR-0029'])
+            ->assertSee('Record stock movement');
+
+        $this->withoutVite()->get('/inventory/stock-movements?type=adjustment')
+            ->assertOk()
+            ->assertSee('ADJ-0009')
+            ->assertDontSee('DR-0031');
+
+        $this->withoutVite()->get('/inventory/stock-movements?from=2026-12-06&to=2026-12-06')
+            ->assertOk()
+            ->assertSee('DR-0031')
+            ->assertDontSee('SR-0148');
+
+        $this->withoutVite()->get('/inventory/stock-movements?q=nothing-matches')
+            ->assertOk()
+            ->assertSee('No stock movements match your filters');
+    }
+
+    public function test_physical_counts_list_renders(): void
+    {
+        $this->withoutVite()->get('/inventory/stock-counts')
+            ->assertOk()
+            ->assertSeeInOrder(['Last completed count', 'Dec 03, 2026', 'PC-0013', 'In progress', 'PC-0012', 'PC-0011']);
+    }
+
+    public function test_physical_count_details_show_variances(): void
+    {
+        $this->withoutVite()->get('/inventory/stock-counts/12')
+            ->assertOk()
+            ->assertSeeInOrder(['Physical count PC-0012', 'With variance', '3', 'Count sheet', 'Oil Filter', '-1']);
+
+        $this->withoutVite()->get('/inventory/stock-counts/13')
+            ->assertOk()
+            ->assertSee('Not counted');
+
+        $this->withoutVite()->get('/inventory/stock-counts/999')->assertNotFound();
+    }
+
+    public function test_new_count_sheet_renders_and_filters_by_category(): void
+    {
+        $this->withoutVite()->get('/inventory/stock-counts/create')
+            ->assertOk()
+            ->assertSee('counted[3]', false)
+            ->assertSee('Finish count');
+
+        $this->withoutVite()->get('/inventory/stock-counts/create?category=Batteries')
+            ->assertOk()
+            ->assertSee('BAT-NS40-MF')
+            ->assertDontSee('FLT-OIL-01');
+    }
+
+    public function test_inventory_forms_answer_pending(): void
+    {
+        $this->post('/inventory/categories', ['name' => 'Clutch Kits'])
+            ->assertRedirect(route('inventory.categories.index'))->assertSessionHas('info');
+        $this->post('/inventory/stock-movements', ['product_id' => 3, 'type' => 'adjustment', 'quantity' => -1])
+            ->assertRedirect(route('inventory.movements.index'))->assertSessionHas('info');
+        $this->post('/inventory/stock-counts', ['counted' => [3 => 4]])
+            ->assertRedirect(route('inventory.counts.index'))->assertSessionHas('info');
+    }
+
+    public function test_customers_list_renders_with_totals(): void
+    {
+        $this->withoutVite()->get('/billing/customers')
+            ->assertOk()
+            ->assertSeeInOrder(['Receivables', '₱45,990.00', 'Overdue', '₱22,350.00', 'On credit hold', '1', 'Advances held', '₱2,000.00'])
+            ->assertSeeInOrder(['ABC Company', 'Garcia Hardware', 'Lopez Transport', 'No purchases yet', 'Rizal Trucking', 'Credit hold', 'Santos Auto Repair']);
+    }
+
+    public function test_customers_list_filters(): void
+    {
+        $this->withoutVite()->get('/billing/customers?status=hold')
+            ->assertOk()
+            ->assertSee('Rizal Trucking')
+            ->assertDontSee('ABC Company');
+
+        $this->withoutVite()->get('/billing/customers?q=garcia')
+            ->assertOk()
+            ->assertSee('Garcia Hardware')
+            ->assertDontSee('Santos Auto Repair');
+
+        $this->withoutVite()->get('/billing/customers?q=nothing-matches')
+            ->assertOk()
+            ->assertSee('No customers match your filters');
+    }
+
+    public function test_customer_profile_shows_credit_hold_and_aging(): void
+    {
+        $this->withoutVite()->get('/billing/customers/2')
+            ->assertOk()
+            ->assertSeeInOrder(['Rizal Trucking', 'Credit hold', 'Allow one credit sale', 'Balance', '₱22,350.00', 'Available credit', '₱2,650.00'])
+            ->assertSeeInOrder(['Aging', 'Current', '1–30 days', '₱20,700.00', '31–60 days', '₱0.00', '60+ days', '₱1,650.00'])
+            ->assertSeeInOrder(['Unpaid receipts', 'SR-0118', '30 days overdue', 'SR-0098', 'SR-0071', '61 days overdue'])
+            ->assertSeeInOrder(['Payments', 'OR-0030', 'Paid receipts', 'SR-0050']);
+
+        $this->withoutVite()->get('/billing/customers/1')
+            ->assertOk()
+            ->assertDontSee('Allow one credit sale');
+
+        $this->withoutVite()->get('/billing/customers/999')->assertNotFound();
+    }
+
+    public function test_customer_forms_render(): void
+    {
+        $this->withoutVite()->get('/billing/customers/create')
+            ->assertOk()
+            ->assertSeeInOrder(['Add customer', 'Customer or business name', 'Credit limit', 'Payment terms', 'Billed monthly, due 7 days after month-end', 'Approved by the owner']);
+
+        $this->withoutVite()->get('/billing/customers/1/edit')
+            ->assertOk()
+            ->assertSee('value="ABC Company"', false)
+            ->assertSee('name="_method" value="PUT"', false);
+    }
+
+    public function test_statements_list_final_and_as_of(): void
+    {
+        // Default: last completed month (November 2026), month-end.
+        $this->withoutVite()->get('/billing/statements')
+            ->assertOk()
+            ->assertSeeInOrder(['Month ending Nov 30, 2026', 'ABC Company', 'November 2026', '₱5,200.00', '₱16,300.00', '₱5,200.00', '₱16,300.00'])
+            ->assertSeeInOrder(['Rizal Trucking', 'September – November 2026', 'Includes overdue months'])
+            ->assertDontSee('Lopez Transport');
+
+        $this->withoutVite()->get('/billing/statements?type=as_of&date=2026-12-07')
+            ->assertOk()
+            ->assertSeeInOrder(['As of Dec 07, 2026', 'ABC Company', '₱16,300.00', '₱2,700.00', '₱4,000.00', '₱15,000.00'])
+            ->assertSeeInOrder(['Santos Auto Repair', 'Advance ₱2,000.00']);
+    }
+
+    public function test_statement_is_printable_with_balances(): void
+    {
+        $this->withoutVite()->get('/billing/statements/1?type=final&month=2026-11')
+            ->assertOk()
+            ->assertSeeInOrder([
+                'Statement of account', 'Final (month-end)', 'SOA-001-20261130',
+                'Bill to', 'ABC Company', 'Terms: Billed monthly, due 7 days after month-end',
+                'Previous balance', '₱5,200.00', 'Add: charges', '₱16,300.00', 'Less: payments', '₱5,200.00', 'Outstanding balance', '₱16,300.00',
+                'Please pay by', 'Dec 07, 2026',
+                'Balance brought forward', 'OR-0040', 'SR-0121', 'SR-0130',
+                'Unpaid receipts as of Nov 30, 2026', 'SR-0130', 'SR-0121', 'Aging',
+            ])
+            ->assertSee('window.print()', false);
+
+        $this->withoutVite()->get('/billing/statements/999')->assertNotFound();
+    }
+
+    public function test_payments_list_and_filters(): void
+    {
+        $this->withoutVite()->get('/billing/payments')
+            ->assertOk()
+            ->assertSeeInOrder(['Collected', '₱16,600.00', 'OR-0052', 'SR-0110', '₱2,000.00', 'OR-0048', 'OR-0040', 'OR-0030']);
+
+        $this->withoutVite()->get('/billing/payments?method=check')
+            ->assertOk()
+            ->assertSee('OR-0040')
+            ->assertDontSee('OR-0052');
+
+        $this->withoutVite()->get('/billing/payments?from=2026-12-01')
+            ->assertOk()
+            ->assertSee('OR-0048')
+            ->assertDontSee('OR-0030');
+    }
+
+    public function test_payment_details_show_allocation(): void
+    {
+        $this->withoutVite()->get('/billing/payments/52')
+            ->assertOk()
+            ->assertSeeInOrder(['Payment OR-0052', 'Santos Auto Repair', '₱5,000.00', '₱3,000.00', '₱2,000.00', 'SR-0110']);
+
+        $this->withoutVite()->get('/billing/payments/999')->assertNotFound();
+    }
+
+    public function test_receive_payment_lists_open_receipts_oldest_first(): void
+    {
+        $this->withoutVite()->get('/billing/payments/create')
+            ->assertOk()
+            ->assertSee('Select a customer to see what they owe');
+
+        $this->withoutVite()->get('/billing/payments/create?customer=2')
+            ->assertOk()
+            ->assertSeeInOrder(['Rizal Trucking', '₱22,350.00', 'Amount received', 'Applied to, oldest first', 'SR-0071', 'SR-0098', 'SR-0118', 'Advance'])
+            ->assertSee('data-balance="1650"', false);
+    }
+
+    public function test_billing_forms_answer_pending(): void
+    {
+        $this->post('/billing/customers', ['name' => 'New Co'])
+            ->assertRedirect(route('billing.customers.index'))->assertSessionHas('info');
+        $this->put('/billing/customers/1', ['name' => 'ABC Company'])
+            ->assertRedirect(route('billing.customers.show', 1))->assertSessionHas('info');
+        $this->post('/billing/customers/2/credit-exception')
+            ->assertRedirect(route('billing.customers.show', 2))->assertSessionHas('info');
+        $this->post('/billing/payments', ['customer_id' => 2, 'amount' => 1000])
+            ->assertRedirect(route('billing.payments.index'))->assertSessionHas('info');
+    }
+
     /**
      * Placeholder screens of the other modules, linked from the sidebar and dashboard.
      *
@@ -53,11 +375,9 @@ class PageRenderTest extends TestCase
     public static function placeholderPages(): array
     {
         $uris = [
-            '/inventory/products', '/inventory/products/3', '/inventory/categories', '/inventory/stock-movements', '/inventory/stock-counts',
             '/purchasing/purchase-orders', '/purchasing/purchase-orders/create', '/purchasing/deliveries', '/purchasing/supplier-returns',
             '/suppliers', '/suppliers/payables',
             '/sales', '/sales/create', '/sales/returns', '/sales/148',
-            '/billing/customers', '/billing/statements', '/billing/payments',
             '/reports', '/reports/sales',
             '/admin/users', '/admin/roles', '/admin/audit-logs', '/admin/backups', '/admin/settings',
         ];
