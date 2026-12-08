@@ -4,7 +4,6 @@ namespace App\Services\Dashboard;
 
 use App\Enums\BalanceStatus;
 use App\Enums\PaymentType;
-use App\Services\Billing\CustomerService;
 use App\Support\SampleData;
 use Illuminate\Support\Collection;
 
@@ -23,8 +22,6 @@ class DashboardService
      * yet; configurable thresholds are pending approval.
      */
     public const LOW_STOCK_THRESHOLD = 5;
-
-    public function __construct(private CustomerService $customers) {}
 
     /**
      * Everything the dashboard view needs, keyed by view variable name.
@@ -70,13 +67,16 @@ class DashboardService
     }
 
     /**
-     * Customer receivables by age (doughnut chart), from Customers & Billing.
+     * Customer receivables by age (doughnut chart).
      *
      * @return array{labels: array<int, string>, values: array<int, float>}
      */
     public function receivablesAging(): array
     {
-        return $this->customers->aging();
+        return [
+            'labels' => ['Current', '1–30 days', '31–60 days', '60+ days'],
+            'values' => [23640, 14200, 6500, 1650],
+        ];
     }
 
     public function bestSellers(): Collection
@@ -96,9 +96,9 @@ class DashboardService
     public function lowStock(): Collection
     {
         return SampleData::collect([
-            ['id' => 8, 'name' => 'Wiper Blade 22"', 'category' => 'Wiper Blades', 'stock' => 0],
+            ['id' => 8, 'name' => 'Wiper Blade 22"', 'category' => 'Accessories', 'stock' => 0],
             ['id' => 5, 'name' => 'Battery NS40 Maintenance-Free', 'category' => 'Batteries', 'stock' => 3],
-            ['id' => 3, 'name' => 'Oil Filter', 'category' => 'Oil Filters', 'stock' => 4],
+            ['id' => 3, 'name' => 'Oil Filter', 'category' => 'Filters', 'stock' => 4],
         ])->filter(fn ($p) => $p->stock <= self::LOW_STOCK_THRESHOLD)->values();
     }
 
@@ -119,11 +119,15 @@ class DashboardService
     }
 
     /**
-     * Customer balances (accounts receivable), from Customers & Billing.
+     * Customer balances (accounts receivable).
      */
     public function customerBalances(): Collection
     {
-        return $this->customers->balances();
+        return SampleData::collect([
+            ['customer' => 'ABC Company', 'balance' => 15000.00, 'status' => BalanceStatus::Partial],
+            ['customer' => 'Rizal Trucking', 'balance' => 22350.00, 'status' => BalanceStatus::Overdue],
+            ['customer' => 'Garcia Hardware', 'balance' => 8640.00, 'status' => BalanceStatus::Unpaid],
+        ]);
     }
 
     /**
