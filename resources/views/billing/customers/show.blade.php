@@ -1,0 +1,121 @@
+@extends('layouts.app')
+
+@section('title', $customer->name)
+
+@section('content')
+    <x-page-header :title="$customer->name" :subtitle="$customer->contact_person.' · '.$customer->phone"
+        :breadcrumbs="['Customers & Billing' => null, 'Customers' => route('billing.customers.index'), $customer->name => null]">
+        <a href="{{ route('billing.customers.edit', $customer->id) }}" class="btn btn-outline-secondary"><i class="bi bi-pencil"></i> Edit</a>
+        <a href="{{ route('billing.statements.show', ['customer' => $customer->id, 'type' => 'as_of']) }}" class="btn btn-outline-secondary"><i class="bi bi-file-earmark-text"></i> Statement</a>
+        <a href="{{ route('billing.payments.create', ['customer' => $customer->id]) }}" class="btn btn-primary"><i class="bi bi-cash-coin"></i> Receive payment</a>
+    </x-page-header>
+
+    @if ($customer->credit_hold)
+        <div class="alert alert-warning d-flex flex-wrap align-items-center gap-3">
+            <i class="bi bi-slash-circle fs-4"></i>
+            <div class="flex-grow-1">
+                <strong>Credit hold.</strong> @money($customer->overdue) is overdue (oldest {{ $customer->days_overdue }} days).
+                New credit sales are blocked until it is paid, unless the owner allows an exception.
+            </div>
+            {{-- owner only --}}
+            <form method="POST" action="{{ route('billing.customers.credit-exception', $customer->id) }}"
+                data-confirm="Allow {{ $customer->name }} one more credit sale while overdue?">
+                @csrf
+                <button class="btn btn-sm btn-warning">Allow one credit sale</button>
+            </form>
+        </div>
+    @endif
+
+    <div class="row g-3 mb-4">
+        <div class="col-sm-6 col-xl-3">
+            <x-stat-card label="Balance" :value="\App\Support\Format::money($customer->balance)" icon="receipt" variant="primary"
+                :hint="$customer->open_receipts->count().' unpaid '.Str::plural('receipt', $customer->open_receipts->count())" />
+        </div>
+        <div class="col-sm-6 col-xl-3">
+            <x-stat-card label="Overdue" :value="\App\Support\Format::money($customer->overdue)" icon="exclamation-octagon"
+                :variant="$customer->overdue > 0 ? 'danger' : 'secondary'" :hint="$customer->terms" />
+        </div>
+        <div class="col-sm-6 col-xl-3">
+            <x-stat-card label="Available credit" :value="\App\Support\Format::money($customer->available_credit)" icon="credit-card" variant="success"
+                :hint="'Limit '.\App\Support\Format::money($customer->credit_limit)" />
+        </div>
+        <div class="col-sm-6 col-xl-3">
+            <x-stat-card label="Advance" :value="\App\Support\Format::money($customer->advance)" icon="wallet2" variant="secondary" hint="Paid ahead, for future purchases" />
+        </div>
+    </div>
+
+    <div class="row g-3 mb-3">
+        <div class="col-lg-4">
+            <x-card title="Details" class="h-100">
+                <dl class="row mb-0">
+                    <dt class="col-5 text-secondary fw-normal">Contact</dt><dd class="col-7">{{ $customer->contact_person }}</dd>
+                    <dt class="col-5 text-secondary fw-normal">Phone</dt><dd class="col-7">{{ $customer->phone }}</dd>
+                    <dt class="col-5 text-secondary fw-normal">Address</dt><dd class="col-7">{{ $customer->address }}</dd>
+                    <dt class="col-5 text-secondary fw-normal">Approved</dt><dd class="col-7">@date($customer->approved_on) by {{ $customer->approved_by }}</dd>
+                    <dt class="col-5 text-secondary fw-normal">Status</dt>
+                    <dd class="col-7 mb-0">
+                        @if ($customer->status)<x-status-badge :status="$customer->status" />@else<span class="text-secondary">No purchases yet</span>@endif
+                    </dd>
+                </dl>
+                @if ($customer->notes)
+                    <p class="small text-secondary mt-3 mb-0">{{ $customer->notes }}</p>
+                @endif
+            </x-card>
+        </div>
+        <div class="col-lg-8">
+            <x-card title="Aging" class="h-100">
+                <div class="row text-center g-2">
+                    @foreach ($customer->aging['labels'] as $i => $label)
+                        <div class="col-6 col-md-3">
+                            <div class="small text-secondary">{{ $label }}</div>
+                            <div @class(['fs-5 fw-semibold', 'text-danger' => $i > 0 && $customer->aging['values'][$i] > 0])>@money($customer->aging['values'][$i])</div>
+                        </div>
+                    @endforeach
+                </div>
+                <p class="small text-secondary mb-0 mt-3">Unpaid amounts by days past their due date.</p>
+            </x-card>
+        </div>
+    </div>
+
+    <x-card title="Unpaid receipts" flush class="mb-3">
+        <x-slot:actions><span class="small text-secondary">Payments are applied oldest first</span></x-slot:actions>
+        @include('billing.payments._receipts', ['receipts' => $customer->open_receipts, 'empty' => 'Nothing unpaid'])
+    </x-card>
+
+    <div class="row g-3">
+        <div class="col-lg-7">
+            <x-card title="Payments" flush class="h-100">
+                <x-data-table>
+                    <x-slot:head><th>OR no.</th><th>Date</th><th>Method</th><th class="ona-num">Amount</th><th class="ona-num">Advance</th></x-slot:head>
+                    @forelse ($customer->payments as $payment)
+                        <tr>
+                            <td><a href="{{ route('billing.payments.show', $payment->id) }}">{{ $payment->reference }}</a></td>
+                            <td>@date($payment->date)</td>
+                            <td>{{ $payment->method->label() }}</td>
+                            <td class="ona-num">@money($payment->amount)</td>
+                            <td class="ona-num {{ $payment->advance > 0 ? 'text-success' : 'text-secondary' }}">@money($payment->advance)</td>
+                        </tr>
+                    @empty
+                        <tr><td colspan="5"><x-empty-state title="No payments yet" /></td></tr>
+                    @endforelse
+                </x-data-table>
+            </x-card>
+        </div>
+        <div class="col-lg-5">
+            <x-card title="Paid receipts" flush class="h-100">
+                <x-data-table>
+                    <x-slot:head><th>Receipt</th><th>Date</th><th class="ona-num">Amount</th></x-slot:head>
+                    @forelse ($customer->paid_receipts as $receipt)
+                        <tr>
+                            <td>{{ $receipt->reference }}</td>
+                            <td>@date($receipt->date)</td>
+                            <td class="ona-num">@money($receipt->amount)</td>
+                        </tr>
+                    @empty
+                        <tr><td colspan="3"><x-empty-state title="No fully paid receipts yet" /></td></tr>
+                    @endforelse
+                </x-data-table>
+            </x-card>
+        </div>
+    </div>
+@endsection
