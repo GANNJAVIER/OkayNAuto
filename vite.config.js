@@ -13,6 +13,7 @@ export default defineConfig({
                 // e.g. 'resources/js/pages/sales-pos.js', then load it in the
                 // view with @push('scripts') @vite('resources/js/pages/sales-pos.js') @endpush
                 'resources/js/pages/product-form.js',
+                'resources/js/pages/billing-payment.js',
             ],
             refresh: true,
         }),

@@ -4,6 +4,7 @@ namespace App\Services\Dashboard;
 
 use App\Enums\BalanceStatus;
 use App\Enums\PaymentType;
+use App\Services\Billing\CustomerService;
 use App\Support\SampleData;
 use Illuminate\Support\Collection;
 
@@ -22,6 +23,8 @@ class DashboardService
      * yet; configurable thresholds are pending approval.
      */
     public const LOW_STOCK_THRESHOLD = 5;
+
+    public function __construct(private CustomerService $customers) {}
 
     /**
      * Everything the dashboard view needs, keyed by view variable name.
@@ -67,16 +70,13 @@ class DashboardService
     }
 
     /**
-     * Customer receivables by age (doughnut chart).
+     * Customer receivables by age (doughnut chart), from Customers & Billing.
      *
      * @return array{labels: array<int, string>, values: array<int, float>}
      */
     public function receivablesAging(): array
     {
-        return [
-            'labels' => ['Current', '1–30 days', '31–60 days', '60+ days'],
-            'values' => [23640, 14200, 6500, 1650],
-        ];
+        return $this->customers->aging();
     }
 
     public function bestSellers(): Collection
@@ -119,15 +119,11 @@ class DashboardService
     }
 
     /**
-     * Customer balances (accounts receivable).
+     * Customer balances (accounts receivable), from Customers & Billing.
      */
     public function customerBalances(): Collection
     {
-        return SampleData::collect([
-            ['customer' => 'ABC Company', 'balance' => 15000.00, 'status' => BalanceStatus::Partial],
-            ['customer' => 'Rizal Trucking', 'balance' => 22350.00, 'status' => BalanceStatus::Overdue],
-            ['customer' => 'Garcia Hardware', 'balance' => 8640.00, 'status' => BalanceStatus::Unpaid],
-        ]);
+        return $this->customers->balances();
     }
 
     /**

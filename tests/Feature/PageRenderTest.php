@@ -232,6 +232,141 @@ class PageRenderTest extends TestCase
             ->assertRedirect(route('inventory.counts.index'))->assertSessionHas('info');
     }
 
+    public function test_customers_list_renders_with_totals(): void
+    {
+        $this->withoutVite()->get('/billing/customers')
+            ->assertOk()
+            ->assertSeeInOrder(['Receivables', '₱45,990.00', 'Overdue', '₱22,350.00', 'On credit hold', '1', 'Advances held', '₱2,000.00'])
+            ->assertSeeInOrder(['ABC Company', 'Garcia Hardware', 'Lopez Transport', 'No purchases yet', 'Rizal Trucking', 'Credit hold', 'Santos Auto Repair']);
+    }
+
+    public function test_customers_list_filters(): void
+    {
+        $this->withoutVite()->get('/billing/customers?status=hold')
+            ->assertOk()
+            ->assertSee('Rizal Trucking')
+            ->assertDontSee('ABC Company');
+
+        $this->withoutVite()->get('/billing/customers?q=garcia')
+            ->assertOk()
+            ->assertSee('Garcia Hardware')
+            ->assertDontSee('Santos Auto Repair');
+
+        $this->withoutVite()->get('/billing/customers?q=nothing-matches')
+            ->assertOk()
+            ->assertSee('No customers match your filters');
+    }
+
+    public function test_customer_profile_shows_credit_hold_and_aging(): void
+    {
+        $this->withoutVite()->get('/billing/customers/2')
+            ->assertOk()
+            ->assertSeeInOrder(['Rizal Trucking', 'Credit hold', 'Allow one credit sale', 'Balance', '₱22,350.00', 'Available credit', '₱2,650.00'])
+            ->assertSeeInOrder(['Aging', 'Current', '1–30 days', '₱20,700.00', '31–60 days', '₱0.00', '60+ days', '₱1,650.00'])
+            ->assertSeeInOrder(['Unpaid receipts', 'SR-0118', '30 days overdue', 'SR-0098', 'SR-0071', '61 days overdue'])
+            ->assertSeeInOrder(['Payments', 'OR-0030', 'Paid receipts', 'SR-0050']);
+
+        $this->withoutVite()->get('/billing/customers/1')
+            ->assertOk()
+            ->assertDontSee('Allow one credit sale');
+
+        $this->withoutVite()->get('/billing/customers/999')->assertNotFound();
+    }
+
+    public function test_customer_forms_render(): void
+    {
+        $this->withoutVite()->get('/billing/customers/create')
+            ->assertOk()
+            ->assertSeeInOrder(['Add customer', 'Customer or business name', 'Credit limit', 'Payment terms', 'Billed monthly, due 7 days after month-end', 'Approved by the owner']);
+
+        $this->withoutVite()->get('/billing/customers/1/edit')
+            ->assertOk()
+            ->assertSee('value="ABC Company"', false)
+            ->assertSee('name="_method" value="PUT"', false);
+    }
+
+    public function test_statements_list_final_and_as_of(): void
+    {
+        // Default: last completed month (November 2026), month-end.
+        $this->withoutVite()->get('/billing/statements')
+            ->assertOk()
+            ->assertSeeInOrder(['Month ending Nov 30, 2026', 'ABC Company', 'November 2026', '₱5,200.00', '₱16,300.00', '₱5,200.00', '₱16,300.00'])
+            ->assertSeeInOrder(['Rizal Trucking', 'September – November 2026', 'Includes overdue months'])
+            ->assertDontSee('Lopez Transport');
+
+        $this->withoutVite()->get('/billing/statements?type=as_of&date=2026-12-07')
+            ->assertOk()
+            ->assertSeeInOrder(['As of Dec 07, 2026', 'ABC Company', '₱16,300.00', '₱2,700.00', '₱4,000.00', '₱15,000.00'])
+            ->assertSeeInOrder(['Santos Auto Repair', 'Advance ₱2,000.00']);
+    }
+
+    public function test_statement_is_printable_with_balances(): void
+    {
+        $this->withoutVite()->get('/billing/statements/1?type=final&month=2026-11')
+            ->assertOk()
+            ->assertSeeInOrder([
+                'Statement of account', 'Final (month-end)', 'SOA-001-20261130',
+                'Bill to', 'ABC Company', 'Terms: Billed monthly, due 7 days after month-end',
+                'Previous balance', '₱5,200.00', 'Add: charges', '₱16,300.00', 'Less: payments', '₱5,200.00', 'Outstanding balance', '₱16,300.00',
+                'Please pay by', 'Dec 07, 2026',
+                'Balance brought forward', 'OR-0040', 'SR-0121', 'SR-0130',
+                'Unpaid receipts as of Nov 30, 2026', 'SR-0130', 'SR-0121', 'Aging',
+            ])
+            ->assertSee('window.print()', false);
+
+        $this->withoutVite()->get('/billing/statements/999')->assertNotFound();
+    }
+
+    public function test_payments_list_and_filters(): void
+    {
+        $this->withoutVite()->get('/billing/payments')
+            ->assertOk()
+            ->assertSeeInOrder(['Collected', '₱16,600.00', 'OR-0052', 'SR-0110', '₱2,000.00', 'OR-0048', 'OR-0040', 'OR-0030']);
+
+        $this->withoutVite()->get('/billing/payments?method=check')
+            ->assertOk()
+            ->assertSee('OR-0040')
+            ->assertDontSee('OR-0052');
+
+        $this->withoutVite()->get('/billing/payments?from=2026-12-01')
+            ->assertOk()
+            ->assertSee('OR-0048')
+            ->assertDontSee('OR-0030');
+    }
+
+    public function test_payment_details_show_allocation(): void
+    {
+        $this->withoutVite()->get('/billing/payments/52')
+            ->assertOk()
+            ->assertSeeInOrder(['Payment OR-0052', 'Santos Auto Repair', '₱5,000.00', '₱3,000.00', '₱2,000.00', 'SR-0110']);
+
+        $this->withoutVite()->get('/billing/payments/999')->assertNotFound();
+    }
+
+    public function test_receive_payment_lists_open_receipts_oldest_first(): void
+    {
+        $this->withoutVite()->get('/billing/payments/create')
+            ->assertOk()
+            ->assertSee('Select a customer to see what they owe');
+
+        $this->withoutVite()->get('/billing/payments/create?customer=2')
+            ->assertOk()
+            ->assertSeeInOrder(['Rizal Trucking', '₱22,350.00', 'Amount received', 'Applied to, oldest first', 'SR-0071', 'SR-0098', 'SR-0118', 'Advance'])
+            ->assertSee('data-balance="1650"', false);
+    }
+
+    public function test_billing_forms_answer_pending(): void
+    {
+        $this->post('/billing/customers', ['name' => 'New Co'])
+            ->assertRedirect(route('billing.customers.index'))->assertSessionHas('info');
+        $this->put('/billing/customers/1', ['name' => 'ABC Company'])
+            ->assertRedirect(route('billing.customers.show', 1))->assertSessionHas('info');
+        $this->post('/billing/customers/2/credit-exception')
+            ->assertRedirect(route('billing.customers.show', 2))->assertSessionHas('info');
+        $this->post('/billing/payments', ['customer_id' => 2, 'amount' => 1000])
+            ->assertRedirect(route('billing.payments.index'))->assertSessionHas('info');
+    }
+
     /**
      * Placeholder screens of the other modules, linked from the sidebar and dashboard.
      *
@@ -243,7 +378,6 @@ class PageRenderTest extends TestCase
             '/purchasing/purchase-orders', '/purchasing/purchase-orders/create', '/purchasing/deliveries', '/purchasing/supplier-returns',
             '/suppliers', '/suppliers/payables',
             '/sales', '/sales/create', '/sales/returns', '/sales/148',
-            '/billing/customers', '/billing/statements', '/billing/payments',
             '/reports', '/reports/sales',
             '/admin/users', '/admin/roles', '/admin/audit-logs', '/admin/backups', '/admin/settings',
         ];

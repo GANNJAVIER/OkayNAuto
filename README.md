@@ -5,7 +5,7 @@
 A locally deployed web system for a single store. Stack: **Laravel 13 · PostgreSQL · Blade · Bootstrap 5 · JavaScript · Chart.js** (bundled with Vite).
 
 > **Status: frontend-first phase.** The dashboard, login page and reusable components are built with sample data.
-> Inventory is built too. The other six modules are placeholders, each owned by its own team. No database is required to run the app.
+> Inventory and Customers & Billing are built too. The other five modules are placeholders, each owned by its own team. No database is required to run the app.
 
 ## Modules
 
@@ -18,7 +18,7 @@ A locally deployed web system for a single store. Stack: **Laravel 13 · Postgre
 | 3 | Purchasing | Placeholder |
 | 4 | Suppliers | Placeholder |
 | 5 | Sales | Placeholder |
-| 6 | Customers & Billing | Placeholder |
+| 6 | Customers & Billing | Built (sample data): Customers (list with balances, overdue and credit hold; profile with aging, unpaid receipts and payments; add and edit), Statements of Account (final month-end and as-of, printable), Customer Payments (list, receive payment applied oldest first with advances, payment details). Billing is monthly: the month-end SOA is handed to the customer and due 7 days after the month ends; an unpaid month rolls into the next SOA (e.g. an October – November SOA). The dashboard receivables now come from this module. Forms are not saved yet |
 | 7 | Reports | Placeholder |
 | 8 | Administration | Placeholder |
 

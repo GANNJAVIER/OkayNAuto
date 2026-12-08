@@ -11,7 +11,8 @@ When in doubt, copy the pattern of the Dashboard module (route → controller �
 | Login | Built (stub: any username/password signs in) |
 | Reusable components, layouts, sidebar | Built |
 | Inventory | Built (sample data): Products (list, details, edit; price = cost + markup from `okaynauto.markup_rates`, rounded to the nearest ₱5), Categories (the 22 categories are in `CategoryService::NAMES`), Stock Movements, Physical Counts. Forms answer "not connected yet" |
-| Purchasing, Suppliers, Sales, Customers & Billing, Reports, Administration | **Placeholder**: each sidebar link opens a "not built yet" page |
+| Customers & Billing | Built (sample data): Customers, Statements of Account, Customer Payments. Records in `Services/Billing/Ledger`; rules in section 12 |
+| Purchasing, Suppliers, Sales, Reports, Administration | **Placeholder**: each sidebar link opens a "not built yet" page |
 
 Placeholders live in `routes/modules/<module>.php` as `Route::view(..., 'coming-soon', ...)` lines. To build a screen,
 replace its line with a controller route **with the same URL and route name**. The sidebar, top bar and dashboard link
@@ -34,7 +35,7 @@ Views and controllers should **not** need rewriting in phase 2. That is why:
 
 ```
 app/
-  Enums/                    Role, PaymentType, BalanceStatus, StockStatus, MovementType, CountStatus (add your module's statuses here)
+  Enums/                    Role, PaymentType, BalanceStatus, StockStatus, MovementType, CountStatus, PaymentMethod (add your module's statuses here)
   Http/Controllers/         DashboardController, Auth/LoginController; add <Module>/ folders (Inventory, Purchasing, …)
   Services/<Module>/        business logic + data access (Dashboard/DashboardService holds sample data for now)
   Support/                  Navigation (sidebar menu), Format (money/date), SampleData (phase 1 only)
@@ -162,3 +163,24 @@ Roles are **not enforced** yet. Until auth exists, the placeholder user comes fr
   of the sale, and every purchase or delivery line stores its `unit_cost`. Receipts, returns, SOAs, profit reports
   and stock value history read these stored amounts, never the product's current price or cost.
 - A return or exchange refunds the price stored on the original sale line, not today's price.
+
+## 12. Customer credit and billing
+
+- Only owner-approved (trusted) customers can buy on credit. Each has a credit limit.
+- **Billing is monthly.** Every credit sale a customer makes in a month goes on that month's Statement of Account,
+  which is printed and handed to the customer in person after the month ends. Payment is due
+  `okaynauto.billing_due_days` (7) days after the month ends (November's SOA is due Dec 7), the same for every
+  customer (`Ledger::dueDate()`). A receipt is not overdue before that, however early in the month it was made.
+- A customer with any overdue receipt is on **credit hold**: the Sales screen must block new credit sales for them
+  unless the owner allows an exception (`POST billing/customers/{customer}/credit-exception`).
+- A payment is applied to the customer's **oldest unpaid receipts first** (`Ledger::allocate()`). A partial payment
+  leaves the rest of that receipt unpaid. Whatever is left after every receipt is paid is an **advance**, kept as credit.
+- Aging buckets by days past due: Current, 1–30, 31–60, 60+ (`CustomerService::AGING_BUCKETS`).
+- Statements of Account: **final** is the monthly bill: one completed calendar month, with a "Please pay by" date.
+  **As-of** runs from the start of a month to a chosen day, as a balance check only (not a bill). Both show previous
+  balance, charges, payments, running balance, unpaid receipts and aging.
+- **Unpaid months roll into the next SOA.** A statement starts at the oldest month with a receipt still overdue at
+  its closing date, so October (due Nov 7) left unpaid when November closes gives an **October – November** SOA
+  listing every transaction of both months (`StatementService::coverage()`). A month not yet due is not rolled in.
+- The dashboard's receivables card and aging chart read `CustomerService`, so they always match Billing.
+- Sample data is written around `SampleData::TODAY` (Dec 7, 2026) so due dates and aging don't drift; real data uses today().
