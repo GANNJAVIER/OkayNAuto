@@ -22,7 +22,7 @@
 
         <div class="row g-3">
             <div class="col-sm-6">
-                <x-form.input name="amount" id="payment-amount" label="Amount" type="number" step="0.01" min="0.01" prepend="₱" required data-payment-amount />
+                <x-form.input name="amount" id="payment-amount" label="Amount" type="number" step="0.01" min="0.01" :prepend="config('okaynauto.currency.symbol')" required data-payment-amount />
                 <div class="d-flex justify-content-between align-items-center mb-3 small" style="margin-top: -.75rem">
                     <button type="button" class="btn btn-link btn-sm p-0" data-payment-full>Pay full balance</button>
                     <span class="text-secondary">After: <span class="ona-tabular" data-payment-field="after">—</span></span>

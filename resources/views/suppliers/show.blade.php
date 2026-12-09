@@ -165,6 +165,8 @@
                                             <x-status-badge label="Only supplier" variant="secondary" />
                                         @elseif ($product->is_lowest)
                                             <x-status-badge label="Lowest cost" variant="success" />
+                                        @elseif ($product->difference <= 0)
+                                            <span class="small text-secondary">Supplier inactive</span>
                                         @else
                                             <span class="small text-danger">+@money($product->difference) vs lowest</span>
                                         @endif
@@ -259,13 +261,17 @@
         <form method="POST" action="{{ route('suppliers.products.store', $supplier->id) }}" id="add-product-form" novalidate>
             @csrf
             <input type="hidden" name="_modal" value="add-product">
-            <x-form.select name="product_id" id="add-product-id" label="Product" :options="$productOptions" placeholder="Select a product…" required
-                help="Products already listed for this supplier cannot be added twice." />
-            <x-form.input name="cost" id="add-product-cost" label="Purchase cost per unit" type="number" step="0.01" min="0.01" prepend="₱" required />
+            @if ($productOptions)
+                <x-form.select name="product_id" id="add-product-id" label="Product" :options="$productOptions" placeholder="Select a product…" required
+                    help="Products this supplier already sells are not listed; edit their cost instead." />
+                <x-form.input name="cost" id="add-product-cost" label="Purchase cost per unit" type="number" step="0.01" min="0.01" :prepend="config('okaynauto.currency.symbol')" required />
+            @else
+                <p class="mb-0">{{ $supplier->name }} already sells every product in the catalog. Edit a product's cost from the Products tab instead.</p>
+            @endif
         </form>
         <x-slot:footer>
             <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
-            <button type="submit" form="add-product-form" class="btn btn-primary">Add product</button>
+            <button type="submit" form="add-product-form" class="btn btn-primary" @disabled(! $productOptions)>Add product</button>
         </x-slot:footer>
     </x-modal>
 
@@ -277,7 +283,7 @@
             <input type="hidden" name="_edit_action" value="{{ old('_edit_action') }}" data-edit-cost-field="action">
             <input type="hidden" name="_edit_product" value="{{ old('_edit_product') }}" data-edit-cost-field="product-input">
             <p class="fw-semibold mb-3" data-edit-cost-field="product">{{ old('_edit_product') }}</p>
-            <x-form.input name="new_cost" id="edit-cost-value" label="Purchase cost per unit" type="number" step="0.01" min="0.01" prepend="₱" required
+            <x-form.input name="new_cost" id="edit-cost-value" label="Purchase cost per unit" type="number" step="0.01" min="0.01" :prepend="config('okaynauto.currency.symbol')" required
                 help="Used for new purchase orders. Past orders keep their cost." />
         </form>
         <x-slot:footer>

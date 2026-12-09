@@ -72,6 +72,8 @@
                                     <span class="text-secondary">—</span>
                                 @elseif ($offer->is_lowest)
                                     <x-status-badge label="Lowest" variant="success" />
+                                @elseif ($offer->difference <= 0)
+                                    <span class="small text-secondary">Cannot be ordered</span>
                                 @else
                                     <span class="text-danger">+@money($offer->difference)</span>
                                 @endif

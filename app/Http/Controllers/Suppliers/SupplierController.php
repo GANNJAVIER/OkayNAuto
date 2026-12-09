@@ -50,7 +50,8 @@ class SupplierController extends Controller
 
     public function store(Request $request): RedirectResponse
     {
-        $data = $request->validate($this->rules(), [], $this->attributes());
+        $this->dropBlankAgents($request);
+        $data = $request->validate($this->rules(), $this->messages(), $this->attributes());
 
         return $this->pending('suppliers.index')
             ->with('success', "Supplier \"{$data['name']}\" added.");
@@ -58,9 +59,15 @@ class SupplierController extends Controller
 
     public function show(int $supplier): View
     {
+        $record = $this->findOrFail($supplier);
+
         return view('suppliers.show', [
-            'supplier' => $this->findOrFail($supplier),
-            'productOptions' => $this->suppliers->productOptions(),
+            'supplier' => $record,
+            // Only products this supplier does not sell yet can be added.
+            'productOptions' => array_diff_key(
+                $this->suppliers->productOptions(),
+                $record->products->pluck('product_id')->flip()->all(),
+            ),
         ]);
     }
 
@@ -72,7 +79,8 @@ class SupplierController extends Controller
     public function update(Request $request, int $supplier): RedirectResponse
     {
         $this->findOrFail($supplier);
-        $data = $request->validate($this->rules(), [], $this->attributes());
+        $this->dropBlankAgents($request);
+        $data = $request->validate($this->rules(), $this->messages(), $this->attributes());
 
         return $this->pending('suppliers.show', [$supplier])
             ->with('success', "Changes to \"{$data['name']}\" saved.");
@@ -116,6 +124,28 @@ class SupplierController extends Controller
             'agents.*.messenger' => ['nullable', 'string', 'max:80'],
             'primary_agent' => ['nullable', 'integer'],
         ];
+    }
+
+    /**
+     * Agent rows left empty (only the pre-filled role) are ignored rather
+     * than saved as nameless agents. Keys are kept so errors match the rows.
+     */
+    private function dropBlankAgents(Request $request): void
+    {
+        $agents = array_filter(
+            (array) $request->input('agents', []),
+            fn ($agent) => is_array($agent) && collect($agent)->only(['name', 'phone', 'messenger'])->filter(fn ($v) => trim((string) $v) !== '')->isNotEmpty(),
+        );
+
+        $request->merge(['agents' => $agents]);
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    private function messages(): array
+    {
+        return ['tin.regex' => 'Enter the TIN as 000-000-000-000 (the last part has 3 to 5 digits).'];
     }
 
     /**

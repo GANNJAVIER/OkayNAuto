@@ -105,6 +105,37 @@ class SupplierPagesTest extends TestCase
             ->assertSessionHasErrors(['name', 'payment_term', 'phone', 'email', 'agents.0.name']);
     }
 
+    public function test_tin_format_message(): void
+    {
+        $this->post('/suppliers', ['name' => 'X', 'payment_term' => 'net30', 'phone' => '0917', 'tin' => '12345'])
+            ->assertSessionHasErrors(['tin' => 'Enter the TIN as 000-000-000-000 (the last part has 3 to 5 digits).']);
+    }
+
+    public function test_blank_agent_rows_are_ignored(): void
+    {
+        // A row with only the pre-filled role is dropped, not saved as a nameless agent.
+        $this->post('/suppliers', [
+            'name' => 'New Supplier', 'payment_term' => 'net30', 'phone' => '0917-555-0100',
+            'agents' => [['name' => '', 'role' => 'Sales agent', 'phone' => '', 'messenger' => '']],
+        ])->assertSessionHasNoErrors()->assertRedirect(route('suppliers.index'));
+
+        // A row with a phone but no name still needs the name, under its own index.
+        $this->post('/suppliers', [
+            'name' => 'New Supplier', 'payment_term' => 'net30', 'phone' => '0917-555-0100',
+            'agents' => [['role' => 'Sales agent'], 3 => ['phone' => '0917']],
+        ])->assertSessionHasErrors(['agents.3.name'])->assertSessionDoesntHaveErrors(['agents.0.name']);
+    }
+
+    public function test_add_product_lists_only_products_not_yet_sold(): void
+    {
+        // Bayview (2) sells products 1, 2, 3, 5 and 7.
+        $html = $this->get('/suppliers/2')->assertOk()->getContent();
+        preg_match('/<select id="add-product-id".*?<\/select>/s', $html, $select);
+
+        $this->assertStringNotContainsString('EO-1040-1L', $select[0]);
+        $this->assertStringContainsString('SP-IR-16', $select[0]);
+    }
+
     public function test_supplier_save_is_pending(): void
     {
         $this->post('/suppliers', ['name' => 'New Supplier', 'payment_term' => 'net30', 'phone' => '0917-555-0100'])

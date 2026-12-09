@@ -194,6 +194,8 @@ class SupplierService
 
     /**
      * Each product with every supplier's cost, cheapest first.
+     * "Lowest" is the cheapest cost among active suppliers, since an inactive
+     * supplier cannot be ordered from (all suppliers if none is active).
      *
      * @param  array{q?: ?string, category?: ?string}  $filters
      */
@@ -205,7 +207,8 @@ class SupplierService
         return SampleData::collect($this->productRows())
             ->map(function (object $product) use ($offers, $suppliers) {
                 $productOffers = $offers->where('product_id', $product->id)->sortBy('cost')->values();
-                $lowest = $productOffers->min('cost');
+                $orderable = $productOffers->filter(fn ($offer) => $suppliers[$offer['supplier_id']]['status'] === SupplierStatus::Active);
+                $lowest = ($orderable->isNotEmpty() ? $orderable : $productOffers)->min('cost');
 
                 $product->offers = SampleData::collect($productOffers->map(fn ($offer) => [
                     'supplier_id' => $offer['supplier_id'],
@@ -214,7 +217,7 @@ class SupplierService
                     'payment_term' => $suppliers[$offer['supplier_id']]['payment_term'],
                     'cost' => $offer['cost'],
                     'last_purchased' => $offer['last_purchased'],
-                    'is_lowest' => $offer['cost'] == $lowest,
+                    'is_lowest' => $offer['cost'] == $lowest && ($orderable->isEmpty() || $orderable->contains('supplier_id', $offer['supplier_id'])),
                     'difference' => $offer['cost'] - $lowest,
                 ])->all());
                 $product->lowest = $lowest;
