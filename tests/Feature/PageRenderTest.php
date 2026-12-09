@@ -378,7 +378,6 @@ class PageRenderTest extends TestCase
             '/purchasing/purchase-orders', '/purchasing/purchase-orders/create', '/purchasing/deliveries', '/purchasing/supplier-returns',
             '/sales', '/sales/create', '/sales/returns', '/sales/148',
             '/reports', '/reports/sales',
-            '/admin/users', '/admin/roles', '/admin/audit-logs', '/admin/backups', '/admin/settings',
         ];
 
         return array_combine($uris, array_map(fn ($uri) => [$uri], $uris));

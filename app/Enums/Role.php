@@ -29,4 +29,33 @@ enum Role: string
             self::InventoryBilling => 'Record deliveries, stock counts, billing and payments; prepare SOAs. Owner approval for corrections.',
         };
     }
+
+    /**
+     * Badge colour, used by <x-status-badge :status="$user->role" />.
+     */
+    public function color(): string
+    {
+        return match ($this) {
+            self::Owner => 'primary',
+            self::Cashier => 'info',
+            self::InventoryBilling => 'light',
+        };
+    }
+
+    public function icon(): string
+    {
+        return match ($this) {
+            self::Owner => 'shield-lock',
+            self::Cashier => 'receipt',
+            self::InventoryBilling => 'box-seam',
+        };
+    }
+
+    /**
+     * @return array<string, string> value => label, for <x-form.select>
+     */
+    public static function options(): array
+    {
+        return collect(self::cases())->mapWithKeys(fn (self $role) => [$role->value => $role->label()])->all();
+    }
 }

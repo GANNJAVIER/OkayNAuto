@@ -1,0 +1,251 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Services\Admin\RoleService;
+use Illuminate\Http\UploadedFile;
+use PHPUnit\Framework\Attributes\DataProvider;
+use Tests\TestCase;
+
+/**
+ * Administration (frontend-first): Roles & Permissions, Audit Trail,
+ * Backup & Restore and Settings. Users has its own UserPagesTest.
+ */
+class AdminPagesTest extends TestCase
+{
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->withoutVite();
+    }
+
+    /**
+     * @return array<string, array{0: string, 1: string}>
+     */
+    public static function screens(): array
+    {
+        return [
+            'users' => ['/admin/users', 'Users'],
+            'roles' => ['/admin/roles', 'Permission matrix'],
+            'audit' => ['/admin/audit-logs', 'Voids &amp; rejections'],
+            'backups' => ['/admin/backups', 'Automatic backups'],
+            'settings' => ['/admin/settings', 'Store information'],
+        ];
+    }
+
+    #[DataProvider('screens')]
+    public function test_every_administration_screen_renders_and_is_in_the_sidebar(string $uri, string $text): void
+    {
+        $this->get($uri)->assertOk()->assertSee($text, false)->assertDontSee('This screen is not built yet')
+            ->assertSee(url($uri));
+    }
+
+    // ---- Roles & permissions -------------------------------------------
+
+    public function test_roles_page_shows_cards_and_matrix(): void
+    {
+        $this->get('/admin/roles')
+            ->assertSeeInOrder(['Owner / Admin', 'Always has full access', 'Cashier / Sales', '1 changed from default', 'Inventory / Billing'])
+            ->assertSeeInOrder(['Permission matrix', 'Sales', 'Give discounts', 'Owner approval', 'Administration'])
+            ->assertSee('Maricel Dela Cruz')
+            ->assertSee('(+1 inactive)');
+
+        $this->get('/admin/roles?preview=error')->assertSee("couldn't load the roles and permissions", false);
+    }
+
+    public function test_role_edit_form(): void
+    {
+        $this->get('/admin/roles/cashier/edit')->assertOk()
+            ->assertSeeInOrder(['Edit Cashier / Sales permissions', 'Default', 'Access'])
+            ->assertSee('name="permissions[sales_discount]"', false)
+            ->assertSee('Owner only')
+            ->assertSee('Reset to defaults (1 changed)');
+
+        $this->get('/admin/roles/owner/edit')->assertNotFound();
+        $this->get('/admin/roles/manager/edit')->assertNotFound();
+    }
+
+    public function test_role_update_validates_levels_and_owner_only_permissions(): void
+    {
+        $valid = $this->permissionLevels();
+
+        $this->from('/admin/roles/cashier/edit')
+            ->put('/admin/roles/cashier', ['permissions' => ['inventory_costs' => 'allowed', 'sales_record' => 'maybe'] + $valid])
+            ->assertRedirect('/admin/roles/cashier/edit')
+            ->assertSessionHasErrors(['permissions.inventory_costs', 'permissions.sales_record']);
+
+        $missing = $valid;
+        unset($missing['sales_void']);
+        $this->put('/admin/roles/cashier', ['permissions' => $missing])->assertSessionHasErrors(['permissions.sales_void']);
+
+        $this->put('/admin/roles/cashier', ['permissions' => $valid])
+            ->assertRedirect(route('admin.roles.index'))
+            ->assertSessionHas('success', "Permissions for Cashier / Sales saved. They apply at each user's next sign-in.")
+            ->assertSessionHas('info');
+
+        $this->post('/admin/roles/inventory_billing/reset')->assertRedirect(route('admin.roles.index'))->assertSessionHas('success');
+        $this->put('/admin/roles/owner', ['permissions' => $valid])->assertNotFound();
+    }
+
+    // ---- Audit trail ---------------------------------------------------
+
+    public function test_audit_trail_lists_entries_by_day(): void
+    {
+        $this->get('/admin/audit-logs')
+            ->assertSeeInOrder(['Monday, Dec 07, 2026', 'Credit sale', 'Sunday, Dec 06, 2026', 'Rejected void request', 'Received delivery'])
+            ->assertSee('PAY-0039')
+            ->assertSee('Recorded against the wrong invoice.')
+            ->assertSee('System (automatic)')
+            ->assertSee('Showing 28 entries');
+    }
+
+    public function test_audit_trail_filters(): void
+    {
+        $this->get('/admin/audit-logs?user=4')
+            ->assertSee('Showing entries by')
+            ->assertSee('Prepared month-end statements')
+            ->assertDontSee('Rejected void request');
+
+        $this->get('/admin/audit-logs?user=system')->assertSee('Automatic backup')->assertDontSee('Cash sale');
+        $this->get('/admin/audit-logs?event=voided')->assertSee('SR-0139')->assertDontSee('SR-0148');
+        $this->get('/admin/audit-logs?module=Backups&from=2026-12-01&to=2026-12-03')
+            ->assertSee('backup-20261203-1900.dump')->assertDontSee('backup-20261206-1900.dump');
+        $this->get('/admin/audit-logs?q=nothing-matches')->assertSee('No entries match your filters');
+        $this->get('/admin/audit-logs?preview=empty')->assertSee('No audit entries yet');
+        $this->get('/admin/audit-logs?preview=error')->assertSee("couldn't load the audit trail", false);
+    }
+
+    public function test_audit_entry_page(): void
+    {
+        $this->get('/admin/audit-logs/11')->assertOk()
+            ->assertSeeInOrder(['Voided supplier payment', 'Details', 'Store Owner', 'PAY-0039'])
+            ->assertSeeInOrder(['Reason given', 'Recorded against the wrong invoice.'])
+            ->assertSeeInOrder(['Changes', 'INV-B-8790 balance', '₱7,300.00', '₱12,300.00']);
+
+        $this->get('/admin/audit-logs/22')->assertSeeInOrder(['Other entries for SR-0145', 'Requested void']);
+        $this->get('/admin/audit-logs/24')->assertSee('No field changes');
+        $this->get('/admin/audit-logs/999')->assertNotFound();
+    }
+
+    public function test_audit_trail_has_no_write_routes_and_export_is_pending(): void
+    {
+        $this->delete('/admin/audit-logs/11')->assertStatus(405);
+        $this->put('/admin/audit-logs/11')->assertStatus(405);
+        $this->get('/admin/audit-logs/export?user=1')
+            ->assertRedirect(route('admin.audit-logs.index', ['user' => 1]))->assertSessionHas('info');
+    }
+
+    // ---- Backup & restore ----------------------------------------------
+
+    public function test_backups_page(): void
+    {
+        $this->get('/admin/backups')->assertOk()
+            ->assertSeeInOrder(['failed:', 'Backup drive D: was not connected.'], false)
+            ->assertSeeInOrder(['Last good backup', 'Dec 06, 7:00 PM', 'Next automatic backup', 'Dec 07, 7:00 PM'])
+            ->assertSeeInOrder(['backup-20261206-1900.dump', 'Newest', 'backup-20261205-1900.dump'])
+            ->assertSee('Not enough disk space')
+            ->assertSee('Safety copy')
+            ->assertSee('data-confirm-phrase="RESTORE"', false)
+            ->assertSeeInOrder(['Restore history', 'Undo a price import with wrong costs.']);
+
+        $this->get('/admin/backups?preview=empty')->assertSee('No backups yet')->assertSee('no good backup');
+        $this->get('/admin/backups?preview=error')->assertSee("couldn't load the backups", false);
+    }
+
+    public function test_back_up_now_and_schedule(): void
+    {
+        $this->post('/admin/backups', ['note' => str_repeat('x', 201)])->assertSessionHasErrors(['note']);
+        $this->post('/admin/backups', ['note' => 'Before year-end count'])
+            ->assertRedirect(route('admin.backups.index'))->assertSessionHas('success');
+
+        $this->put('/admin/backups/schedule', ['enabled' => '1', 'time' => '25:00', 'keep' => 1, 'location' => '', 'copy_to_usb' => '1'])
+            ->assertSessionHasErrors(['time', 'keep', 'location', 'usb_location']);
+        $this->put('/admin/backups/schedule', ['enabled' => '0', 'location' => 'D:\\Backups', 'copy_to_usb' => '0'])
+            ->assertSessionHasNoErrors()->assertSessionHas('success', 'Backup schedule saved.');
+    }
+
+    public function test_restore_needs_the_word_and_a_reason(): void
+    {
+        $this->post('/admin/backups/10/restore', ['confirmation' => 'restore'])
+            ->assertSessionHasErrors(['confirmation' => 'Type RESTORE in capital letters to confirm the restore.', 'reason']);
+        $this->post('/admin/backups/10/restore', ['confirmation' => 'RESTORE', 'reason' => 'Wrong prices imported'])
+            ->assertRedirect(route('admin.backups.index'))->assertSessionHas('success');
+
+        // Failed backups cannot be restored or downloaded.
+        $this->post('/admin/backups/6/restore', ['confirmation' => 'RESTORE', 'reason' => 'x'])->assertSessionHas('error');
+        $this->get('/admin/backups/6/download')->assertSessionHas('error');
+        $this->get('/admin/backups/10/download')->assertSessionHas('info');
+        $this->post('/admin/backups/99/restore')->assertNotFound();
+    }
+
+    public function test_restore_from_uploaded_file(): void
+    {
+        $this->post('/admin/backups/upload', [
+            'backup_file' => UploadedFile::fake()->create('photo.png', 10),
+            'upload_confirmation' => 'RESTORE',
+        ])->assertSessionHasErrors(['backup_file', 'upload_reason']);
+
+        $this->post('/admin/backups/upload', [
+            'backup_file' => UploadedFile::fake()->create('backup-20261206-1900.dump', 2048),
+            'upload_confirmation' => 'RESTORE', 'upload_reason' => 'Server disk replaced',
+        ])->assertRedirect(route('admin.backups.index'))
+            ->assertSessionHas('success', 'Restoring backup-20261206-1900.dump. A safety copy of the current data is made first.');
+    }
+
+    public function test_newest_good_backup_cannot_be_deleted(): void
+    {
+        $this->delete('/admin/backups/10')->assertSessionHas('error');
+        $this->delete('/admin/backups/4')->assertRedirect(route('admin.backups.index'))->assertSessionHas('success');
+    }
+
+    // ---- Settings ------------------------------------------------------
+
+    public function test_settings_page_shows_every_section_with_config_values(): void
+    {
+        $this->get('/admin/settings')->assertOk()
+            ->assertSeeInOrder(['Store information', 'Sales &amp; receipts', 'Pricing', 'Billing &amp; credit', 'Inventory', 'Security'], false)
+            ->assertSee('value="'.e(config('okaynauto.store.name')).'"', false)
+            ->assertSee('id="markup-30" value="30" autocomplete="off" checked', false)
+            ->assertSee('November&#039;s statement is due Dec 7.', false)
+            ->assertSee('name="max_failed_attempts" value="5"', false);
+    }
+
+    public function test_settings_validation_reopens_the_section(): void
+    {
+        $this->from('/admin/settings')
+            ->put('/admin/settings/pricing', ['_section' => 'pricing', 'markup_rates' => ['10', '20'], 'default_markup' => '25'])
+            ->assertRedirect('/admin/settings')
+            ->assertSessionHasErrors(['default_markup' => 'The default markup must be one of the markups you chose.']);
+
+        $html = $this->get('/admin/settings')->getContent();
+        $this->assertMatchesRegularExpression('/class="tab-pane fade show active" id="pane-pricing"/', $html);
+
+        $this->put('/admin/settings/receipts', ['receipt_paper' => 'A4', 'receipt_copies' => 9, 'vat_registered' => '1'])
+            ->assertSessionHasErrors(['receipt_paper', 'receipt_copies', 'vat_rate']);
+        $this->put('/admin/settings/store', ['store_name' => '', 'address' => 'x', 'contact' => 'y', 'tin' => '123'])
+            ->assertSessionHasErrors(['store_name', 'tin']);
+        $this->put('/admin/settings/security', ['min_password_length' => 4, 'max_failed_attempts' => 5, 'session_timeout' => 30, 'password_expiry_days' => 0])
+            ->assertSessionHasErrors(['min_password_length']);
+    }
+
+    public function test_settings_save_is_pending_and_returns_to_its_section(): void
+    {
+        $this->put('/admin/settings/billing', ['billing_due_days' => 10, 'default_credit_limit' => 25000, 'auto_credit_hold' => '1'])
+            ->assertRedirect(route('admin.settings.index').'#billing')
+            ->assertSessionHas('success', 'Billing & credit settings saved.')
+            ->assertSessionHas('info');
+
+        $this->put('/admin/settings/unknown', [])->assertNotFound();
+    }
+
+    /**
+     * Every permission set to a valid level for the Cashier role.
+     *
+     * @return array<string, string>
+     */
+    private function permissionLevels(): array
+    {
+        return app(RoleService::class)->permissions()
+            ->mapWithKeys(fn ($p) => [$p->key => $p->levels->cashier->value])->all();
+    }
+}

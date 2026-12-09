@@ -5,7 +5,7 @@
 A locally deployed web system for a single store. Stack: **Laravel 13 · PostgreSQL · Blade · Bootstrap 5 · JavaScript · Chart.js** (bundled with Vite).
 
 > **Status: frontend-first phase.** The dashboard, login page and reusable components are built with sample data.
-> Inventory and Customers & Billing are built too. The other five modules are placeholders, each owned by its own team. No database is required to run the app.
+> Inventory, Customers & Billing, Suppliers and Administration are built too. Purchasing, Sales and Reports are placeholders, each owned by its own team. No database is required to run the app.
 
 ## Modules
 
@@ -20,7 +20,7 @@ A locally deployed web system for a single store. Stack: **Laravel 13 · Postgre
 | 5 | Sales | Placeholder |
 | 6 | Customers & Billing | Built (sample data): Customers (list with balances, overdue and credit hold; profile with aging, unpaid receipts and payments; add and edit), Statements of Account (final month-end and as-of, printable), Customer Payments (list, receive payment applied oldest first with advances, payment details). Billing is monthly: the month-end SOA is handed to the customer and due 7 days after the month ends; an unpaid month rolls into the next SOA (e.g. an October – November SOA). The dashboard receivables now come from this module. Forms are not saved yet |
 | 7 | Reports | Placeholder |
-| 8 | Administration | Placeholder |
+| 8 | Administration | Built (frontend, sample data). **Users**: list, add/edit with role picker, user page (activity, sign-in history, access), reset password, unlock, deactivate/reactivate; your own role and the last active owner are protected. **Roles & Permissions**: role cards, permission matrix, edit Cashier and Inventory/Billing levels (Allowed / Owner approval / No access), reset to defaults; Owner is always full access and owner-only permissions cannot be given away. **Audit Trail**: read-only log grouped by day with user, module, event and date filters, entry page with before/after changes and related entries. **Backup & Restore**: back up now, daily schedule with USB copy, history with failed backups, download, restore (type RESTORE + reason, safety copy first), restore from file, delete (not the newest good backup), restore history. **Settings**: store information, sales & receipts, pricing (markup choices), billing & credit, inventory, security, each saved on its own. Not saved yet |
 
 ## Requirements
 

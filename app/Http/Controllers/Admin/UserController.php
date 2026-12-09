@@ -1,0 +1,176 @@
+<?php
+
+namespace App\Http\Controllers\Admin;
+
+use App\Enums\Role;
+use App\Enums\UserStatus;
+use App\Http\Controllers\Controller;
+use App\Services\Admin\RoleService;
+use App\Services\Admin\UserService;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
+use Illuminate\View\View;
+
+/**
+ * Staff user accounts (owner only).
+ *
+ * Phase 1: write actions validate the form and check the account rules
+ * (no changing your own role, always keep one active owner), then answer
+ * with pending(); nothing is saved. The list accepts ?preview=empty|error.
+ * Users are never deleted: their sales and audit trail entries must stay.
+ */
+class UserController extends Controller
+{
+    public function __construct(private UserService $users, private RoleService $roles) {}
+
+    public function index(Request $request): View
+    {
+        $filters = $request->only(['q', 'role', 'status']);
+        $preview = $request->query('preview');
+        $all = $this->users->users();
+        $active = $all->where('status', UserStatus::Active);
+
+        return view('admin.users.index', [
+            'users' => $preview === 'empty' ? collect() : $this->users->users($filters),
+            'filtered' => array_filter($filters) !== [],
+            'loadError' => $preview === 'error',
+            'locked' => $all->where('status', UserStatus::Locked),
+            'stats' => [
+                'active' => $active->count(),
+                'by_role' => collect(Role::cases())->mapWithKeys(fn (Role $role) => [$role->label() => $active->where('role', $role)->count()]),
+                'locked' => $all->where('status', UserStatus::Locked)->count(),
+                'must_change' => $active->where('must_change_password', true)->count(),
+                'inactive' => $all->where('status', UserStatus::Inactive)->count(),
+            ],
+        ]);
+    }
+
+    public function create(): View
+    {
+        return view('admin.users.create', ['permissions' => $this->roles->permissions()]);
+    }
+
+    public function store(Request $request): RedirectResponse
+    {
+        $data = $request->validate($this->rules() + [
+            'password' => ['required', 'string', 'min:'.UserService::MIN_PASSWORD_LENGTH, 'confirmed'],
+            'must_change_password' => ['boolean'],
+        ], [], $this->attributes());
+
+        return $this->pending('admin.users.index')
+            ->with('success', "Account \"{$data['username']}\" created for {$data['name']}. Give them the temporary password in person.");
+    }
+
+    public function show(int $user): View
+    {
+        $record = $this->findOrFail($user);
+
+        return view('admin.users.show', [
+            'user' => $record,
+            'permissions' => $this->roles->permissions(),
+            'isLastOwner' => $this->isLastOwner($record),
+        ]);
+    }
+
+    public function edit(int $user): View
+    {
+        $record = $this->findOrFail($user);
+
+        return view('admin.users.edit', [
+            'user' => $record,
+            'permissions' => $this->roles->permissions(),
+            'roleLocked' => $record->is_current || $this->isLastOwner($record),
+        ]);
+    }
+
+    public function update(Request $request, int $user): RedirectResponse
+    {
+        $record = $this->findOrFail($user);
+        $data = $request->validate($this->rules($record->id), [], $this->attributes());
+
+        if ($data['role'] !== $record->role->value) {
+            if ($record->is_current) {
+                return back()->withInput()->withErrors(['role' => 'You cannot change the role of your own account.']);
+            }
+            if ($this->isLastOwner($record)) {
+                return back()->withInput()->withErrors(['role' => "{$record->name} is the only active owner. Make another user an owner first."]);
+            }
+        }
+
+        return $this->pending('admin.users.show', [$user])
+            ->with('success', "Changes to {$data['name']}'s account saved.");
+    }
+
+    /**
+     * Deactivate (with a reason, kept in the audit trail) or reactivate.
+     */
+    public function updateStatus(Request $request, int $user): RedirectResponse
+    {
+        $record = $this->findOrFail($user);
+
+        if ($record->status === UserStatus::Inactive) {
+            return $this->pending('admin.users.show', [$user])
+                ->with('success', "{$record->name} reactivated. They can sign in again.");
+        }
+
+        if ($record->is_current) {
+            return back()->with('error', 'You cannot deactivate your own account.');
+        }
+        if ($this->isLastOwner($record)) {
+            return back()->with('error', "{$record->name} is the only active owner and cannot be deactivated.");
+        }
+
+        $request->validate(['reason' => ['required', 'string', 'max:255']]);
+
+        return $this->pending('admin.users.show', [$user])
+            ->with('success', "{$record->name} deactivated. Their records are kept.");
+    }
+
+    public function unlock(int $user): RedirectResponse
+    {
+        $record = $this->findOrFail($user);
+
+        if ($record->status !== UserStatus::Locked) {
+            return back()->with('error', "{$record->name}'s account is not locked.");
+        }
+
+        return $this->pending('admin.users.show', [$user])
+            ->with('success', "{$record->name}'s account unlocked. They can sign in with their current password.");
+    }
+
+    private function findOrFail(int $id): object
+    {
+        return $this->users->find($id) ?? abort(404, 'User not found.');
+    }
+
+    private function isLastOwner(object $user): bool
+    {
+        $owners = $this->users->activeOwners();
+
+        return $owners->count() === 1 && $owners->first()->id === $user->id;
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function rules(?int $except = null): array
+    {
+        return [
+            'name' => ['required', 'string', 'max:80'],
+            'username' => ['required', 'string', 'min:3', 'max:30', 'regex:/^[a-z0-9._]+$/', Rule::notIn($this->users->usernames($except))],
+            'role' => ['required', Rule::enum(Role::class)],
+            'phone' => ['nullable', 'string', 'max:30'],
+            'email' => ['nullable', 'email', 'max:120'],
+            'notes' => ['nullable', 'string', 'max:500'],
+        ];
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    private function attributes(): array
+    {
+        return ['name' => 'full name', 'password' => 'temporary password'];
+    }
+}
