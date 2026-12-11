@@ -44,7 +44,7 @@
             <div class="d-flex gap-2">
                 <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#reject-cancel">Reject</button>
                 <form method="POST" action="{{ route('sales.cancellation.approve', $sale->id) }}"
-                    data-confirm="Cancel {{ $sale->number }}? Released items go back to stock{{ $isCredit ? ' and the charge is removed from '.$sale->customer."'s account" : ' and the cash is refunded' }}.">
+                    data-confirm-title="Cancel {{ $sale->number }}?" data-confirm-variant="danger" data-confirm="Released items go back to stock{{ $isCredit ? ' and the charge is removed from '.$sale->customer."'s account" : ' and the cash is refunded' }}.">
                     @csrf
                     <button class="btn btn-sm btn-danger">Approve cancellation</button>
                 </form>
@@ -247,6 +247,3 @@
     <div hidden data-reopen-modal="{{ old('_modal') }}"></div>
 @endpush
 
-@push('scripts')
-    @vite('resources/js/pages/sales.js')
-@endpush

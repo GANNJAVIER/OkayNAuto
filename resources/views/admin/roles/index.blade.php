@@ -5,12 +5,12 @@
 @section('content')
     <x-page-header title="Roles & permissions" subtitle="What each role can do. Every user has one role."
         :breadcrumbs="['Administration' => null, 'Roles & permissions' => null]">
-        @include('admin._preview-states', ['states' => ['error']])
+        @include('partials.preview-states', ['states' => ['error']])
         <a href="{{ route('admin.users.index') }}" class="btn btn-outline-secondary"><i class="bi bi-people"></i> Users</a>
     </x-page-header>
 
     @if ($loadError)
-        @include('suppliers._load-error', ['what' => 'roles and permissions'])
+        @include('partials.load-error', ['what' => 'roles and permissions'])
     @else
         <div class="row g-3 mb-4">
             @foreach ($roles as $row)

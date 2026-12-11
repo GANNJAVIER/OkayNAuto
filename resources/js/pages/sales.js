@@ -1,21 +1,11 @@
 /**
- * Sales: receipt page and return form.
- * Loaded by sales/show.blade.php and sales/returns/create.blade.php.
+ * Sales: the return form.
+ * Loaded by sales/returns/create.blade.php.
  *
- *  - [data-reopen-modal]  reopens the cancellation modal whose form failed validation
  *  - [data-return-form]   live refund per line and total, back-to-stock / set-aside / exchanged counts,
  *                         and a warning when an exchange asks for more than is in stock
  */
-import { Modal } from 'bootstrap';
 import { formatPeso } from '../utils/format';
-
-function reopenFailedModal() {
-  const id = document.querySelector('[data-reopen-modal]')?.dataset.reopenModal;
-  const modalEl = id && document.getElementById(id);
-  if (modalEl && modalEl.querySelector('.is-invalid')) {
-    Modal.getOrCreateInstance(modalEl).show();
-  }
-}
 
 function initReturnForm(form) {
   const lines = [...form.querySelectorAll('[data-return-line]')];
@@ -62,7 +52,6 @@ function initReturnForm(form) {
 }
 
 document.addEventListener('DOMContentLoaded', () => {
-  reopenFailedModal();
   const returnForm = document.querySelector('[data-return-form]');
   if (returnForm) initReturnForm(returnForm);
 });

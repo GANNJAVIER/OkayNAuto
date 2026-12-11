@@ -8,6 +8,9 @@ use App\Services\Billing\Ledger;
 use App\Services\Billing\StatementService;
 use App\Services\Inventory\StockCountService;
 use App\Services\Inventory\StockMovementService;
+use App\Services\Purchasing\PurchaseService;
+use App\Services\Purchasing\SupplierReturnService;
+use App\Services\Sales\SaleService;
 use Tests\TestCase;
 
 /**
@@ -73,6 +76,35 @@ class AuditTrailRulesTest extends TestCase
         }
     }
 
+    public function test_purchasing_entries_match_purchasing(): void
+    {
+        $purchasing = app(PurchaseService::class);
+        $orders = $purchasing->orders()->keyBy('number');
+        $deliveries = $purchasing->deliveries()->keyBy('number');
+        $returns = app(SupplierReturnService::class)->list()->keyBy('number');
+        $entries = $this->audit('Purchasing');
+
+        $this->assertCount(5, $entries);
+        foreach ($entries as $entry) {
+            [$at, $by] = match (substr($entry->reference, 0, 3)) {
+                'PO-' => (function () use ($orders, $entry) {
+                    $order = $orders[$entry->reference];
+
+                    return $entry->action === 'Cancelled purchase order'
+                        ? [$order->cancellation->at, $order->cancellation->by]
+                        : [$order->ordered_at, $order->ordered_by];
+                })(),
+                'DR-' => [$deliveries[$entry->reference]->date, $deliveries[$entry->reference]->received_by],
+                'SRN' => [$returns[$entry->reference]->date, $returns[$entry->reference]->returned_by],
+            };
+            $this->assertSame($at, $entry->at, "Audit entry {$entry->id}: time differs from Purchasing.");
+            $this->assertSame($by, $entry->user, "Audit entry {$entry->id}: recorded by someone else in Purchasing.");
+        }
+
+        $this->assertStringContainsString($deliveries['DR-0031']->accepted.' items accepted', $entries->firstWhere('reference', 'DR-0031')->description);
+        $this->assertStringContainsString('₱'.number_format($orders['PO-0062']->ordered_value, 2), $entries->firstWhere('reference', 'PO-0062')->description);
+    }
+
     public function test_everyone_named_in_inventory_has_a_user_account(): void
     {
         $names = app(UserService::class)->users()->pluck('name');
@@ -81,5 +113,32 @@ class AuditTrailRulesTest extends TestCase
             ->merge(app(StockCountService::class)->list()->pluck('counted_by'))
             ->unique()
             ->each(fn ($name) => $this->assertContains($name, $names, "$name is named in Inventory but has no user account."));
+    }
+
+    public function test_user_activity_matches_the_audit_trail_or_the_sale(): void
+    {
+        $users = app(UserService::class);
+        $audit = app(AuditLogService::class)->entries();
+        $sales = app(SaleService::class);
+
+        foreach ($users->users() as $user) {
+            foreach ($users->find($user->id)->activity as $row) {
+                // Logged: the same person, reference and minute in the audit trail.
+                $logged = $audit->contains(fn ($e) => $e->reference === $row->reference && $e->user === $user->name && substr($e->at, 0, 16) === $row->at);
+                if ($logged) {
+                    continue;
+                }
+
+                // Not logged (an ordinary sale, a cancellation request): it must match the sale itself.
+                $sale = $sales->findByNumber($row->reference);
+                $this->assertNotNull($sale, "{$user->name}'s activity {$row->reference} at {$row->at} is in neither the audit trail nor Sales.");
+                if (str_starts_with($row->action, 'Cancellation request')) {
+                    $this->assertSame([$sale->cancellation->requested_at, $sale->cancellation->requested_by], [$row->at, $user->name], "{$row->reference}: cancellation request");
+                } else {
+                    $this->assertSame([$sale->date, $sale->cashier], [$row->at, $user->name], "{$row->reference}: time or cashier");
+                    $this->assertEquals($sale->total, $row->amount, "{$row->reference}: amount");
+                }
+            }
+        }
     }
 }

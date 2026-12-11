@@ -4,6 +4,7 @@ namespace App\Services\Billing;
 
 use App\Enums\BalanceStatus;
 use App\Enums\PaymentMethod;
+use App\Services\Sales\SaleRecords;
 use App\Support\SampleData;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
@@ -15,8 +16,9 @@ use Illuminate\Support\Collection;
  * Frontend-first: the records are sample data. In the backend phase they
  * become the customers, sales (credit) and customer_payments tables plus a
  * payment_allocations table; keep the method names and returned shapes.
- * Each receipt here is a credit sale in Services/Sales/SaleService with the
- * same number, customer, date and total (tests/Feature/SalesRulesTest checks it).
+ * Receipts are not stored here: they are the credit sales in
+ * Services/Sales/SaleRecords (same number, customer, date and total), read
+ * through SaleRecords::creditSales().
  *
  * Rules (docs/CONVENTIONS.md, section 12):
  * - Billing is monthly: a credit sale goes on its month's statement and is due
@@ -26,6 +28,8 @@ use Illuminate\Support\Collection;
  */
 class Ledger
 {
+    public function __construct(private SaleRecords $sales) {}
+
     public function today(): Carbon
     {
         return Carbon::parse(SampleData::TODAY);
@@ -119,19 +123,8 @@ class Ledger
         $today = $asOf ? Carbon::parse($asOf) : $this->today();
         $cutoff = $today->toDateString();
 
-        $receipts = SampleData::collect([
-            ['id' => 50, 'customer_id' => 2, 'reference' => 'SR-0050', 'date' => '2026-08-10', 'amount' => 2400.00, 'description' => 'Brake pads (2 sets)'],
-            ['id' => 71, 'customer_id' => 2, 'reference' => 'SR-0071', 'date' => '2026-09-01', 'amount' => 1650.00, 'description' => 'Engine oil 10W-40 (6)'],
-            ['id' => 98, 'customer_id' => 2, 'reference' => 'SR-0098', 'date' => '2026-10-02', 'amount' => 6500.00, 'description' => 'Brake pads (5 sets), spark plug'],
-            ['id' => 102, 'customer_id' => 1, 'reference' => 'SR-0102', 'date' => '2026-10-15', 'amount' => 5200.00, 'description' => 'Engine oil, oil filters'],
-            ['id' => 110, 'customer_id' => 4, 'reference' => 'SR-0110', 'date' => '2026-11-05', 'amount' => 3000.00, 'description' => 'Spark plugs, headlight bulbs'],
-            ['id' => 118, 'customer_id' => 2, 'reference' => 'SR-0118', 'date' => '2026-10-25', 'amount' => 14200.00, 'description' => 'Batteries (3), brake pads, coolant, ATF'],
-            ['id' => 121, 'customer_id' => 1, 'reference' => 'SR-0121', 'date' => '2026-11-12', 'amount' => 9800.00, 'description' => 'Brake pads (8 sets)'],
-            ['id' => 125, 'customer_id' => 3, 'reference' => 'SR-0125', 'date' => '2026-11-20', 'amount' => 7880.00, 'description' => 'Engine oil (case), coolant, spark plugs'],
-            ['id' => 130, 'customer_id' => 1, 'reference' => 'SR-0130', 'date' => '2026-11-28', 'amount' => 6500.00, 'description' => 'Transmission fluid, oil filters'],
-            ['id' => 163, 'customer_id' => 3, 'reference' => 'SR-0163', 'date' => '2026-12-07', 'amount' => 760.00, 'description' => 'Coolant (4L)'],
-            ['id' => 166, 'customer_id' => 1, 'reference' => 'SR-0166', 'date' => '2026-12-07', 'amount' => 2700.00, 'description' => 'Air filters, engine oil'],
-        ])->filter(fn ($r) => $r->date <= $cutoff)->sortBy([['date', 'asc'], ['id', 'asc']])->values()->each(function ($r) use ($customers) {
+        // Receipts are the credit sales in Sales: never typed here.
+        $receipts = $this->sales->creditSales($cutoff)->sortBy([['date', 'asc'], ['id', 'asc']])->values()->each(function ($r) use ($customers) {
             $r->customer = $customers[$r->customer_id]->name;
             $r->due_date = self::dueDate($r->date);
             $r->paid = 0.0;

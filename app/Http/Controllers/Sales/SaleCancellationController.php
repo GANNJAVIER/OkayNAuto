@@ -12,7 +12,7 @@ use Illuminate\Http\Request;
 /**
  * Cancelling a sale. Sales are never deleted: the cashier requests a
  * cancellation with a reason, and the owner approves or rejects it
- * (Roles & Permissions: "Void a completed sale" = owner approval).
+ * (Roles & Permissions: "Cancel a completed sale" = owner approval).
  */
 class SaleCancellationController extends Controller
 {

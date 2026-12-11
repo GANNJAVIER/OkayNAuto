@@ -1,12 +1,12 @@
 {{--
-    Phase 1 only: lets reviewers switch a page between its normal state and
-    the states in $states (default: empty and error), via ?preview=…
-    Same menu as suppliers/_preview-states. Remove in phase 2.
+    Phase 1 only: lets reviewers switch a list page between its normal state
+    and the states in $states (default: empty and error), via ?preview=…
+    Pair it with partials.load-error. Remove in phase 2.
 --}}
 @php
     $labels = ['empty' => 'No records', 'error' => 'Loading error'];
-    $options = [null => 'With records'] + array_intersect_key($labels, array_flip($states ?? ['empty', 'error']));
-    $current = request('preview');
+    $options = ['' => 'With records'] + array_intersect_key($labels, array_flip($states ?? ['empty', 'error']));
+    $current = (string) request('preview');
 @endphp
 <div class="dropdown d-print-none">
     <button class="btn btn-outline-secondary dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">
@@ -16,7 +16,7 @@
         <li><h6 class="dropdown-header">Sample data only</h6></li>
         @foreach ($options as $state => $label)
             <li>
-                <a @class(['dropdown-item', 'active' => $current == $state])
+                <a @class(['dropdown-item', 'active' => $current === (string) $state])
                     href="{{ request()->fullUrlWithQuery(['preview' => $state ?: null]) }}">{{ $label }}</a>
             </li>
         @endforeach

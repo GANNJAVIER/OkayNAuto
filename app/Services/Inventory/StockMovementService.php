@@ -2,7 +2,16 @@
 
 namespace App\Services\Inventory;
 
+use App\Enums\CountStatus;
+use App\Enums\ItemCondition;
 use App\Enums\MovementType;
+use App\Enums\ReturnResolution;
+use App\Enums\SaleStatus;
+use App\Services\Purchasing\PurchaseService;
+use App\Services\Purchasing\SupplierReturnService;
+use App\Services\Sales\ReturnService;
+use App\Services\Sales\SaleService;
+use App\Support\DocumentNumber;
 use App\Support\SampleData;
 use Illuminate\Support\Collection;
 
@@ -16,7 +25,20 @@ use Illuminate\Support\Collection;
  */
 class StockMovementService
 {
-    public function __construct(private ProductService $products) {}
+    /**
+     * The sample history starts here: products' stock on hand is their
+     * quantity on this date plus every movement since.
+     */
+    public const FROM = '2026-12-01';
+
+    public function __construct(
+        private ProductService $products,
+        private StockCountService $counts,
+        private SaleService $sales,
+        private ReturnService $returns,
+        private PurchaseService $purchasing,
+        private SupplierReturnService $supplierReturns,
+    ) {}
 
     /**
      * Movements matching the list filters, newest first.
@@ -63,34 +85,103 @@ class StockMovementService
     }
 
     /**
-     * Every movement, newest first, with the product's name, SKU and unit.
+     * Every movement since FROM, newest first, with the product's name, SKU and
+     * unit. Inventory owns only its adjustments; every other movement is read
+     * from the module that records it, so stock always agrees with them:
+     * released sale items (and their return to stock when a cancellation is
+     * approved), sellable customer returns and exchanges (Sales), accepted
+     * delivery items and supplier returns (Purchasing), and the variances of
+     * completed physical counts.
      */
     private function all(): Collection
     {
         $products = $this->products->list()->keyBy('id');
+        $rows = collect();
+        $add = function (string $date, int $productId, MovementType $type, string $source, string $reference, int $quantity, string $user, ?string $notes = null) use ($rows) {
+            if ($date >= self::FROM && $quantity !== 0) {
+                $rows->push(compact('date', 'type', 'source', 'reference', 'quantity', 'user', 'notes') + ['product_id' => $productId]);
+            }
+        };
 
-        return SampleData::collect([
-            ['id' => 16, 'date' => '2026-12-07 15:20', 'product_id' => 1, 'type' => MovementType::StockOut, 'source' => 'Sale', 'reference' => 'SR-0167', 'quantity' => -2, 'user' => 'Ana Reyes', 'notes' => null],
-            ['id' => 15, 'date' => '2026-12-07 14:05', 'product_id' => 3, 'type' => MovementType::StockOut, 'source' => 'Sale', 'reference' => 'SR-0166', 'quantity' => -2, 'user' => 'Ana Reyes', 'notes' => null],
-            ['id' => 14, 'date' => '2026-12-07 11:47', 'product_id' => 8, 'type' => MovementType::StockOut, 'source' => 'Sale', 'reference' => 'SR-0165', 'quantity' => -1, 'user' => 'Ana Reyes', 'notes' => null],
-            ['id' => 13, 'date' => '2026-12-07 09:30', 'product_id' => 5, 'type' => MovementType::Adjustment, 'source' => 'Adjustment', 'reference' => 'ADJ-0009', 'quantity' => -1, 'user' => 'Store Owner', 'notes' => 'Damaged in storage: cracked casing'],
-            ['id' => 12, 'date' => '2026-12-06 16:10', 'product_id' => 2, 'type' => MovementType::StockIn, 'source' => 'Sales return', 'reference' => 'RT-0012', 'quantity' => 1, 'user' => 'Ana Reyes', 'notes' => 'Unopened, returned by customer'],
-            ['id' => 11, 'date' => '2026-12-06 10:15', 'product_id' => 3, 'type' => MovementType::StockIn, 'source' => 'Delivery', 'reference' => 'DR-0031', 'quantity' => 12, 'user' => 'Ana Reyes', 'notes' => null],
-            ['id' => 10, 'date' => '2026-12-06 10:15', 'product_id' => 6, 'type' => MovementType::StockIn, 'source' => 'Delivery', 'reference' => 'DR-0031', 'quantity' => 10, 'user' => 'Ana Reyes', 'notes' => null],
-            ['id' => 9, 'date' => '2026-12-05 16:40', 'product_id' => 3, 'type' => MovementType::StockOut, 'source' => 'Sale', 'reference' => 'SR-0152', 'quantity' => -4, 'user' => 'Ana Reyes', 'notes' => null],
-            ['id' => 8, 'date' => '2026-12-05 13:25', 'product_id' => 4, 'type' => MovementType::StockOut, 'source' => 'Supplier return', 'reference' => 'SRN-0004', 'quantity' => -1, 'user' => 'Ana Reyes', 'notes' => 'Wrong size delivered'],
-            ['id' => 7, 'date' => '2026-12-04 09:00', 'product_id' => 7, 'type' => MovementType::StockIn, 'source' => 'Delivery', 'reference' => 'DR-0030', 'quantity' => 20, 'user' => 'Ana Reyes', 'notes' => null],
-            ['id' => 6, 'date' => '2026-12-03 17:30', 'product_id' => 3, 'type' => MovementType::Adjustment, 'source' => 'Physical count', 'reference' => 'PC-0012', 'quantity' => -1, 'user' => 'Store Owner', 'notes' => 'Count variance'],
-            ['id' => 5, 'date' => '2026-12-03 17:30', 'product_id' => 10, 'type' => MovementType::Adjustment, 'source' => 'Physical count', 'reference' => 'PC-0012', 'quantity' => 2, 'user' => 'Store Owner', 'notes' => 'Count variance'],
-            ['id' => 4, 'date' => '2026-12-03 17:30', 'product_id' => 8, 'type' => MovementType::Adjustment, 'source' => 'Physical count', 'reference' => 'PC-0012', 'quantity' => -1, 'user' => 'Store Owner', 'notes' => 'Count variance'],
-            ['id' => 3, 'date' => '2026-12-02 11:10', 'product_id' => 9, 'type' => MovementType::StockOut, 'source' => 'Sale', 'reference' => 'SR-0131', 'quantity' => -2, 'user' => 'Ana Reyes', 'notes' => null],
-            ['id' => 2, 'date' => '2026-12-01 11:00', 'product_id' => 3, 'type' => MovementType::StockOut, 'source' => 'Sale', 'reference' => 'SR-0128', 'quantity' => -3, 'user' => 'Ana Reyes', 'notes' => null],
-            ['id' => 1, 'date' => '2026-12-01 08:45', 'product_id' => 1, 'type' => MovementType::StockIn, 'source' => 'Delivery', 'reference' => 'DR-0029', 'quantity' => 24, 'user' => 'Ana Reyes', 'notes' => null],
-        ])->each(function ($m) use ($products) {
-            $product = $products[$m->product_id];
-            $m->product = $product->name;
-            $m->sku = $product->sku;
-            $m->unit = $product->unit;
-        });
+        foreach ($this->sales->list() as $sale) {
+            foreach ($sale->items as $line) {
+                $add($sale->date, $line->product_id, MovementType::StockOut, 'Sale', $sale->number, -$line->released, $sale->cashier,
+                    $line->pending ? "{$line->pending} pending: not enough stock" : null);
+                if ($sale->status === SaleStatus::Cancelled) {
+                    $add($sale->cancellation->decided_at, $line->product_id, MovementType::StockIn, 'Sale cancelled', $sale->number, $line->released,
+                        $sale->cancellation->decided_by, 'Cancellation approved');
+                }
+            }
+        }
+
+        foreach ($this->returns->list() as $return) {
+            foreach ($return->items as $item) {
+                if ($item->condition === ItemCondition::Sellable) {
+                    $add($return->date, $item->product_id, MovementType::StockIn, 'Sales return', $return->number, $item->quantity, $return->processed_by, 'Sellable: back to stock');
+                }
+                if ($item->resolution === ReturnResolution::Exchange) {
+                    $add($return->date, $item->product_id, MovementType::StockOut, 'Exchange', $return->number, -$item->quantity, $return->processed_by, 'Replacement given');
+                }
+            }
+        }
+
+        foreach ($this->purchasing->deliveries() as $delivery) {
+            foreach ($delivery->lines as $line) {
+                $add($delivery->date, $line->product_id, MovementType::StockIn, 'Delivery', $delivery->number, $line->accepted, $delivery->received_by,
+                    $line->rejected ? "{$line->rejected} rejected: ".mb_strtolower($line->reject_reason->label()) : null);
+            }
+        }
+
+        foreach ($this->supplierReturns->list() as $return) {
+            foreach ($return->lines as $line) {
+                $add($return->date, $line->product_id, MovementType::StockOut, 'Supplier return', $return->number, -$line->quantity, $return->returned_by, $return->reason);
+            }
+        }
+
+        foreach ($this->counts->list()->where('status', CountStatus::Completed) as $count) {
+            foreach ($count->lines as $line) {
+                $add($count->completed_at, $line->product_id, MovementType::Adjustment, 'Physical count', $count->reference, (int) $line->variance, $count->counted_by, 'Count variance');
+            }
+        }
+
+        foreach ($this->adjustmentRows() as $row) {
+            $add(...$row);
+        }
+
+        // Oldest first to number them, then newest first; same-time rows keep their order.
+        return SampleData::collect($rows->sortBy('date')->values()->map(fn ($row, $i) => ['id' => $i + 1] + $row)->all())
+            ->reverse()
+            ->each(function ($m) use ($products) {
+                $product = $products[$m->product_id];
+                $m->product = $product->name;
+                $m->sku = $product->sku;
+                $m->unit = $product->unit;
+            })
+            ->values();
+    }
+
+    /**
+     * Number for the next manual adjustment, e.g. ADJ-0010.
+     */
+    public function nextAdjustmentNumber(): string
+    {
+        $last = collect($this->adjustmentRows())->map(fn ($row) => DocumentNumber::id($row['reference']))->max();
+
+        return DocumentNumber::make('ADJ', $last + 1);
+    }
+
+    /**
+     * Stock adjustments recorded in Inventory (the only movements it owns).
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    private function adjustmentRows(): array
+    {
+        return [
+            ['date' => '2026-12-06 17:10', 'productId' => 8, 'type' => MovementType::Adjustment, 'source' => 'Adjustment', 'reference' => 'ADJ-0008',
+                'quantity' => -1, 'user' => 'Store Owner', 'notes' => 'Display unit torn: written off'],
+            ['date' => '2026-12-07 08:25', 'productId' => 5, 'type' => MovementType::Adjustment, 'source' => 'Adjustment', 'reference' => 'ADJ-0009',
+                'quantity' => -1, 'user' => 'Store Owner', 'notes' => 'Damaged in storage: cracked casing'],
+        ];
     }
 }

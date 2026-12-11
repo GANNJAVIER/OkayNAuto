@@ -63,18 +63,59 @@ class FormValidationTest extends TestCase
             ->assertRedirect(route('inventory.products.show', 3))->assertSessionHas('info');
     }
 
-    public function test_stock_movement_rules(): void
+    public function test_add_product_rules(): void
     {
-        $this->post('/inventory/stock-movements', [])->assertSessionHasErrors(['product_id', 'type', 'quantity', 'notes']);
+        $valid = ['name' => 'Brake Fluid DOT4', 'sku' => 'BRK-FLD-D4', 'category' => 'Brake Pads', 'unit' => 'bottle', 'cost' => 150, 'markup' => 25, 'stock' => 12];
 
-        $this->post('/inventory/stock-movements', ['product_id' => 1, 'type' => 'stock_in', 'quantity' => -2, 'notes' => 'x'])
-            ->assertSessionHasErrors(['quantity' => 'Use a positive quantity. Only an adjustment can be negative.']);
+        $this->post('/inventory/products', [])
+            ->assertSessionHasErrors(['name', 'sku', 'category', 'unit', 'cost', 'markup', 'stock']);
 
-        // Wipers are out of stock.
-        $this->post('/inventory/stock-movements', ['product_id' => 8, 'type' => 'stock_out', 'quantity' => 1, 'notes' => 'Lost'])
+        $this->post('/inventory/products', ['sku' => 'oil-1040-1l', 'stock' => -1] + $valid)
+            ->assertSessionHasErrors(['sku' => 'Another product already uses this SKU.', 'stock']);
+
+        $this->post('/inventory/products', $valid)
+            ->assertRedirect(route('inventory.products.index'))->assertSessionHas('info');
+    }
+
+    public function test_unit_conversion_rules(): void
+    {
+        $valid = ['name' => 'Engine Oil 10W-40 (1L)', 'sku' => 'OIL-1040-1L', 'category' => 'Engine Oil', 'unit' => 'bottle', 'cost' => 240, 'markup' => 25];
+
+        // Blank rows are ignored.
+        $this->put('/inventory/products/1', $valid + ['conversions' => [['unit' => '', 'quantity' => ''], ['unit' => 'box', 'quantity' => 12]]])
+            ->assertSessionHasNoErrors()->assertSessionHas('info');
+
+        $this->put('/inventory/products/1', $valid + ['conversions' => [
+            ['unit' => 'Bottle', 'quantity' => 1],
+            ['unit' => 'box', 'quantity' => ''],
+            ['unit' => 'BOX', 'quantity' => 24],
+        ]])->assertSessionHasErrors([
+            'conversions.0.unit' => 'A pack needs a different unit from the product.',
+            'conversions.0.quantity' => 'A pack holds at least 2.',
+            'conversions.1.quantity' => 'Enter how many are in one pack.',
+            'conversions.2.unit' => 'This pack unit is already listed.',
+        ]);
+
+        $this->put('/inventory/products/1', $valid + ['conversions' => array_fill(0, 4, ['unit' => 'box', 'quantity' => 12])])
+            ->assertSessionHasErrors(['conversions' => 'Add at most 3 unit conversions.']);
+    }
+
+    public function test_stock_adjustment_rules(): void
+    {
+        // Inventory records only adjustments; deliveries, sales and returns record their own movements.
+        $this->post('/inventory/stock-movements', [])->assertSessionHasErrors(['product_id', 'quantity', 'notes']);
+        $this->post('/inventory/stock-movements', ['product_id' => 1, 'quantity' => 0, 'notes' => 'x'])
+            ->assertSessionHasErrors(['quantity' => 'The quantity cannot be zero.']);
+
+        // Wipers are out of stock; there are 6 batteries.
+        $this->post('/inventory/stock-movements', ['product_id' => 8, 'quantity' => -1, 'notes' => 'Lost'])
+            ->assertSessionHasErrors(['quantity' => 'Only 0 piece of Wiper Blade 22" in stock.']);
+        $this->post('/inventory/stock-movements', ['product_id' => 5, 'quantity' => -7, 'notes' => 'Cracked'])
             ->assertSessionHasErrors('quantity');
-        $this->post('/inventory/stock-movements', ['product_id' => 5, 'type' => 'adjustment', 'quantity' => -4, 'notes' => 'Cracked'])
-            ->assertSessionHasErrors('quantity');
+
+        $this->post('/inventory/stock-movements', ['product_id' => 3, 'quantity' => 2, 'notes' => 'Found in the back room'])
+            ->assertSessionHasNoErrors()
+            ->assertSessionHas('success', 'ADJ-0010: +2 Oil Filter (9 → 11).');
     }
 
     public function test_stock_count_rules(): void

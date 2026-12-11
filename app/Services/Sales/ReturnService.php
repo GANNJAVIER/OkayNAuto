@@ -5,6 +5,7 @@ namespace App\Services\Sales;
 use App\Enums\ItemCondition;
 use App\Enums\PaymentType;
 use App\Enums\ReturnResolution;
+use App\Support\DocumentNumber;
 use App\Support\SampleData;
 use Illuminate\Support\Collection;
 
@@ -109,7 +110,7 @@ class ReturnService
 
     public static function number(int $id): string
     {
-        return 'RT-'.str_pad((string) $id, 4, '0', STR_PAD_LEFT);
+        return DocumentNumber::make('RT', $id);
     }
 
     private function all(): Collection
@@ -128,6 +129,7 @@ class ReturnService
                 $item->name = $line->name;
                 $item->unit = $line->unit;
                 $item->unit_price = $line->unit_price; // the price stored on the sale, not today's
+                $item->unit_cost = $line->unit_cost;   // and its cost, for gross profit
                 $item->amount = $item->resolution === ReturnResolution::Refund ? round($item->quantity * $item->unit_price, 2) : 0.0;
 
                 return $item;

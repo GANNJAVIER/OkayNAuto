@@ -25,7 +25,7 @@ class CategoryController extends Controller
         $names = array_map('mb_strtolower', $this->categories->names());
 
         $data = $request->validate([
-            'name' => ['required', 'string', 'max:60', function ($attribute, $value, $fail) use ($names) {
+            'name' => ['bail', 'required', 'string', 'max:60', function ($attribute, $value, $fail) use ($names) {
                 if (in_array(mb_strtolower(trim($value)), $names, true)) {
                     $fail('This category already exists.');
                 }

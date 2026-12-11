@@ -12,7 +12,7 @@
     <x-page-header :title="$supplier->name" :breadcrumbs="['Suppliers' => route('suppliers.index'), $supplier->name => null]">
         <a href="{{ route('suppliers.edit', $supplier->id) }}" class="btn btn-outline-secondary"><i class="bi bi-pencil"></i> Edit</a>
         @unless ($inactive)
-            <a href="{{ route('purchasing.orders.create') }}" class="btn btn-outline-secondary"><i class="bi bi-cart-plus"></i> New purchase order</a>
+            <a href="{{ route('purchasing.orders.create', ['supplier' => $supplier->id]) }}" class="btn btn-outline-secondary"><i class="bi bi-cart-plus"></i> New purchase order</a>
         @endunless
         @if ($openPayables->isNotEmpty())
             <a href="{{ route('suppliers.payables.index', ['supplier' => $supplier->id, 'status' => 'open']) }}" class="btn btn-primary"><i class="bi bi-cash-coin"></i> Pay invoices</a>
@@ -158,7 +158,7 @@
                             </x-slot:head>
                             @forelse ($supplier->products as $product)
                                 <tr>
-                                    <td style="min-width: 220px">{{ $product->product }}<div class="small text-secondary">{{ $product->part_no }} &middot; {{ $product->category }} &middot; per {{ $product->unit }}</div></td>
+                                    <td style="min-width: 220px">{{ $product->product }}<div class="small text-secondary">{{ $product->sku }} &middot; {{ $product->category }} &middot; per {{ $product->unit }}</div></td>
                                     <td class="ona-num">@money($product->cost)</td>
                                     <td class="text-nowrap">
                                         @if ($product->supplier_count === 1)
@@ -171,7 +171,14 @@
                                             <span class="small text-danger">+@money($product->difference) vs lowest</span>
                                         @endif
                                     </td>
-                                    <td class="small text-nowrap">@date($product->last_purchased)</td>
+                                    <td class="small text-nowrap">
+                                        @if ($product->quoted_on)
+                                            <span class="text-secondary">Quote, @date($product->quoted_on)</span>
+                                        @endif
+                                        @if ($product->last_purchased)
+                                            <div>@date($product->last_purchased)</div>
+                                        @endif
+                                    </td>
                                     <td class="text-end text-nowrap">
                                         <button type="button" class="btn btn-sm btn-light" aria-label="Edit cost of {{ $product->product }}"
                                             data-edit-cost="{{ json_encode(['action' => route('suppliers.products.update', [$supplier->id, $product->product_id]), 'product' => $product->product, 'cost' => $product->cost]) }}">
@@ -234,7 +241,7 @@
                             </x-slot:head>
                             @forelse ($supplier->purchases as $purchase)
                                 <tr>
-                                    <td><a href="{{ route('purchasing.orders.index') }}" class="fw-semibold">{{ $purchase->po_ref }}</a><div class="small text-secondary">{{ $purchase->reference ?? 'Not delivered yet' }}</div></td>
+                                    <td><a href="{{ route('purchasing.orders.show', $purchase->order_id) }}" class="fw-semibold">{{ $purchase->po_ref }}</a><div class="small text-secondary">{{ $purchase->reference ?? 'Not delivered yet' }}</div></td>
                                     <td>@date($purchase->date)</td>
                                     <td class="ona-num">{{ $purchase->accepted }}</td>
                                     <td class="ona-num">@if ($purchase->rejected)<span class="text-danger">{{ $purchase->rejected }}</span>@else<span class="text-secondary">0</span>@endif</td>
@@ -255,8 +262,6 @@
 @endsection
 
 @push('modals')
-    @include('suppliers._confirm-modal')
-
     <x-modal id="add-product" title="Add product to {{ $supplier->name }}">
         <form method="POST" action="{{ route('suppliers.products.store', $supplier->id) }}" id="add-product-form" novalidate>
             @csrf

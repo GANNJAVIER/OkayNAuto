@@ -8,6 +8,7 @@ use App\Http\Controllers\Controller;
 use App\Services\Sales\ReturnService;
 use App\Services\Sales\SaleService;
 use App\Support\Format;
+use App\Support\Pages;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -28,8 +29,11 @@ class SaleController extends Controller
         $filters = $request->only(['q', 'type', 'status', 'from', 'to']);
         $preview = $request->query('preview');
 
+        $sales = $preview === 'empty' ? collect() : $this->sales->list($filters);
+
         return view('sales.index', [
-            'sales' => $preview === 'empty' ? collect() : $this->sales->list($filters),
+            'sales' => Pages::of($sales),
+            'allSales' => $sales, // the totals row counts every page
             'summary' => $this->sales->summary(),
             'filtered' => array_filter($filters) !== [],
             'loadError' => $preview === 'error',

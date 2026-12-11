@@ -21,7 +21,7 @@
 @section('content')
     <x-page-header title="Sales history" subtitle="Every receipt, newest first. Sales are never deleted; cancellations need the owner's approval."
         :breadcrumbs="['Sales' => null, 'Sales history' => null]">
-        @include('suppliers._preview-states')
+        @include('partials.preview-states')
         <a href="{{ route('sales.returns.create') }}" class="btn btn-outline-secondary"><i class="bi bi-arrow-return-left"></i> Return / exchange</a>
         <a href="{{ route('sales.create') }}" class="btn btn-primary"><i class="bi bi-plus-lg"></i> New sale</a>
     </x-page-header>
@@ -45,7 +45,7 @@
     </div>
 
     @if ($loadError)
-        @include('suppliers._load-error', ['what' => 'sales'])
+        @include('partials.load-error', ['what' => 'sales'])
     @else
         <ul class="nav nav-pills mb-3 d-print-none">
             @foreach ($quickFilters as $label => $query)
@@ -122,11 +122,11 @@
                     </tr>
                 @endforelse
 
-                @if ($sales->isNotEmpty())
-                    @php($counted = $sales->where('status', '!=', SaleStatus::Cancelled))
+                @if ($allSales->isNotEmpty())
+                    @php($counted = $allSales->where('status', '!=', SaleStatus::Cancelled))
                     <x-slot:foot>
                         <tr class="fw-semibold">
-                            <td colspan="3">Total ({{ $counted->count() }} {{ Str::plural('sale', $counted->count()) }}, cancelled not counted)</td>
+                            <td colspan="3">Total ({{ $counted->count() }} {{ Str::plural('sale', $counted->count()) }}, cancelled not counted{{ $sales->hasPages() ? ', all pages' : '' }})</td>
                             <td class="ona-num">{{ $counted->sum('item_count') }}</td>
                             <td class="ona-num">@money($counted->sum('total'))</td>
                             <td colspan="3"></td>
@@ -134,6 +134,7 @@
                     </x-slot:foot>
                 @endif
             </x-data-table>
+            <x-pagination :items="$sales" noun="sale" />
         </x-card>
     @endif
 @endsection

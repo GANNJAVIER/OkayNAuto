@@ -8,7 +8,8 @@
     @if ($search)
         <div class="input-group input-group-sm" style="max-width: 280px">
             <span class="input-group-text bg-white"><i class="bi bi-search"></i></span>
-            <input type="search" name="q" value="{{ request('q') }}" class="form-control" placeholder="{{ $placeholder }}">
+            <input type="search" name="q" value="{{ request('q') }}" class="form-control" placeholder="{{ $placeholder }}"
+                aria-label="Search this list">
         </div>
     @endif
 

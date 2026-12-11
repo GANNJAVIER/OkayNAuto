@@ -115,7 +115,9 @@ class SalesRulesTest extends TestCase
         $this->assertEquals(6590.00, $summary['sales_today']);
         $this->assertSame(6, $summary['transactions_today']);
         $this->assertEquals(3460.00, $summary['credit_today']);
-        $this->assertEquals($summary['sales_today'], $dashboard['stats']['sales_today']);
+        // No refund today, so the dashboard's net sales are the day's receipts.
+        $this->assertEquals($summary['sales_today'], $dashboard['stats']['net_sales']);
+        $this->assertSame($summary['transactions_today'], $dashboard['stats']['sales_count']);
         $this->assertSame('SR-0167', $dashboard['recent_sales']->first()->reference);
 
         $this->assertSame(SaleStatus::Cancelled, $this->sales()->find(152)->status);
@@ -159,5 +161,15 @@ class SalesRulesTest extends TestCase
 
         $this->assertTrue($returns->withinPeriod($this->sales()->find(159)));
         $this->assertFalse($returns->withinPeriod($this->sales()->find(130)));
+    }
+
+    public function test_billing_receipts_are_read_from_sales(): void
+    {
+        // Billing keeps no receipt list of its own.
+        $this->assertStringNotContainsString("'reference' => 'SR-", file_get_contents(app_path('Services/Billing/Ledger.php')));
+
+        $receipt = app(Ledger::class)->receipts()->firstWhere('reference', 'SR-0163');
+        $this->assertSame('Coolant Green (4L) ×1', $receipt->description);
+        $this->assertEquals(760, $receipt->amount); // ₱765 less the ₱5 discount
     }
 }

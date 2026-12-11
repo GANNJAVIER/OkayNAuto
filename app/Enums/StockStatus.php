@@ -2,8 +2,6 @@
 
 namespace App\Enums;
 
-use App\Services\Dashboard\DashboardService;
-
 /**
  * Stock level of a product, derived from its quantity on hand.
  */
@@ -14,16 +12,25 @@ enum StockStatus: string
     case Out = 'out';
 
     /**
-     * Status for a quantity on hand. Uses the same placeholder threshold
-     * as the dashboard until per-product minimum levels are approved.
+     * Status for a quantity on hand, using config('okaynauto.low_stock_level')
+     * until per-product minimum levels are approved.
      */
     public static function for(int $stock): self
     {
         return match (true) {
             $stock <= 0 => self::Out,
-            $stock <= DashboardService::LOW_STOCK_THRESHOLD => self::Low,
+            self::isLow($stock) => self::Low,
             default => self::InStock,
         };
+    }
+
+    /**
+     * True when a product needs reordering (low or out of stock). The one
+     * place the low-stock level is read.
+     */
+    public static function isLow(int $stock): bool
+    {
+        return $stock <= (int) config('okaynauto.low_stock_level');
     }
 
     public function label(): string

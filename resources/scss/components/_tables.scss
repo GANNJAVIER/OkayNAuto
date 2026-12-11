@@ -21,3 +21,10 @@
     white-space: nowrap;
   }
 }
+
+// A wide table scrolls inside its box. Making the box the containing block
+// keeps absolutely positioned bits inside it (e.g. a .visually-hidden header
+// label), so they cannot widen the whole page on a phone.
+.table-responsive {
+  position: relative;
+}

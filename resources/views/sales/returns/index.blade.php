@@ -8,7 +8,7 @@
 @section('content')
     <x-page-header title="Returns & exchanges" :subtitle="'Items brought back with their receipt, within '.config('okaynauto.return_days').' days. Only sellable items go back to stock.'"
         :breadcrumbs="['Sales' => null, 'Returns & exchanges' => null]">
-        @include('suppliers._preview-states')
+        @include('partials.preview-states')
         <a href="{{ route('sales.returns.create') }}" class="btn btn-primary"><i class="bi bi-arrow-return-left"></i> New return</a>
     </x-page-header>
 
@@ -28,7 +28,7 @@
     </div>
 
     @if ($loadError)
-        @include('suppliers._load-error', ['what' => 'returns'])
+        @include('partials.load-error', ['what' => 'returns'])
     @else
         <x-card flush>
             <div class="px-3 py-2 border-bottom">

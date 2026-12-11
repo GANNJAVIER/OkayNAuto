@@ -29,6 +29,7 @@
                     <dt>Reason</dt><dd>{{ $return->reason }}</dd>
                 </dl>
 
+                <div class="table-responsive">{{-- five columns: scrolls on a phone, fits on paper --}}
                 <table class="table table-sm ona-receipt__lines">
                     <thead>
                         <tr><th>Item</th><th class="ona-num">Qty</th><th>Condition</th><th>Customer got</th><th class="ona-num">Refund</th></tr>
@@ -45,6 +46,7 @@
                         @endforeach
                     </tbody>
                 </table>
+                </div>
 
                 <dl class="ona-receipt__totals">
                     <dt class="ona-receipt__grand">Refund</dt><dd class="ona-receipt__grand">@money($return->refund_total)</dd>

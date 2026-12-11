@@ -5,7 +5,7 @@
 @section('content')
     <x-page-header title="Price comparison" subtitle="Purchase cost of each product across suppliers, lowest first."
         :breadcrumbs="['Suppliers' => route('suppliers.index'), 'Price comparison' => null]">
-        @include('suppliers._preview-states')
+        @include('partials.preview-states')
     </x-page-header>
 
     <div class="alert alert-info d-flex gap-2 small">
@@ -14,11 +14,11 @@
     </div>
 
     @if ($loadError)
-        @include('suppliers._load-error', ['what' => 'supplier prices'])
+        @include('partials.load-error', ['what' => 'supplier prices'])
     @else
         <x-card flush>
             <div class="px-3 py-2 border-bottom d-print-none">
-                <x-filter-bar placeholder="Product, part no. or supplier…">
+                <x-filter-bar placeholder="Product, SKU or supplier…">
                     <select name="category" class="form-select form-select-sm w-auto" aria-label="Category">
                         <option value="">All categories</option>
                         @foreach ($categories as $category)
@@ -46,7 +46,7 @@
                             <div class="d-flex flex-wrap justify-content-between gap-2">
                                 <span>
                                     <span class="fw-semibold">{{ $product->name }}</span>
-                                    <span class="small text-secondary ms-2">{{ $product->part_no }} &middot; {{ $product->category }} &middot; per {{ $product->unit }}</span>
+                                    <span class="small text-secondary ms-2">{{ $product->sku }} &middot; {{ $product->category }} &middot; per {{ $product->unit }}</span>
                                 </span>
                                 <span class="small text-secondary">
                                     @if ($product->offers->count() > 1)
@@ -59,27 +59,7 @@
                         </td>
                     </tr>
                     @foreach ($product->offers as $offer)
-                        @php($inactive = $offer->supplier_status === \App\Enums\SupplierStatus::Inactive)
-                        <tr @class(['text-secondary' => $inactive])>
-                            <td class="ps-4">
-                                <a href="{{ route('suppliers.show', $offer->supplier_id) }}" @class(['text-body' => ! $inactive, 'text-secondary' => $inactive])>{{ $offer->supplier }}</a>
-                                @if ($inactive)<x-status-badge :status="$offer->supplier_status" class="ms-1" />@endif
-                            </td>
-                            <td><x-status-badge :status="$offer->payment_term" class="border" /></td>
-                            <td class="ona-num fw-semibold">@money($offer->cost)</td>
-                            <td class="ona-num">
-                                @if ($product->offers->count() === 1)
-                                    <span class="text-secondary">—</span>
-                                @elseif ($offer->is_lowest)
-                                    <x-status-badge label="Lowest" variant="success" />
-                                @elseif ($offer->difference <= 0)
-                                    <span class="small text-secondary">Cannot be ordered</span>
-                                @else
-                                    <span class="text-danger">+@money($offer->difference)</span>
-                                @endif
-                            </td>
-                            <td class="small">@date($offer->last_purchased)</td>
-                        </tr>
+                        @include('suppliers._offer-row', ['offer' => $offer, 'single' => $product->offers->count() === 1, 'indent' => true])
                     @endforeach
                 @empty
                     <tr>

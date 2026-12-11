@@ -11,13 +11,13 @@
 @section('content')
     <x-page-header title="Backup & restore" subtitle="Copies of the store's database. Restore one if data is lost or entered wrongly."
         :breadcrumbs="['Administration' => null, 'Backup & restore' => null]">
-        @include('admin._preview-states')
+        @include('partials.preview-states')
         <button type="button" class="btn btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#restore-upload"><i class="bi bi-upload"></i> Restore from file</button>
         <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#backup-now"><i class="bi bi-database-down"></i> Back up now</button>
     </x-page-header>
 
     @if ($loadError)
-        @include('suppliers._load-error', ['what' => 'backups'])
+        @include('partials.load-error', ['what' => 'backups'])
     @else
         @foreach ($recentFailures as $failure)
             <div class="alert alert-danger d-flex align-items-center gap-2">
@@ -202,8 +202,6 @@
 @endsection
 
 @push('modals')
-    @include('admin._confirm-modal')
-
     <x-modal id="backup-now" title="Back up now">
         <form method="POST" action="{{ route('admin.backups.store') }}" id="backup-now-form" novalidate>
             @csrf

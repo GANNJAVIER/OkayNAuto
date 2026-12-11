@@ -18,6 +18,7 @@ export default defineConfig({
                 'resources/js/pages/admin.js',
                 'resources/js/pages/sales-pos.js',
                 'resources/js/pages/sales.js',
+                'resources/js/pages/purchasing.js',
             ],
             refresh: true,
         }),

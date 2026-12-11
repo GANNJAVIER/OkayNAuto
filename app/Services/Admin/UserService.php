@@ -174,13 +174,16 @@ class UserService
     {
         return [
             1 => [
+                ['at' => '2026-12-07 10:15', 'module' => 'Purchasing', 'action' => 'Created purchase order', 'reference' => 'PO-0062', 'amount' => 7000.00, 'status' => 'Awaiting delivery', 'variant' => 'info'],
                 ['at' => '2026-12-07 09:58', 'module' => 'Sales', 'action' => 'Approved discount', 'reference' => 'SR-0163', 'amount' => 5.00, 'status' => 'Approved', 'variant' => 'success'],
-                ['at' => '2026-12-07 09:30', 'module' => 'Inventory', 'action' => 'Stock adjustment', 'reference' => 'ADJ-0009', 'amount' => null, 'status' => 'Completed', 'variant' => 'success'],
+                ['at' => '2026-12-07 08:25', 'module' => 'Inventory', 'action' => 'Stock adjustment', 'reference' => 'ADJ-0009', 'amount' => null, 'status' => 'Completed', 'variant' => 'success'],
+                ['at' => '2026-12-06 17:10', 'module' => 'Inventory', 'action' => 'Stock adjustment', 'reference' => 'ADJ-0008', 'amount' => null, 'status' => 'Completed', 'variant' => 'success'],
                 ['at' => '2026-12-06 16:12', 'module' => 'Sales', 'action' => 'Rejected sale cancellation', 'reference' => 'SR-0146', 'amount' => 720.00, 'status' => 'Rejected', 'variant' => 'danger'],
                 ['at' => '2026-12-05 16:20', 'module' => 'Administration', 'action' => 'Created user account', 'reference' => 'ramil', 'amount' => null, 'status' => 'Completed', 'variant' => 'success'],
                 ['at' => '2026-12-05 08:25', 'module' => 'Sales', 'action' => 'Approved sale cancellation', 'reference' => 'SR-0152', 'amount' => 345.00, 'status' => 'Cancelled', 'variant' => 'secondary'],
                 ['at' => '2026-12-04 11:30', 'module' => 'Suppliers', 'action' => 'Voided supplier payment', 'reference' => 'PAY-0039', 'amount' => 5000.00, 'status' => 'Voided', 'variant' => 'secondary'],
                 ['at' => '2026-12-03 15:05', 'module' => 'Suppliers', 'action' => 'Recorded supplier payment', 'reference' => 'PAY-0040', 'amount' => 5000.00, 'status' => 'Completed', 'variant' => 'success'],
+                ['at' => '2026-12-03 10:40', 'module' => 'Purchasing', 'action' => 'Cancelled purchase order', 'reference' => 'PO-0059', 'amount' => 5568.00, 'status' => 'Cancelled', 'variant' => 'secondary'],
                 ['at' => '2026-12-01 10:20', 'module' => 'Billing', 'action' => 'Recorded customer payment', 'reference' => 'OR-0048', 'amount' => 4000.00, 'status' => 'Partial payment', 'variant' => 'info'],
                 ['at' => '2026-11-30 19:00', 'module' => 'Administration', 'action' => 'Ran manual backup', 'reference' => 'backup-20261130-1900.dump', 'amount' => null, 'status' => 'Failed: disk full', 'variant' => 'danger'],
             ],
@@ -203,6 +206,8 @@ class UserService
                 ['at' => '2026-12-06 11:35', 'module' => 'Inventory', 'action' => 'Updated product cost', 'reference' => 'FLT-OIL-01', 'amount' => null, 'status' => 'Price now ₱235.00', 'variant' => 'info'],
                 ['at' => '2026-12-06 11:30', 'module' => 'Purchasing', 'action' => 'Received delivery', 'reference' => 'DR-0031', 'amount' => 18960.00, 'status' => 'Accepted', 'variant' => 'success'],
                 ['at' => '2026-12-05 14:40', 'module' => 'Billing', 'action' => 'Recorded customer payment', 'reference' => 'OR-0052', 'amount' => 5000.00, 'status' => 'Paid ahead', 'variant' => 'success'],
+                ['at' => '2026-12-05 14:10', 'module' => 'Purchasing', 'action' => 'Received delivery', 'reference' => 'DR-0030', 'amount' => 6000.00, 'status' => '1 rejected', 'variant' => 'warning'],
+                ['at' => '2026-12-04 16:00', 'module' => 'Purchasing', 'action' => 'Returned to supplier', 'reference' => 'SRN-0004', 'amount' => 998.00, 'status' => 'Awaiting replacement', 'variant' => 'warning'],
                 ['at' => '2026-12-04 10:05', 'module' => 'Billing', 'action' => 'Printed SOA', 'reference' => 'SOA-002-20261130', 'amount' => null, 'status' => 'For hand-over', 'variant' => 'info'],
                 ['at' => '2026-12-01 08:45', 'module' => 'Billing', 'action' => 'Prepared month-end SOAs', 'reference' => 'November 2026', 'amount' => null, 'status' => 'Completed', 'variant' => 'success'],
             ],

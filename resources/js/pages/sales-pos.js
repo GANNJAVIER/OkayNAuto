@@ -11,6 +11,7 @@
  *
  * The server checks everything again (SaleController::store): this only helps the cashier.
  */
+import { askConfirm } from '../components/confirm-dialog';
 import { formatPeso } from '../utils/format';
 
 const round2 = (value) => Math.round(value * 100) / 100;
@@ -137,8 +138,8 @@ function initPos(form) {
     if (button) add(Number(button.dataset.posAdd));
   });
 
-  $('[data-pos-clear]').addEventListener('click', () => {
-    if (cart.size && !window.confirm('Clear the cart and start over?')) return;
+  $('[data-pos-clear]').addEventListener('click', async () => {
+    if (cart.size && !(await askConfirm({ title: 'Clear the cart?', message: 'Every item and the discount are removed so you can start over.', button: 'Clear cart', variant: 'danger' }))) return;
     cart.clear();
     discountInput.value = '';
     discountReason.value = '';

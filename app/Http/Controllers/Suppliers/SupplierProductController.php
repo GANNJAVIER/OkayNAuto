@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Suppliers;
 
 use App\Http\Controllers\Controller;
+use App\Services\Suppliers\SupplierCostService;
 use App\Services\Suppliers\SupplierService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -13,7 +14,7 @@ use Illuminate\Validation\Rule;
  */
 class SupplierProductController extends Controller
 {
-    public function __construct(private SupplierService $suppliers) {}
+    public function __construct(private SupplierService $suppliers, private SupplierCostService $costs) {}
 
     public function store(Request $request, int $supplier): RedirectResponse
     {
@@ -25,7 +26,7 @@ class SupplierProductController extends Controller
             'cost' => ['required', 'numeric', 'min:0.01', 'max:999999.99'],
         ], [], ['product_id' => 'product', 'cost' => 'purchase cost']);
 
-        if ($record->products->contains('product_id', (int) $data['product_id'])) {
+        if ($this->costs->supplierProducts($supplier)->contains('product_id', (int) $data['product_id'])) {
             return back()->withInput()
                 ->withErrors(['product_id' => 'This supplier already has that product. Edit its cost instead.']);
         }
@@ -61,8 +62,8 @@ class SupplierProductController extends Controller
 
     private function findOrFail(int $supplier, int $product): object
     {
-        $record = $this->suppliers->find($supplier) ?? abort(404);
+        $this->suppliers->find($supplier) ?? abort(404);
 
-        return $record->products->firstWhere('product_id', $product) ?? abort(404);
+        return $this->costs->supplierProducts($supplier)->firstWhere('product_id', $product) ?? abort(404);
     }
 }

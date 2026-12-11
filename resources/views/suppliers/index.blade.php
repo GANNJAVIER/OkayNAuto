@@ -5,7 +5,7 @@
 @section('content')
     <x-page-header title="Suppliers" subtitle="Supplier profiles, agents, payment terms and balances."
         :breadcrumbs="['Suppliers' => null, 'Supplier list' => null]">
-        @include('suppliers._preview-states')
+        @include('partials.preview-states')
         <a href="{{ route('suppliers.comparison.index') }}" class="btn btn-outline-secondary"><i class="bi bi-arrow-left-right"></i> Price comparison</a>
         <a href="{{ route('suppliers.create') }}" class="btn btn-primary"><i class="bi bi-plus-lg"></i> Add supplier</a>
     </x-page-header>
@@ -27,7 +27,7 @@
     </div>
 
     @if ($loadError)
-        @include('suppliers._load-error', ['what' => 'suppliers'])
+        @include('partials.load-error', ['what' => 'suppliers'])
     @else
         <x-card flush>
             <div class="px-3 py-2 border-bottom d-print-none">
@@ -131,10 +131,6 @@
         </x-card>
     @endif
 @endsection
-
-@push('modals')
-    @include('suppliers._confirm-modal')
-@endpush
 
 @push('scripts')
     @vite('resources/js/pages/suppliers.js')

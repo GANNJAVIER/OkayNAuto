@@ -7,6 +7,7 @@ use App\Http\Controllers\Controller;
 use App\Services\Billing\CustomerService;
 use App\Services\Billing\PaymentService;
 use App\Support\Format;
+use App\Support\Pages;
 use App\Support\SampleData;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -22,7 +23,7 @@ class PaymentController extends Controller
         $payments = $this->payments->list($request->only('q', 'method', 'from', 'to'));
 
         return view('billing.payments.index', [
-            'payments' => $payments,
+            'payments' => Pages::of($payments),
             'summary' => $this->payments->summary($payments),
         ]);
     }

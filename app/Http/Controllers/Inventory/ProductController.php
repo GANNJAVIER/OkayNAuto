@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Services\Inventory\CategoryService;
 use App\Services\Inventory\ProductService;
 use App\Services\Inventory\StockMovementService;
+use App\Services\Suppliers\SupplierCostService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -28,12 +29,40 @@ class ProductController extends Controller
         ]);
     }
 
-    public function show(int $product): View
+    /**
+     * Add product: the same form as edit, starting at the default markup,
+     * plus the stock on hand when the product is first entered.
+     */
+    public function create(): View
+    {
+        return view('inventory.products.create', [
+            'product' => null,
+            'categories' => $this->categories->names(),
+            'markupRates' => $this->products->markupRates(),
+        ]);
+    }
+
+    public function store(Request $request): RedirectResponse
+    {
+        $data = $this->validated($request, null, [
+            'stock' => ['required', 'integer', 'min:0', 'max:100000'],
+        ]);
+
+        return $this->pending('inventory.products.index')
+            ->with('success', "{$data['name']} added.");
+    }
+
+    /**
+     * Product page. Supplier costs come from Suppliers (SupplierCostService),
+     * the same figures as Price Comparison.
+     */
+    public function show(int $product, SupplierCostService $supplierCosts): View
     {
         return view('inventory.products.show', [
             'product' => $this->products->find($product),
             'movements' => $this->movements->forProduct($product),
             'priceHistory' => $this->products->priceHistory($product),
+            'supplierCosts' => $supplierCosts->priceComparison()->firstWhere('id', $product),
         ]);
     }
 
@@ -49,11 +78,33 @@ class ProductController extends Controller
     public function update(Request $request, int $product): RedirectResponse
     {
         $this->products->find($product); // 404 if unknown
-        $otherSkus = $this->products->list()->where('id', '!=', $product)->pluck('sku')->map(fn ($sku) => mb_strtolower($sku))->all();
+        $data = $this->validated($request, $product);
 
-        $data = $request->validate([
+        return $this->pending('inventory.products.show', ['product' => $product])
+            ->with('success', "{$data['name']} updated.");
+    }
+
+    /**
+     * Rules shared by add and edit. The SKU must be unique (other than the
+     * product being edited). Unit conversion rows left blank are ignored; a
+     * filled row needs a pack unit other than the product's unit, used once,
+     * and how many of the product's unit it holds.
+     *
+     * @param  array<string, mixed>  $extra
+     * @return array<string, mixed>
+     */
+    private function validated(Request $request, ?int $productId, array $extra = []): array
+    {
+        $otherSkus = $this->products->list()->where('id', '!=', $productId)->pluck('sku')->map(fn ($sku) => mb_strtolower($sku))->all();
+
+        $request->merge(['conversions' => array_filter(
+            (array) $request->input('conversions', []),
+            fn ($row) => filled($row['unit'] ?? null) || filled($row['quantity'] ?? null),
+        )]);
+
+        return $request->validate([
             'name' => ['required', 'string', 'max:120'],
-            'sku' => ['required', 'string', 'max:40', function ($attribute, $value, $fail) use ($otherSkus) {
+            'sku' => ['bail', 'required', 'string', 'max:40', function ($attribute, $value, $fail) use ($otherSkus) {
                 if (in_array(mb_strtolower(trim($value)), $otherSkus, true)) {
                     $fail('Another product already uses this SKU.');
                 }
@@ -63,9 +114,20 @@ class ProductController extends Controller
             'unit' => ['required', 'string', 'max:20'],
             'cost' => ['required', 'numeric', 'min:0', 'max:10000000'],
             'markup' => ['required', Rule::in(array_keys($this->products->markupRates()))],
-        ], [], ['sku' => 'SKU']);
-
-        return $this->pending('inventory.products.show', ['product' => $product])
-            ->with('success', "{$data['name']} updated.");
+            'conversions' => ['array', 'max:3'],
+            'conversions.*.unit' => ['bail', 'required', 'string', 'max:20', 'distinct:ignore_case', function ($attribute, $value, $fail) use ($request) {
+                $unit = $request->input('unit');
+                if (is_string($unit) && mb_strtolower(trim($value)) === mb_strtolower(trim($unit))) {
+                    $fail('A pack needs a different unit from the product.');
+                }
+            }],
+            'conversions.*.quantity' => ['required', 'integer', 'min:2', 'max:10000'],
+        ] + $extra, [
+            'conversions.max' => 'Add at most 3 unit conversions.',
+            'conversions.*.unit.required' => 'Enter the pack unit, e.g. box.',
+            'conversions.*.unit.distinct' => 'This pack unit is already listed.',
+            'conversions.*.quantity.required' => 'Enter how many are in one pack.',
+            'conversions.*.quantity.min' => 'A pack holds at least 2.',
+        ], ['sku' => 'SKU', 'stock' => 'stock on hand', 'conversions.*.quantity' => 'quantity']);
     }
 }

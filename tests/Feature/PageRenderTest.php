@@ -40,8 +40,8 @@ class PageRenderTest extends TestCase
         $this->withoutVite()->get('/dashboard')
             ->assertOk()
             ->assertSeeInOrder([
-                "Today's sales", '₱6,590.00', '6 transactions',
-                'Sales, last 7 days', 'Receivables aging',
+                'Net sales, today', '₱6,590.00', '6 sales',
+                'Net sales, Dec 1 – Dec 7, 2026', 'Receivables aging',
                 'Best sellers this month', 'Low-stock items',
                 'Recent transactions', 'Supplier payments due', 'Recent deliveries',
             ]);
@@ -82,9 +82,9 @@ class PageRenderTest extends TestCase
 
     public function test_product_details_render(): void
     {
-        $this->withoutVite()->get('/inventory/products/3')
+        $this->withoutVite()->get('/inventory/products/4')
             ->assertOk()
-            ->assertSeeInOrder(['Oil Filter', 'FLT-OIL-01', 'On hand', 'Low stock', 'Recent stock movements', 'SR-0166', 'DR-0031']);
+            ->assertSeeInOrder(['Brake Pads (Front)', 'BRK-PAD-FR', 'On hand', 'Low stock', 'Recent stock movements', 'DR-0031', 'SR-0154', 'SRN-0004']);
     }
 
     public function test_selling_price_is_cost_plus_markup(): void
@@ -131,6 +131,39 @@ class PageRenderTest extends TestCase
         $this->withoutVite()->get('/inventory/products/999/edit')->assertNotFound();
     }
 
+    public function test_add_product_form_starts_at_the_default_markup(): void
+    {
+        $this->withoutVite()->get('/inventory/products')
+            ->assertOk()->assertSee(route('inventory.products.create'), false);
+
+        $response = $this->withoutVite()->get('/inventory/products/create')
+            ->assertOk()
+            ->assertSeeInOrder(['Add product', 'Product name', 'Stock on hand', 'Unit conversions', 'Pricing', 'Markup on cost'])
+            ->assertDontSee('name="_method" value="PUT"', false);
+
+        $default = config('okaynauto.default_markup');
+        $this->assertMatchesRegularExpression("/<option value=\"{$default}\"\s+selected>{$default}%/", $response->getContent());
+    }
+
+    public function test_unit_conversions_show_on_the_product(): void
+    {
+        $products = app(ProductService::class);
+        $this->assertSame('4 boxes', ProductService::inPacks($products->find(1), 48));
+        $this->assertSame('7 boxes + 2 pieces', ProductService::inPacks($products->find(7), 30));
+        $this->assertNull(ProductService::inPacks($products->find(7), 3)); // less than one box
+        $this->assertNull(ProductService::inPacks($products->find(4), 30)); // brake pads have no packs
+
+        // Engine oil: 48 bottles on hand, sold in boxes of 12.
+        $this->withoutVite()->get('/inventory/products/1')
+            ->assertOk()
+            ->assertSeeInOrder(['On hand', '48 bottle', '4 boxes', 'Also comes in', '1 box = 12 bottles']);
+
+        $this->withoutVite()->get('/inventory/products/1/edit')
+            ->assertOk()
+            ->assertSee('name="conversions[0][unit]" value="box"', false)
+            ->assertSee('name="conversions[0][quantity]" value="12"', false);
+    }
+
     public function test_product_update_answers_pending(): void
     {
         $this->put('/inventory/products/3', ['name' => 'Oil Filter', 'sku' => 'FLT-OIL-01', 'category' => 'Oil Filters', 'unit' => 'piece', 'cost' => 200, 'markup' => 15])
@@ -171,8 +204,15 @@ class PageRenderTest extends TestCase
     {
         $this->withoutVite()->get('/inventory/stock-movements')
             ->assertOk()
-            ->assertSeeInOrder(['Stock in', 'Stock out', 'Adjustments', 'SR-0167', 'DR-0029'])
-            ->assertSee('Record stock movement');
+            ->assertSeeInOrder(['Stock in', 'Stock out', 'Adjustments', 'SR-0167', 'Showing 1–15 of 80 movements'])
+            ->assertDontSee('DR-0029')
+            ->assertSee('Record adjustment ADJ-0010');
+
+        // The oldest movements are on the last page.
+        $this->withoutVite()->get('/inventory/stock-movements?page=6')
+            ->assertOk()
+            ->assertSee('DR-0029')
+            ->assertSee('Showing 76–80 of 80 movements');
 
         $this->withoutVite()->get('/inventory/stock-movements?type=adjustment')
             ->assertOk()
@@ -277,7 +317,9 @@ class PageRenderTest extends TestCase
     {
         $this->withoutVite()->get('/billing/customers/create')
             ->assertOk()
-            ->assertSeeInOrder(['Add customer', 'Customer or business name', 'Credit limit', 'Payment terms', 'Billed monthly, due 7 days after month-end', 'Approved by the owner']);
+            ->assertSeeInOrder(['Add customer', 'Customer or business name', 'Credit limit', 'Payment terms', 'Billed monthly, due 7 days after month-end', 'Approved by the owner'])
+            // A new customer starts at the default credit limit from Settings.
+            ->assertSee('value="'.config('okaynauto.default_credit_limit').'"', false);
 
         $this->withoutVite()->get('/billing/customers/1/edit')
             ->assertOk()
@@ -376,10 +418,7 @@ class PageRenderTest extends TestCase
      */
     public static function placeholderPages(): array
     {
-        $uris = [
-            '/purchasing/purchase-orders', '/purchasing/purchase-orders/create', '/purchasing/deliveries', '/purchasing/supplier-returns',
-            '/reports', '/reports/sales',
-        ];
+        $uris = ['/reports', '/reports/sales'];
 
         return array_combine($uris, array_map(fn ($uri) => [$uri], $uris));
     }

@@ -11,7 +11,8 @@
 
     <div class="row g-3 mb-4">
         <div class="col-sm-6 col-xl-3">
-            <x-stat-card label="On hand" :value="$product->stock.' '.$product->unit" icon="box-seam" :variant="$product->status->color()" :hint="$product->status->label()" />
+            <x-stat-card label="On hand" :value="$product->stock.' '.$product->unit" icon="box-seam" :variant="$product->status->color()"
+                :hint="collect([$product->status->label(), \App\Services\Inventory\ProductService::inPacks($product, $product->stock)])->filter()->join(' · ')" />
         </div>
         <div class="col-sm-6 col-xl-3">
             <x-stat-card label="Selling price" :value="\App\Support\Format::money($product->price)" icon="tag" variant="primary" :hint="'Per '.$product->unit.' · cost + '.$product->markup.'%'" />
@@ -34,6 +35,14 @@
                     <dt class="col-5 text-secondary fw-normal">Category</dt><dd class="col-7">{{ $product->category }}</dd>
                     <dt class="col-5 text-secondary fw-normal">Brand</dt><dd class="col-7">{{ $product->brand }}</dd>
                     <dt class="col-5 text-secondary fw-normal">Unit</dt><dd class="col-7">{{ $product->unit }}</dd>
+                    <dt class="col-5 text-secondary fw-normal">Also comes in</dt>
+                    <dd class="col-7">
+                        @forelse ($product->conversions as $pack)
+                            <div>1 {{ $pack->unit }} = {{ $pack->quantity }} {{ \Illuminate\Support\Str::plural($product->unit, $pack->quantity) }}</div>
+                        @empty
+                            <span class="text-secondary">No packs</span>
+                        @endforelse
+                    </dd>
                     <dt class="col-5 text-secondary fw-normal">Status</dt><dd class="col-7 mb-0"><x-status-badge :status="$product->status" /></dd>
                 </dl>
             </x-card>
@@ -58,6 +67,31 @@
             </x-card>
         </div>
     </div>
+
+    {{-- owner only --}}
+    <x-card title="Supplier costs" flush class="mt-3">
+        <x-slot:actions><a href="{{ route('suppliers.comparison.index', ['q' => $product->sku]) }}" class="small">Price comparison</a></x-slot:actions>
+        <x-data-table>
+            <x-slot:head>
+                <th>Supplier</th>
+                <th>Payment terms</th>
+                <th class="ona-num">Unit cost</th>
+                <th class="ona-num">vs lowest</th>
+                <th>Last purchased</th>
+            </x-slot:head>
+            @forelse ($supplierCosts?->offers ?? [] as $offer)
+                @include('suppliers._offer-row', ['offer' => $offer, 'single' => $supplierCosts->offers->count() === 1])
+            @empty
+                <tr>
+                    <td colspan="5">
+                        <x-empty-state icon="truck" title="No supplier sells this product yet">
+                            Add it to a supplier from the supplier's page.
+                        </x-empty-state>
+                    </td>
+                </tr>
+            @endforelse
+        </x-data-table>
+    </x-card>
 
     {{-- owner only --}}
     <x-card title="Price history" flush class="mt-3">

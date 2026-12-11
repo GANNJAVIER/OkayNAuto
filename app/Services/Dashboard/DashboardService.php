@@ -3,10 +3,14 @@
 namespace App\Services\Dashboard;
 
 use App\Enums\BalanceStatus;
+use App\Enums\StockStatus;
 use App\Services\Billing\CustomerService;
 use App\Services\Inventory\ProductService;
+use App\Services\Purchasing\PurchaseService;
 use App\Services\Sales\SaleService;
+use App\Services\Sales\SalesFigures;
 use App\Services\Suppliers\SupplierService;
+use App\Support\Period;
 use Illuminate\Support\Collection;
 
 /**
@@ -19,17 +23,13 @@ use Illuminate\Support\Collection;
  */
 class DashboardService
 {
-    /**
-     * Placeholder low-stock threshold. The client has no minimum stock levels
-     * yet; configurable thresholds are pending approval.
-     */
-    public const LOW_STOCK_THRESHOLD = 5;
-
     public function __construct(
         private CustomerService $customers,
         private SaleService $sales,
         private SupplierService $suppliers,
         private ProductService $products,
+        private PurchaseService $purchasing,
+        private SalesFigures $figures,
     ) {}
 
     /**
@@ -37,22 +37,26 @@ class DashboardService
      *
      * @return array<string, mixed>
      */
-    public function overview(): array
+    public function overview(?Period $period = null): array
     {
+        $period ??= Period::preset('today');
         $receivables = $this->customerBalances();
         $payables = $this->payablesDue();
-        $todaySales = $this->sales->today();
+        $figures = $this->figures->between($period->from, $period->to);
 
         return [
+            'period' => $period,
             'stats' => [
-                'sales_today' => $todaySales->sum('total'),
-                'transactions_today' => $todaySales->count(),
+                'net_sales' => $figures['net'],
+                'sales_count' => $figures['sales'],
+                'gross_sales' => $figures['gross'],
+                'discounts_and_refunds' => round($figures['discounts'] + $figures['refunds'], 2),
                 'receivables' => $receivables->sum('balance'),
                 'overdue_receivables' => $receivables->where('status', BalanceStatus::Overdue)->sum('balance'),
                 'payables_due' => $payables->sum('balance'),
                 'low_stock_count' => $this->lowStock()->count(),
             ],
-            'daily_sales' => $this->dailySales(),
+            'daily_sales' => $this->dailySales($period),
             'aging' => $this->receivablesAging(),
             'best_sellers' => $this->bestSellers(),
             'low_stock' => $this->lowStock(),
@@ -63,13 +67,16 @@ class DashboardService
     }
 
     /**
-     * Sales totals for the last 7 days (line chart), from Sales.
+     * Net sales per day (line chart), from SalesFigures: the days of the
+     * period, and at least the 7 days up to its end.
      *
-     * @return array{labels: array<int, string>, values: array<int, float>}
+     * @return array{labels: array<int, string>, values: array<int, float>, from: string, to: string}
      */
-    public function dailySales(): array
+    public function dailySales(Period $period): array
     {
-        return $this->sales->dailyTotals(7);
+        [$from, $to] = $period->chartRange(7);
+
+        return $this->figures->daily($from, $to) + ['from' => $from, 'to' => $to];
     }
 
     /**
@@ -91,12 +98,12 @@ class DashboardService
     }
 
     /**
-     * Inventory products at or below the low-stock threshold, lowest stock first.
+     * Inventory products at or below the low-stock level, lowest stock first.
      */
     public function lowStock(): Collection
     {
         return $this->products->list()
-            ->filter(fn ($p) => $p->stock <= self::LOW_STOCK_THRESHOLD)
+            ->filter(fn ($p) => StockStatus::isLow($p->stock))
             ->sortBy('stock')
             ->values();
     }
@@ -126,10 +133,10 @@ class DashboardService
     }
 
     /**
-     * Latest supplier deliveries, newest first, from Suppliers (Purchasing later).
+     * Latest supplier deliveries, newest first, from Purchasing.
      */
     public function recentDeliveries(): Collection
     {
-        return $this->suppliers->recentDeliveries(3);
+        return $this->purchasing->recentDeliveries(3);
     }
 }

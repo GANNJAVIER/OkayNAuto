@@ -5,6 +5,8 @@ namespace App\Http\Controllers\Suppliers;
 use App\Enums\PaymentTerm;
 use App\Enums\SupplierStatus;
 use App\Http\Controllers\Controller;
+use App\Services\Purchasing\PurchaseService;
+use App\Services\Suppliers\SupplierCostService;
 use App\Services\Suppliers\SupplierService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -20,16 +22,23 @@ use Illuminate\View\View;
  */
 class SupplierController extends Controller
 {
-    public function __construct(private SupplierService $suppliers) {}
+    public function __construct(
+        private SupplierService $suppliers,
+        private SupplierCostService $costs,
+        private PurchaseService $purchasing,
+    ) {}
 
     public function index(Request $request): View
     {
         $filters = $request->only(['q', 'term', 'status']);
         $preview = $request->query('preview');
         $all = $this->suppliers->suppliers();
+        $counts = $this->costs->productCounts();
+        $rows = $preview === 'empty' ? collect() : $this->suppliers->suppliers($filters);
+        $rows->each(fn ($s) => $s->products_count = $counts[$s->id] ?? 0);
 
         return view('suppliers.index', [
-            'suppliers' => $preview === 'empty' ? collect() : $this->suppliers->suppliers($filters),
+            'suppliers' => $rows,
             'filtered' => array_filter($filters) !== [],
             'loadError' => $preview === 'error',
             'stats' => [
@@ -38,7 +47,7 @@ class SupplierController extends Controller
                 'balance' => $all->sum('balance'),
                 'overdue' => $all->sum('overdue'),
                 'overdue_suppliers' => $all->where('overdue', '>', 0)->count(),
-                'products' => $this->suppliers->priceComparison()->count(),
+                'products' => $this->costs->priceComparison()->count(),
             ],
         ]);
     }
@@ -60,6 +69,8 @@ class SupplierController extends Controller
     public function show(int $supplier): View
     {
         $record = $this->findOrFail($supplier);
+        $record->products = $this->costs->supplierProducts($supplier);
+        $record->purchases = $this->purchasing->supplierHistory($supplier);
 
         return view('suppliers.show', [
             'supplier' => $record,

@@ -238,7 +238,6 @@
 @endsection
 
 @push('modals')
-    @include('admin._confirm-modal')
     @unless ($inactive)
         @include('admin.users._password-modal', ['user' => $user])
     @endunless

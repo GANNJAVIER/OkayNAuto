@@ -4,6 +4,8 @@
   .ona-topbar,
   .ona-footer,
   .ona-page-header .btn,
+  .ona-content .btn, // Add, Void, remove-row buttons: nothing to press on paper
+  .pagination,       // a printed list has every row (?print=1), so no page links
   .d-print-none,
   .alert {
     display: none !important;
