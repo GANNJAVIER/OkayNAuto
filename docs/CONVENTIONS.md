@@ -7,14 +7,15 @@ When in doubt, copy the pattern of the Dashboard module (route → controller �
 
 | Module | Status |
 |---|---|
-| Dashboard | Built (sample data) |
+| Dashboard | Built: owns no data; every card reads the owning module's service (Sales, Billing, Suppliers, Inventory) |
 | Login | Built (stub: any username/password signs in) |
 | Reusable components, layouts, sidebar | Built |
-| Inventory | Built (sample data): Products (list, details, edit; price = cost + markup from `okaynauto.markup_rates`, rounded to the nearest ₱5), Categories (the 22 categories are in `CategoryService::NAMES`), Stock Movements, Physical Counts. Forms answer "not connected yet" |
-| Customers & Billing | Built (sample data): Customers, Statements of Account, Customer Payments. Records in `Services/Billing/Ledger`; rules in section 12 |
+| Inventory | Built (sample data): Products (list, details, edit; price = cost + markup from `okaynauto.markup_rates`, rounded to the nearest ₱5), Categories (the 22 categories are in `CategoryService::NAMES`), Stock Movements, Physical Counts. Forms validate (unique category and SKU, no stock below zero, a finished count needs every product), then answer with `pending()` |
+| Customers & Billing | Built (sample data): Customers, Statements of Account, Customer Payments. Records in `Services/Billing/Ledger`; rules in section 12. Forms validate (unique customer name, owner approval, check or transfer number), then answer with `pending()` |
 | Suppliers | Built (sample data): Supplier List, Price Comparison, Accounts Payable. Records in `Services/Suppliers/SupplierService`; forms validate, then answer with `pending()` |
 | Administration | Built (sample data): Users, Roles & Permissions, Audit Trail, Backup & Restore, Settings. Records in `Services/Admin/*Service`; forms validate, then answer with `pending()`. Shared: `admin/_confirm-modal` (reason and typed-word confirmation), `admin/_preview-states`, `js/pages/admin.js`. Rules: users are never deleted; you cannot change your own role or deactivate yourself; the last active owner keeps the Owner role; the Owner role is not editable and owner-only permissions stay owner-only; audit entries have no edit or delete routes; a restore needs the word RESTORE and a reason; the newest good backup cannot be deleted |
-| Purchasing, Sales, Reports | **Placeholder**: each sidebar link opens a "not built yet" page |
+| Sales | Built (sample data): New Sale (POS), Sales History, Receipt (printable, release pending items, cancellation request and owner approval), Returns & Exchanges (list, new return from a receipt, printable return slip). Records in `Services/Sales/SaleService` and `ReturnService`; forms validate, then answer with `pending()`; rules in section 13 |
+| Purchasing, Reports | **Placeholder**: each sidebar link opens a "not built yet" page |
 
 Placeholders live in `routes/modules/<module>.php` as `Route::view(..., 'coming-soon', ...)` lines. To build a screen,
 replace its line with a controller route **with the same URL and route name**. The sidebar, top bar and dashboard link
@@ -37,9 +38,9 @@ Views and controllers should **not** need rewriting in phase 2. That is why:
 
 ```
 app/
-  Enums/                    Role, PaymentType, BalanceStatus, StockStatus, MovementType, CountStatus, PaymentMethod, PaymentTerm, SupplierStatus, UserStatus, SignInResult, PermissionLevel, AuditEvent, BackupStatus, BackupType (add your module's statuses here)
+  Enums/                    Role, PaymentType, BalanceStatus, StockStatus, MovementType, CountStatus, PaymentMethod, PaymentTerm, SupplierStatus, UserStatus, SignInResult, PermissionLevel, AuditEvent, BackupStatus, BackupType, SaleStatus, ItemCondition, ReturnResolution (add your module's statuses here)
   Http/Controllers/         DashboardController, Auth/LoginController; add <Module>/ folders (Inventory, Purchasing, …)
-  Services/<Module>/        business logic + data access (Dashboard/DashboardService and Suppliers/SupplierService hold sample data for now)
+  Services/<Module>/        business logic + data access (module services hold sample data for now; DashboardService only reads other modules' services)
   Support/                  Navigation (sidebar menu), Format (money/date), SampleData (phase 1 only)
   View/Components/          class-based Blade components (Sidebar)
 config/okaynauto.php        store info, currency, demo user
@@ -129,7 +130,7 @@ public/images/logo.png
   pages and the Administration lists accept `?preview=empty|error` (the "Preview state" menu, `suppliers/_preview-states.blade.php`)
   so reviewers can see them; remove it in phase 2.
 - Confirmations for destructive or important actions use a modal (see `suppliers/_confirm-modal.blade.php`),
-  and voiding asks for a reason. A form inside a modal posts a hidden `_modal` field so the modal reopens on errors.
+  and voiding asks for a reason. A form inside a modal posts a hidden `_modal` field, and the page has `<div hidden data-reopen-modal="{{ old('_modal') }}"></div>`: the global `js/components/reopen-modal.js` then reopens that modal on errors (confirm dialogs, ids ending in `-confirm`, are reopened by their page script).
 - Cost and profit columns are owner-only. Leave a `{{-- owner only --}}` comment so they are easy to gate in phase 2.
 
 ## 7. Sidebar and roles
@@ -191,3 +192,32 @@ Roles are **not enforced** yet. Until auth exists, the placeholder user comes fr
   listing every transaction of both months (`StatementService::coverage()`). A month not yet due is not rolled in.
 - The dashboard's receivables card and aging chart read `CustomerService`, so they always match Billing.
 - Sample data is written around `SampleData::TODAY` (Dec 7, 2026) so due dates and aging don't drift; real data uses today().
+
+## 13. Sales, pending items and returns
+
+- **Cash or credit.** A cash sale needs the amount received (at least the total) and shows the change. A credit sale
+  needs a trusted customer, is refused for a customer on credit hold (until the owner allows an exception) and
+  cannot go over their available credit. Walk-in customers pay cash.
+- **Every credit sale is a Billing receipt** with the same number, customer, date and total (`Ledger::receipts()`),
+  so it goes on that month's SOA. `SalesRulesTest` checks the sample data agrees.
+- **Discounts** are an amount off the whole sale with a reason; cashiers need the owner's approval
+  (Roles & Permissions: "Give discounts").
+- **Pending items.** When stock is short the sale still goes through: the customer pays for everything, what is on hand
+  is released now and the rest is pending (status "Pending items"). The receipt page releases pending items when stock
+  arrives, never more than is pending and in stock.
+- **Sales are never deleted.** A cashier requests a cancellation with a reason; the owner approves (released items go back
+  to stock; a credit sale's charge leaves the customer's account) or rejects it with a reason. Cancelled sales stay in
+  the history but do not count in totals.
+- **Returns and exchanges** start from the receipt, within `okaynauto.return_days` (7) days; later returns need the
+  owner's approval. Only released items not yet returned can come back. A refund pays the price stored on the sale line
+  (cash, or credited to the account for a credit sale). An exchange gives the same item from stock. Only items marked
+  **sellable** go back into stock; **damaged** ones are set aside.
+- The dashboard's "Today's sales" and "Recent transactions" read `SaleService`, so they always match the sales history.
+- Sample data agrees across modules: every Sales entry in the audit trail and in a user's activity names a real sale or
+  return, and every sale's cashier had an active, unlocked account at the time (`SalesRulesTest` checks both).
+- **The dashboard owns no records.** Sales totals, the 7-day chart and best sellers read `SaleService`; receivables read
+  `CustomerService`; supplier payments due and recent deliveries read `SupplierService` (Purchasing later); low stock reads
+  `ProductService`. A new dashboard card must read the owning module's service, never its own list (`DashboardRulesTest`).
+- **The audit trail matches the modules.** Billing payment entries (OR-) match Ledger payments (date, amount, who recorded
+  them), statement entries name real SOA numbers, and Inventory adjustment and count entries (ADJ-, PC-) match Inventory's
+  records. Everyone named in Inventory has a user account (`AuditTrailRulesTest`).

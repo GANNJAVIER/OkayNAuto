@@ -42,7 +42,7 @@ class PageRenderTest extends TestCase
             ->assertSeeInOrder([
                 "Today's sales", '₱6,590.00', '6 transactions',
                 'Sales, last 7 days', 'Receivables aging',
-                'Best-selling products', 'Low-stock items',
+                'Best sellers this month', 'Low-stock items',
                 'Recent transactions', 'Supplier payments due', 'Recent deliveries',
             ]);
     }
@@ -84,7 +84,7 @@ class PageRenderTest extends TestCase
     {
         $this->withoutVite()->get('/inventory/products/3')
             ->assertOk()
-            ->assertSeeInOrder(['Oil Filter', 'FLT-OIL-01', 'On hand', 'Low stock', 'Recent stock movements', 'SR-0147', 'DR-0031']);
+            ->assertSeeInOrder(['Oil Filter', 'FLT-OIL-01', 'On hand', 'Low stock', 'Recent stock movements', 'SR-0166', 'DR-0031']);
     }
 
     public function test_selling_price_is_cost_plus_markup(): void
@@ -133,7 +133,7 @@ class PageRenderTest extends TestCase
 
     public function test_product_update_answers_pending(): void
     {
-        $this->put('/inventory/products/3', ['cost' => 200, 'markup' => 15])
+        $this->put('/inventory/products/3', ['name' => 'Oil Filter', 'sku' => 'FLT-OIL-01', 'category' => 'Oil Filters', 'unit' => 'piece', 'cost' => 200, 'markup' => 15])
             ->assertRedirect(route('inventory.products.show', 3))
             ->assertSessionHas('info');
     }
@@ -171,7 +171,7 @@ class PageRenderTest extends TestCase
     {
         $this->withoutVite()->get('/inventory/stock-movements')
             ->assertOk()
-            ->assertSeeInOrder(['Stock in', 'Stock out', 'Adjustments', 'SR-0148', 'DR-0029'])
+            ->assertSeeInOrder(['Stock in', 'Stock out', 'Adjustments', 'SR-0167', 'DR-0029'])
             ->assertSee('Record stock movement');
 
         $this->withoutVite()->get('/inventory/stock-movements?type=adjustment')
@@ -182,7 +182,7 @@ class PageRenderTest extends TestCase
         $this->withoutVite()->get('/inventory/stock-movements?from=2026-12-06&to=2026-12-06')
             ->assertOk()
             ->assertSee('DR-0031')
-            ->assertDontSee('SR-0148');
+            ->assertDontSee('SR-0167');
 
         $this->withoutVite()->get('/inventory/stock-movements?q=nothing-matches')
             ->assertOk()
@@ -226,9 +226,9 @@ class PageRenderTest extends TestCase
     {
         $this->post('/inventory/categories', ['name' => 'Clutch Kits'])
             ->assertRedirect(route('inventory.categories.index'))->assertSessionHas('info');
-        $this->post('/inventory/stock-movements', ['product_id' => 3, 'type' => 'adjustment', 'quantity' => -1])
+        $this->post('/inventory/stock-movements', ['product_id' => 3, 'type' => 'adjustment', 'quantity' => -1, 'notes' => 'Damaged in storage'])
             ->assertRedirect(route('inventory.movements.index'))->assertSessionHas('info');
-        $this->post('/inventory/stock-counts', ['counted' => [3 => 4]])
+        $this->post('/inventory/stock-counts', ['counted' => [3 => 4], 'action' => 'draft'])
             ->assertRedirect(route('inventory.counts.index'))->assertSessionHas('info');
     }
 
@@ -357,13 +357,15 @@ class PageRenderTest extends TestCase
 
     public function test_billing_forms_answer_pending(): void
     {
-        $this->post('/billing/customers', ['name' => 'New Co'])
+        $customer = ['name' => 'New Co', 'phone' => '0917 555 0000', 'credit_limit' => 5000, 'owner_approved' => '1'];
+
+        $this->post('/billing/customers', $customer)
             ->assertRedirect(route('billing.customers.index'))->assertSessionHas('info');
-        $this->put('/billing/customers/1', ['name' => 'ABC Company'])
+        $this->put('/billing/customers/1', ['name' => 'ABC Company'] + $customer)
             ->assertRedirect(route('billing.customers.show', 1))->assertSessionHas('info');
         $this->post('/billing/customers/2/credit-exception')
             ->assertRedirect(route('billing.customers.show', 2))->assertSessionHas('info');
-        $this->post('/billing/payments', ['customer_id' => 2, 'amount' => 1000])
+        $this->post('/billing/payments', ['customer_id' => 2, 'date' => '2026-12-07', 'amount' => 1000, 'method' => 'cash'])
             ->assertRedirect(route('billing.payments.index'))->assertSessionHas('info');
     }
 
@@ -376,7 +378,6 @@ class PageRenderTest extends TestCase
     {
         $uris = [
             '/purchasing/purchase-orders', '/purchasing/purchase-orders/create', '/purchasing/deliveries', '/purchasing/supplier-returns',
-            '/sales', '/sales/create', '/sales/returns', '/sales/148',
             '/reports', '/reports/sales',
         ];
 

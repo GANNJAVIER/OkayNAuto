@@ -75,7 +75,7 @@ class ProductService
         $oldMarkup = max(min(config('okaynauto.markup_rates')), $product->markup - 5);
 
         return SampleData::collect([
-            ['date' => '2026-12-06', 'change' => 'Cost changed', 'note' => 'New cost on delivery DR-0031', 'cost' => $product->cost, 'markup' => $product->markup, 'user' => 'Jun Dela Cruz'],
+            ['date' => '2026-12-06', 'change' => 'Cost changed', 'note' => 'New cost on delivery DR-0031', 'cost' => $product->cost, 'markup' => $product->markup, 'user' => 'Ana Reyes'],
             ['date' => '2026-10-15', 'change' => 'Markup changed', 'note' => null, 'cost' => $oldCost, 'markup' => $product->markup, 'user' => 'Store Owner'],
             ['date' => '2026-08-01', 'change' => 'Product added', 'note' => null, 'cost' => $oldCost, 'markup' => $oldMarkup, 'user' => 'Store Owner'],
         ])->each(fn ($entry) => $entry->price = self::priceFor($entry->cost, $entry->markup));

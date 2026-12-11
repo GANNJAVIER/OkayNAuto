@@ -193,6 +193,27 @@ class SupplierService
     }
 
     /**
+     * Latest deliveries received from any supplier, newest first (used by the
+     * dashboard). Purchasing will own deliveries; until then they come from
+     * the same purchase rows the supplier profiles show.
+     */
+    public function recentDeliveries(int $count = 3): Collection
+    {
+        $names = $this->supplierOptions();
+
+        return SampleData::collect($this->purchaseRows())
+            ->filter(fn ($row) => $row->reference !== null)
+            ->sortByDesc('date')
+            ->take($count)
+            ->map(function ($row) use ($names) {
+                $row->supplier = $names[$row->supplier_id];
+
+                return $row;
+            })
+            ->values();
+    }
+
+    /**
      * Each product with every supplier's cost, cheapest first.
      * "Lowest" is the cheapest cost among active suppliers, since an inactive
      * supplier cannot be ordered from (all suppliers if none is active).

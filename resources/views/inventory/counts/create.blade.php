@@ -40,7 +40,7 @@
                         <td class="ona-num">{{ $product->stock }} <span class="small text-secondary">{{ $product->unit }}</span></td>
                         <td>
                             <input type="number" name="counted[{{ $product->id }}]" value="{{ old('counted.'.$product->id) }}"
-                                min="0" step="1" class="form-control form-control-sm text-end"
+                                min="0" step="1" @class(["form-control form-control-sm text-end", "is-invalid" => $errors->has("counted.".$product->id)])
                                 aria-label="Counted quantity of {{ $product->name }}">
                         </td>
                     </tr>

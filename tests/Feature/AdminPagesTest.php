@@ -92,11 +92,11 @@ class AdminPagesTest extends TestCase
     public function test_audit_trail_lists_entries_by_day(): void
     {
         $this->get('/admin/audit-logs')
-            ->assertSeeInOrder(['Monday, Dec 07, 2026', 'Credit sale', 'Sunday, Dec 06, 2026', 'Rejected void request', 'Received delivery'])
+            ->assertSeeInOrder(['Monday, Dec 07, 2026', 'Cash sale with pending items', 'Credit sale', 'Sunday, Dec 06, 2026', 'Return', 'Rejected sale cancellation', 'Received delivery'])
             ->assertSee('PAY-0039')
             ->assertSee('Recorded against the wrong invoice.')
             ->assertSee('System (automatic)')
-            ->assertSee('Showing 28 entries');
+            ->assertSee('Showing 31 entries');
     }
 
     public function test_audit_trail_filters(): void
@@ -104,10 +104,10 @@ class AdminPagesTest extends TestCase
         $this->get('/admin/audit-logs?user=4')
             ->assertSee('Showing entries by')
             ->assertSee('Prepared month-end statements')
-            ->assertDontSee('Rejected void request');
+            ->assertDontSee('Rejected sale cancellation');
 
         $this->get('/admin/audit-logs?user=system')->assertSee('Automatic backup')->assertDontSee('Cash sale');
-        $this->get('/admin/audit-logs?event=voided')->assertSee('SR-0139')->assertDontSee('SR-0148');
+        $this->get('/admin/audit-logs?event=voided')->assertSee('SR-0152')->assertDontSee('SR-0167');
         $this->get('/admin/audit-logs?module=Backups&from=2026-12-01&to=2026-12-03')
             ->assertSee('backup-20261203-1900.dump')->assertDontSee('backup-20261206-1900.dump');
         $this->get('/admin/audit-logs?q=nothing-matches')->assertSee('No entries match your filters');
@@ -122,7 +122,7 @@ class AdminPagesTest extends TestCase
             ->assertSeeInOrder(['Reason given', 'Recorded against the wrong invoice.'])
             ->assertSeeInOrder(['Changes', 'INV-B-8790 balance', '₱7,300.00', '₱12,300.00']);
 
-        $this->get('/admin/audit-logs/22')->assertSeeInOrder(['Other entries for SR-0145', 'Requested void']);
+        $this->get('/admin/audit-logs/22')->assertSeeInOrder(['Other entries for SR-0146', 'Requested sale cancellation']);
         $this->get('/admin/audit-logs/24')->assertSee('No field changes');
         $this->get('/admin/audit-logs/999')->assertNotFound();
     }

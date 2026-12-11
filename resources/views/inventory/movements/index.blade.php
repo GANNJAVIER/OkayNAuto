@@ -84,6 +84,7 @@
         </p>
         <form id="record-movement-form" method="POST" action="{{ route('inventory.movements.store') }}">
             @csrf
+            <input type="hidden" name="_modal" value="record-movement">
             <x-form.select name="product_id" label="Product" :options="$products" placeholder="Select a product…" required />
             <div class="row g-3">
                 <div class="col-sm-6">
@@ -103,4 +104,5 @@
             <button type="submit" form="record-movement-form" class="btn btn-primary">Save movement</button>
         </x-slot:footer>
     </x-modal>
+    <div hidden data-reopen-modal="{{ old('_modal') }}"></div>
 @endpush

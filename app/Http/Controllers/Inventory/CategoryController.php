@@ -20,8 +20,19 @@ class CategoryController extends Controller
         ]);
     }
 
-    public function store(): RedirectResponse
+    public function store(Request $request): RedirectResponse
     {
-        return $this->pending('inventory.categories.index');
+        $names = array_map('mb_strtolower', $this->categories->names());
+
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:60', function ($attribute, $value, $fail) use ($names) {
+                if (in_array(mb_strtolower(trim($value)), $names, true)) {
+                    $fail('This category already exists.');
+                }
+            }],
+        ], [], ['name' => 'category name']);
+
+        return $this->pending('inventory.categories.index')
+            ->with('success', "Category {$data['name']} added.");
     }
 }

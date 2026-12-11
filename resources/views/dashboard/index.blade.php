@@ -38,7 +38,7 @@
 
     <div class="row g-3 mb-4">
         <div class="col-lg-6">
-            <x-card title="Best-selling products" flush class="h-100">
+            <x-card title="Best sellers this month" flush class="h-100">
                 <x-slot:actions><a href="{{ route('reports.show', 'sales') }}" class="small">Sales report</a></x-slot:actions>
                 <x-data-table>
                     <x-slot:head><th>Product</th><th class="ona-num">Qty sold</th><th class="ona-num">Revenue</th></x-slot:head>
@@ -95,11 +95,11 @@
                     @foreach ($payables_due as $payable)
                         <li class="list-group-item d-flex justify-content-between align-items-center">
                             <div>
-                                <div class="fw-semibold">{{ $payable->supplier }}</div>
+                                <a href="{{ route('suppliers.payables.show', $payable->id) }}" class="fw-semibold">{{ $payable->supplier }}</a>
                                 <div class="small text-secondary">Due @date($payable->due_date) &middot; {{ $payable->invoice }}</div>
                             </div>
                             <div class="text-end">
-                                <div class="ona-tabular">@money($payable->amount - $payable->paid)</div>
+                                <div class="ona-tabular">@money($payable->balance)</div>
                                 <x-status-badge :status="$payable->status" />
                             </div>
                         </li>

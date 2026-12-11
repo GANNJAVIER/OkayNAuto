@@ -16,6 +16,8 @@ export default defineConfig({
                 'resources/js/pages/billing-payment.js',
                 'resources/js/pages/suppliers.js',
                 'resources/js/pages/admin.js',
+                'resources/js/pages/sales-pos.js',
+                'resources/js/pages/sales.js',
             ],
             refresh: true,
         }),

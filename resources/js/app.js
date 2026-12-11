@@ -8,6 +8,7 @@ import 'bootstrap-icons/font/bootstrap-icons.css';
 import { initCharts } from './components/charts';
 import { initConfirmations } from './components/confirm';
 import { initPasswordToggles } from './components/password-toggle';
+import { initReopenModal } from './components/reopen-modal';
 
 window.bootstrap = bootstrap;
 
@@ -17,4 +18,5 @@ document.addEventListener('DOMContentLoaded', () => {
   initConfirmations();
   initPasswordToggles();
   initCharts();
+  initReopenModal();
 });

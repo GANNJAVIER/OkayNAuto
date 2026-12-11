@@ -32,6 +32,11 @@ return [
     // the owner allows an exception.
     'billing_due_days' => 7,
 
+    // Days after a sale that its items can be returned or exchanged, as
+    // printed on receipts ("Items may be returned within 7 days"). Later
+    // returns need the owner's approval.
+    'return_days' => 7,
+
     // Markup choices (percent added to cost) for a product's selling price:
     // price = cost + cost × markup ÷ 100, rounded to the nearest ₱5
     // (see ProductService::priceFor()).

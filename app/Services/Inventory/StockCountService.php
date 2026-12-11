@@ -69,7 +69,7 @@ class StockCountService
         $products = $this->products->list()->keyBy('id');
 
         return SampleData::collect([
-            ['id' => 13, 'reference' => 'PC-0013', 'date' => '2026-12-07', 'scope' => 'Batteries, Bulbs', 'counted_by' => 'Jun Dela Cruz', 'status' => CountStatus::InProgress, 'notes' => null, 'lines' => [
+            ['id' => 13, 'reference' => 'PC-0013', 'date' => '2026-12-07', 'scope' => 'Batteries, Bulbs', 'counted_by' => 'Ana Reyes', 'status' => CountStatus::InProgress, 'notes' => null, 'lines' => [
                 ['product_id' => 5, 'recorded' => 3, 'counted' => 3],
                 ['product_id' => 10, 'recorded' => 26, 'counted' => null],
             ]],
@@ -85,7 +85,7 @@ class StockCountService
                 ['product_id' => 9, 'recorded' => 13, 'counted' => 13],
                 ['product_id' => 10, 'recorded' => 24, 'counted' => 26],
             ]],
-            ['id' => 11, 'reference' => 'PC-0011', 'date' => '2026-11-26', 'scope' => 'Oil Filters, Air Filters', 'counted_by' => 'Jun Dela Cruz', 'status' => CountStatus::Completed, 'notes' => null, 'lines' => [
+            ['id' => 11, 'reference' => 'PC-0011', 'date' => '2026-11-26', 'scope' => 'Oil Filters, Air Filters', 'counted_by' => 'Ana Reyes', 'status' => CountStatus::Completed, 'notes' => null, 'lines' => [
                 ['product_id' => 3, 'recorded' => 10, 'counted' => 10],
                 ['product_id' => 6, 'recorded' => 8, 'counted' => 8],
             ]],

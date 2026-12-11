@@ -70,22 +70,22 @@ class StockMovementService
         $products = $this->products->list()->keyBy('id');
 
         return SampleData::collect([
-            ['id' => 16, 'date' => '2026-12-07 15:20', 'product_id' => 1, 'type' => MovementType::StockOut, 'source' => 'Sale', 'reference' => 'SR-0148', 'quantity' => -2, 'user' => 'Ana Reyes', 'notes' => null],
-            ['id' => 15, 'date' => '2026-12-07 14:05', 'product_id' => 3, 'type' => MovementType::StockOut, 'source' => 'Sale', 'reference' => 'SR-0147', 'quantity' => -2, 'user' => 'Ana Reyes', 'notes' => null],
-            ['id' => 14, 'date' => '2026-12-07 11:47', 'product_id' => 8, 'type' => MovementType::StockOut, 'source' => 'Sale', 'reference' => 'SR-0146', 'quantity' => -1, 'user' => 'Ana Reyes', 'notes' => null],
+            ['id' => 16, 'date' => '2026-12-07 15:20', 'product_id' => 1, 'type' => MovementType::StockOut, 'source' => 'Sale', 'reference' => 'SR-0167', 'quantity' => -2, 'user' => 'Ana Reyes', 'notes' => null],
+            ['id' => 15, 'date' => '2026-12-07 14:05', 'product_id' => 3, 'type' => MovementType::StockOut, 'source' => 'Sale', 'reference' => 'SR-0166', 'quantity' => -2, 'user' => 'Ana Reyes', 'notes' => null],
+            ['id' => 14, 'date' => '2026-12-07 11:47', 'product_id' => 8, 'type' => MovementType::StockOut, 'source' => 'Sale', 'reference' => 'SR-0165', 'quantity' => -1, 'user' => 'Ana Reyes', 'notes' => null],
             ['id' => 13, 'date' => '2026-12-07 09:30', 'product_id' => 5, 'type' => MovementType::Adjustment, 'source' => 'Adjustment', 'reference' => 'ADJ-0009', 'quantity' => -1, 'user' => 'Store Owner', 'notes' => 'Damaged in storage: cracked casing'],
             ['id' => 12, 'date' => '2026-12-06 16:10', 'product_id' => 2, 'type' => MovementType::StockIn, 'source' => 'Sales return', 'reference' => 'RT-0012', 'quantity' => 1, 'user' => 'Ana Reyes', 'notes' => 'Unopened, returned by customer'],
-            ['id' => 11, 'date' => '2026-12-06 10:15', 'product_id' => 3, 'type' => MovementType::StockIn, 'source' => 'Delivery', 'reference' => 'DR-0031', 'quantity' => 12, 'user' => 'Jun Dela Cruz', 'notes' => null],
-            ['id' => 10, 'date' => '2026-12-06 10:15', 'product_id' => 6, 'type' => MovementType::StockIn, 'source' => 'Delivery', 'reference' => 'DR-0031', 'quantity' => 10, 'user' => 'Jun Dela Cruz', 'notes' => null],
-            ['id' => 9, 'date' => '2026-12-05 16:40', 'product_id' => 3, 'type' => MovementType::StockOut, 'source' => 'Sale', 'reference' => 'SR-0139', 'quantity' => -4, 'user' => 'Ana Reyes', 'notes' => null],
-            ['id' => 8, 'date' => '2026-12-05 13:25', 'product_id' => 4, 'type' => MovementType::StockOut, 'source' => 'Supplier return', 'reference' => 'SRN-0004', 'quantity' => -1, 'user' => 'Jun Dela Cruz', 'notes' => 'Wrong size delivered'],
-            ['id' => 7, 'date' => '2026-12-04 09:00', 'product_id' => 7, 'type' => MovementType::StockIn, 'source' => 'Delivery', 'reference' => 'DR-0030', 'quantity' => 20, 'user' => 'Jun Dela Cruz', 'notes' => null],
+            ['id' => 11, 'date' => '2026-12-06 10:15', 'product_id' => 3, 'type' => MovementType::StockIn, 'source' => 'Delivery', 'reference' => 'DR-0031', 'quantity' => 12, 'user' => 'Ana Reyes', 'notes' => null],
+            ['id' => 10, 'date' => '2026-12-06 10:15', 'product_id' => 6, 'type' => MovementType::StockIn, 'source' => 'Delivery', 'reference' => 'DR-0031', 'quantity' => 10, 'user' => 'Ana Reyes', 'notes' => null],
+            ['id' => 9, 'date' => '2026-12-05 16:40', 'product_id' => 3, 'type' => MovementType::StockOut, 'source' => 'Sale', 'reference' => 'SR-0152', 'quantity' => -4, 'user' => 'Ana Reyes', 'notes' => null],
+            ['id' => 8, 'date' => '2026-12-05 13:25', 'product_id' => 4, 'type' => MovementType::StockOut, 'source' => 'Supplier return', 'reference' => 'SRN-0004', 'quantity' => -1, 'user' => 'Ana Reyes', 'notes' => 'Wrong size delivered'],
+            ['id' => 7, 'date' => '2026-12-04 09:00', 'product_id' => 7, 'type' => MovementType::StockIn, 'source' => 'Delivery', 'reference' => 'DR-0030', 'quantity' => 20, 'user' => 'Ana Reyes', 'notes' => null],
             ['id' => 6, 'date' => '2026-12-03 17:30', 'product_id' => 3, 'type' => MovementType::Adjustment, 'source' => 'Physical count', 'reference' => 'PC-0012', 'quantity' => -1, 'user' => 'Store Owner', 'notes' => 'Count variance'],
             ['id' => 5, 'date' => '2026-12-03 17:30', 'product_id' => 10, 'type' => MovementType::Adjustment, 'source' => 'Physical count', 'reference' => 'PC-0012', 'quantity' => 2, 'user' => 'Store Owner', 'notes' => 'Count variance'],
             ['id' => 4, 'date' => '2026-12-03 17:30', 'product_id' => 8, 'type' => MovementType::Adjustment, 'source' => 'Physical count', 'reference' => 'PC-0012', 'quantity' => -1, 'user' => 'Store Owner', 'notes' => 'Count variance'],
             ['id' => 3, 'date' => '2026-12-02 11:10', 'product_id' => 9, 'type' => MovementType::StockOut, 'source' => 'Sale', 'reference' => 'SR-0131', 'quantity' => -2, 'user' => 'Ana Reyes', 'notes' => null],
             ['id' => 2, 'date' => '2026-12-01 11:00', 'product_id' => 3, 'type' => MovementType::StockOut, 'source' => 'Sale', 'reference' => 'SR-0128', 'quantity' => -3, 'user' => 'Ana Reyes', 'notes' => null],
-            ['id' => 1, 'date' => '2026-12-01 08:45', 'product_id' => 1, 'type' => MovementType::StockIn, 'source' => 'Delivery', 'reference' => 'DR-0029', 'quantity' => 24, 'user' => 'Jun Dela Cruz', 'notes' => null],
+            ['id' => 1, 'date' => '2026-12-01 08:45', 'product_id' => 1, 'type' => MovementType::StockIn, 'source' => 'Delivery', 'reference' => 'DR-0029', 'quantity' => 24, 'user' => 'Ana Reyes', 'notes' => null],
         ])->each(function ($m) use ($products) {
             $product = $products[$m->product_id];
             $m->product = $product->name;
