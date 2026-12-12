@@ -4,7 +4,6 @@ namespace Tests\Feature;
 
 use App\Services\Inventory\CategoryService;
 use App\Services\Inventory\ProductService;
-use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 /**
@@ -28,6 +27,28 @@ class PageRenderTest extends TestCase
     {
         $this->post('/login', ['username' => 'owner', 'password' => 'anything'])
             ->assertRedirect(route('dashboard'));
+        $this->post('/login', ['username' => ' Ana.Reyes ', 'password' => 'x'])
+            ->assertRedirect(route('dashboard'));
+    }
+
+    public function test_login_explains_why_it_refuses(): void
+    {
+        $refused = [
+            'nobody' => 'Wrong username or password. Check both and try again.',
+            'joel' => 'This account is locked after 5 failed sign-ins in a row. Ask the owner to unlock it.',
+            'liza' => 'This account has been deactivated. Ask the owner to reactivate it.',
+        ];
+
+        foreach ($refused as $username => $message) {
+            $this->from('/login')->post('/login', ['username' => $username, 'password' => 'secret'])
+                ->assertRedirect('/login')
+                ->assertSessionHasErrors(['username' => $message])
+                ->assertSessionHasInput('username', $username)
+                ->assertSessionMissing('_old_input.password');
+
+            $this->withoutVite()->from('/login')->followingRedirects()->post('/login', ['username' => $username, 'password' => 'secret'])
+                ->assertSee($message)->assertSee('value="'.$username.'"', false)->assertSee('role="alert"', false);
+        }
     }
 
     public function test_root_redirects_to_dashboard(): void
@@ -42,7 +63,7 @@ class PageRenderTest extends TestCase
             ->assertSeeInOrder([
                 'Net sales, today', '₱6,590.00', '6 sales',
                 'Net sales, Dec 1 – Dec 7, 2026', 'Receivables aging',
-                'Best sellers this month', 'Low-stock items',
+                'Best sellers, today', 'Low-stock items',
                 'Recent transactions', 'Supplier payments due', 'Recent deliveries',
             ]);
     }
@@ -409,29 +430,5 @@ class PageRenderTest extends TestCase
             ->assertRedirect(route('billing.customers.show', 2))->assertSessionHas('info');
         $this->post('/billing/payments', ['customer_id' => 2, 'date' => '2026-12-07', 'amount' => 1000, 'method' => 'cash'])
             ->assertRedirect(route('billing.payments.index'))->assertSessionHas('info');
-    }
-
-    /**
-     * Placeholder screens of the other modules, linked from the sidebar and dashboard.
-     *
-     * @return array<string, array{0: string}>
-     */
-    public static function placeholderPages(): array
-    {
-        $uris = ['/reports', '/reports/sales'];
-
-        return array_combine($uris, array_map(fn ($uri) => [$uri], $uris));
-    }
-
-    #[DataProvider('placeholderPages')]
-    public function test_placeholder_page_renders(string $uri): void
-    {
-        $file = 'routes/modules/'.strtok(ltrim($uri, '/'), '/').'.php';
-
-        $this->assertFileExists(base_path($file));
-        $this->withoutVite()->get($uri)
-            ->assertOk()
-            ->assertSee('This screen is not built yet')
-            ->assertSee($file);
     }
 }

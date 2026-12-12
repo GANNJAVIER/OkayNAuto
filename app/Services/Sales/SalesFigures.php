@@ -2,6 +2,7 @@
 
 namespace App\Services\Sales;
 
+use App\Enums\PaymentType;
 use App\Enums\ReturnResolution;
 use App\Enums\SaleStatus;
 use Illuminate\Support\Carbon;
@@ -37,9 +38,123 @@ class SalesFigures
      */
     public function between(string $from, string $to): array
     {
-        $sales = $this->sales->list(['from' => $from, 'to' => $to])->where('status', '!==', SaleStatus::Cancelled);
-        $returns = $this->returns->list(['from' => $from, 'to' => $to]);
+        return $this->totals($this->countedSales($from, $to), $this->returns->list(['from' => $from, 'to' => $to]));
+    }
 
+    /**
+     * Net sales per day from $from to $to (charts). Ranges longer than
+     * 62 days are shown per month instead, so a chart stays readable.
+     *
+     * @return array{labels: array<int, string>, values: array<int, float>}
+     */
+    public function daily(string $from, string $to): array
+    {
+        $rows = $this->breakdown($from, $to, Carbon::parse($from)->diffInDays(Carbon::parse($to)) > 62 ? 'month' : 'day');
+
+        return ['labels' => $rows->pluck('short')->all(), 'values' => $rows->pluck('net')->all()];
+    }
+
+    /**
+     * The figures of between() for each day, week (from Monday) or month from
+     * $from to $to. The first and last parts are cut to the range, so the
+     * parts always add up to between($from, $to).
+     *
+     * @param  'day'|'week'|'month'  $by
+     * @return Collection<int, object> label, short (for charts), from, to, and the keys of between()
+     */
+    public function breakdown(string $from, string $to, string $by = 'day'): Collection
+    {
+        $sales = $this->countedSales($from, $to);
+        $returns = $this->returns->list(['from' => $from, 'to' => $to]);
+        $end = Carbon::parse($to);
+        $parts = collect();
+
+        for ($start = Carbon::parse($from); $start->lte($end); $start = $last->copy()->addDay()) {
+            $last = (match ($by) {
+                'week' => $start->copy()->endOfWeek(Carbon::SUNDAY),
+                'month' => $start->copy()->endOfMonth(),
+                default => $start->copy(),
+            })->startOfDay()->min($end);
+            [$a, $b] = [$start->toDateString(), $last->toDateString()];
+            $inPart = fn ($record) => substr($record->date, 0, 10) >= $a && substr($record->date, 0, 10) <= $b;
+
+            $parts->push((object) ([
+                'label' => match ($by) {
+                    'week' => $a === $b ? $start->format('M j') : $start->format('M j').' – '.$last->format('M j'),
+                    'month' => $start->format('F Y'),
+                    default => $start->format('D, M j'),
+                },
+                'short' => $start->format($by === 'month' ? 'M Y' : 'M j'), // chart labels
+
+                'from' => $a,
+                'to' => $b,
+            ] + $this->totals($sales->filter($inPart), $returns->filter($inPart))));
+        }
+
+        return $parts;
+    }
+
+    /**
+     * Products sold from $from to $to, most sold first: quantity, sales (line
+     * totals at the receipt prices) and cost (the stored unit costs). Sale-wide
+     * discounts and refunds are not split by product: see between() for those.
+     *
+     * @return Collection<int, object> product_id, product, sku, unit, quantity, sales, cost, profit
+     */
+    public function byProduct(string $from, string $to): Collection
+    {
+        return $this->countedSales($from, $to)
+            ->flatMap(fn ($s) => $s->items)
+            ->groupBy('product_id')
+            ->map(function (Collection $lines) {
+                $sales = round($lines->sum('total'), 2);
+                $cost = round($lines->sum(fn ($l) => $l->quantity * $l->unit_cost), 2);
+
+                return (object) [
+                    'product_id' => $lines->first()->product_id,
+                    'product' => $lines->first()->name,
+                    'sku' => $lines->first()->sku,
+                    'unit' => $lines->first()->unit,
+                    'quantity' => $lines->sum('quantity'),
+                    'sales' => $sales,
+                    'cost' => $cost,
+                    'profit' => round($sales - $cost, 2),
+                ];
+            })
+            ->sortBy([['quantity', 'desc'], ['sales', 'desc']])
+            ->values();
+    }
+
+    /**
+     * Cash and credit sales from $from to $to: number of sales and amount
+     * after discounts (before refunds).
+     *
+     * @return Collection<int, object> type (PaymentType), sales, amount
+     */
+    public function byPaymentType(string $from, string $to): Collection
+    {
+        $sales = $this->countedSales($from, $to);
+
+        return collect(PaymentType::cases())->map(fn (PaymentType $type) => (object) [
+            'type' => $type,
+            'sales' => $sales->where('payment_type', $type)->count(),
+            'amount' => round($sales->where('payment_type', $type)->sum('total'), 2),
+        ]);
+    }
+
+    /**
+     * Sales that count (not cancelled) from $from to $to.
+     */
+    private function countedSales(string $from, string $to): Collection
+    {
+        return $this->sales->list(['from' => $from, 'to' => $to])->where('status', '!==', SaleStatus::Cancelled)->values();
+    }
+
+    /**
+     * @return array{sales: int, gross: float, discounts: float, refunds: float, net: float, cost: float, profit: float, margin: ?float}
+     */
+    private function totals(Collection $sales, Collection $returns): array
+    {
         $gross = round($sales->sum('subtotal'), 2);
         $discounts = round($sales->sum('discount'), 2);
         $refunds = round($returns->sum('refund_total'), 2);
@@ -56,28 +171,6 @@ class SalesFigures
             'profit' => round($net - $cost, 2),
             'margin' => $net > 0 ? round(($net - $cost) / $net * 100, 1) : null,
         ];
-    }
-
-    /**
-     * Net sales per day from $from to $to (charts). Ranges longer than
-     * 62 days are shown per month instead, so a chart stays readable.
-     *
-     * @return array{labels: array<int, string>, values: array<int, float>}
-     */
-    public function daily(string $from, string $to): array
-    {
-        $start = Carbon::parse($from);
-        $end = Carbon::parse($to);
-        $monthly = $start->diffInDays($end) > 62;
-        $labels = $values = [];
-
-        for ($day = $start->copy(); $day->lte($end); $monthly ? $day->addMonthNoOverflow()->startOfMonth() : $day->addDay()) {
-            $last = $monthly ? $day->copy()->endOfMonth()->min($end) : $day;
-            $labels[] = $day->format($monthly ? 'M Y' : 'M j');
-            $values[] = $this->between($day->toDateString(), $last->toDateString())['net'];
-        }
-
-        return ['labels' => $labels, 'values' => $values];
     }
 
     /**

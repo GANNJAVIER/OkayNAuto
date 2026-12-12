@@ -1,13 +1,14 @@
 <?php
 
+use App\Http\Controllers\Reports\ReportController;
+use App\Services\Reports\ReportService;
 use Illuminate\Support\Facades\Route;
 
 // 07 / Reports Management
-// PLACEHOLDER routes: the Reports team replaces each Route::view() with its
-// controller route, keeping the same URL and route name.
-Route::prefix('reports')->name('reports.')->group(function () {
-    $module = ['module' => 'Reports'];
+Route::prefix('reports')->name('reports.')->controller(ReportController::class)->group(function () {
+    $categories = array_keys(ReportService::CATEGORIES);
 
-    Route::view('/', 'coming-soon', $module + ['page' => 'Reports'])->name('index');
-    Route::view('/{category}', 'coming-soon', $module + ['page' => 'Report'])->name('show');
+    Route::get('/', 'index')->name('index');
+    Route::get('/{category}/export', 'export')->name('export')->whereIn('category', $categories);
+    Route::get('/{category}', 'show')->name('show')->whereIn('category', $categories);
 });

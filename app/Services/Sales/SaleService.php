@@ -104,30 +104,6 @@ class SaleService
         ])->values();
     }
 
-    /**
-     * Most-sold products this month by quantity (dashboard). Cancelled sales
-     * do not count; revenue is the line totals at the prices stored on the sale,
-     * before any sale discount.
-     */
-    public function bestSellers(int $count = 5): Collection
-    {
-        $month = substr(SampleData::TODAY, 0, 7);
-
-        return $this->all()
-            ->filter(fn ($s) => str_starts_with($s->date, $month) && $s->status !== SaleStatus::Cancelled)
-            ->flatMap(fn ($s) => $s->items)
-            ->groupBy('product_id')
-            ->map(fn ($lines) => (object) [
-                'product_id' => $lines->first()->product_id,
-                'product' => $lines->first()->name,
-                'quantity' => $lines->sum('quantity'),
-                'revenue' => round($lines->sum('total'), 2),
-            ])
-            ->sortByDesc(fn ($p) => [$p->quantity, $p->revenue])
-            ->take($count)
-            ->values();
-    }
-
     public function find(int $id): ?object
     {
         return $this->all()->firstWhere('id', $id);

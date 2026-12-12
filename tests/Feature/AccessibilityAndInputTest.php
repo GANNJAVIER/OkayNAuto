@@ -22,7 +22,9 @@ class AccessibilityAndInputTest extends TestCase
         '/billing/customers', '/billing/customers/create', '/billing/customers/1', '/billing/customers/1/edit', '/billing/statements', '/billing/statements/1',
         '/billing/payments', '/billing/payments/create', '/billing/payments/create?customer=1', '/billing/payments/52',
         '/admin/users', '/admin/users/create', '/admin/users/2', '/admin/users/2/edit', '/admin/roles', '/admin/roles/cashier/edit',
-        '/admin/audit-logs', '/admin/audit-logs/1', '/admin/backups', '/admin/settings', '/reports',
+        '/admin/audit-logs', '/admin/audit-logs/1', '/admin/backups', '/admin/settings',
+        '/reports', '/reports/sales', '/reports/sales?period=custom&from=2026-08-01&to=2026-12-07', '/reports/inventory', '/reports/purchasing',
+        '/reports/suppliers', '/reports/receivables', '/reports/billing',
     ];
 
     public function test_every_field_has_a_label(): void
@@ -51,6 +53,25 @@ class AccessibilityAndInputTest extends TestCase
                     .'" needs a <label for> or an aria-label.');
             }
         }
+    }
+
+    public function test_every_chart_is_described_in_words(): void
+    {
+        $charts = 0;
+        foreach (self::SCREENS as $uri) {
+            $dom = new \DOMDocument;
+            @$dom->loadHTML($this->withoutVite()->get($uri)->assertOk()->getContent());
+
+            foreach ((new \DOMXPath($dom))->query('//canvas') as $canvas) {
+                $charts++;
+                $label = $canvas instanceof \DOMElement ? $canvas->getAttribute('aria-label') : '';
+                $this->assertSame('img', $canvas instanceof \DOMElement ? $canvas->getAttribute('role') : '', "{$uri}: a chart needs role=\"img\".");
+                $this->assertMatchesRegularExpression('/^[^.]+\. .*(total|Total|No figures)/u', $label,
+                    "{$uri}: a chart's aria-label must name it and give its figures in words.");
+            }
+        }
+
+        $this->assertGreaterThanOrEqual(4, $charts, 'the dashboard and report charts were checked');
     }
 
     public function test_text_colours_are_readable(): void
@@ -121,6 +142,22 @@ class AccessibilityAndInputTest extends TestCase
         $print = file_get_contents(resource_path('scss/_print.scss'));
         $this->assertStringContainsString('.ona-content .btn,', $print);
         $this->assertStringContainsString('.pagination,', $print);
+    }
+
+    public function test_wide_tables_fit_the_paper_width(): void
+    {
+        // Paper cannot scroll sideways: in print, tables show in full with smaller type and
+        // wrapping headings and words, while amounts, dates and codes stay on one line.
+        // (Checked in a browser at A4 width on every page with a table; keep these rules.)
+        $print = file_get_contents(resource_path('scss/_print.scss'));
+        foreach (['overflow: visible !important;', 'font-size: 8.5pt;', 'white-space: normal;', 'overflow-wrap: break-word;'] as $rule) {
+            $this->assertStringContainsString($rule, $print);
+        }
+        $this->assertStringNotContainsString('white-space: normal !important', $print, 'dates, times and codes (.text-nowrap) must not wrap');
+
+        // Report references and SKUs are "code" columns, so they never split (INV-D-0552).
+        $this->withoutVite()->get('/reports/suppliers')->assertOk()
+            ->assertSee('<td class="text-nowrap">', false);
     }
 
     public function test_wide_tables_scroll_inside_their_box(): void

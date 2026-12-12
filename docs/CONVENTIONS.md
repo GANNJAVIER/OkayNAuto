@@ -8,7 +8,7 @@ When in doubt, copy the pattern of the Dashboard module (route → controller �
 | Module | Status |
 |---|---|
 | Dashboard | Built: owns no data; every card reads the owning module's service (Sales, Billing, Suppliers, Purchasing, Inventory) |
-| Login | Built (stub: any username/password signs in) |
+| Login | Built (sample data: any active sample user, any password; refusals per `SignInResult::message()`) |
 | Reusable components, layouts, sidebar | Built |
 | Inventory | Built (sample data): Products (list, details, add, edit; unit conversions such as 1 box = 12 bottles; price = cost + markup from `okaynauto.markup_rates`, rounded to the nearest ₱5), Categories (the 22 categories are in `CategoryService::NAMES`), Stock Movements (read from Sales and Purchasing; section 15), Physical Counts. Forms validate (unique category and SKU, pack units other than the product's unit, no stock below zero, a finished count needs every product), then answer with `pending()` |
 | Customers & Billing | Built (sample data): Customers, Statements of Account, Customer Payments. Records in `Services/Billing/Ledger` (customers, payments; receipts are the credit sales in `Services/Sales/SaleRecords`); rules in section 12. Forms validate (unique customer name, owner approval, check or transfer number), then answer with `pending()` |
@@ -16,11 +16,10 @@ When in doubt, copy the pattern of the Dashboard module (route → controller �
 | Administration | Built (sample data): Users, Roles & Permissions, Audit Trail, Backup & Restore, Settings. Records in `Services/Admin/*Service`; forms validate, then answer with `pending()`. Shared: `js/pages/admin.js`; restores and deletes use the shared confirmation dialog with a reason and a typed word. Rules: users are never deleted; you cannot change your own role or deactivate yourself; the last active owner keeps the Owner role; the Owner role is not editable and owner-only permissions stay owner-only; audit entries have no edit or delete routes; a restore needs the word RESTORE and a reason; the newest good backup cannot be deleted |
 | Sales | Built (sample data): New Sale (POS), Sales History, Receipt (printable, release pending items, cancellation request and owner approval), Returns & Exchanges (list, new return from a receipt, printable return slip). Records in `Services/Sales/SaleService` and `ReturnService`; forms validate, then answer with `pending()`; rules in section 13 |
 | Purchasing | Built (sample data): Purchase Orders (list with status and supplier filters, new order with line items, details with ordered/received/rejected/outstanding, cancel), Receive Delivery (partial, rejected with reason, cost changes, invoice difference with reason; printable receiving report), Supplier Returns (list, new return from a delivery, replacement received). Records in `Services/Purchasing/PurchaseService` and `SupplierReturnService`; forms validate, then answer with `pending()`; rules in section 14 |
-| Reports | **Placeholder**: each sidebar link opens a "not built yet" page |
+| Reports | Built (sample data): Overview and six report pages (Sales & Profit, Inventory, Purchasing, Suppliers, Receivables, Billing). Owns no records: `Services/Reports/ReportService` reads the owning modules' services; rules in section 16 |
 
-Placeholders live in `routes/modules/<module>.php` as `Route::view(..., 'coming-soon', ...)` lines. To build a screen,
-replace its line with a controller route **with the same URL and route name**. The sidebar, top bar and dashboard link
-to those names, so nothing else needs to change.
+Every module is built; there are no placeholder pages left. A new screen gets a controller route in
+`routes/modules/<module>.php`; keep a screen's URL and route name once other pages link to it.
 
 ## 1. Development phases
 
@@ -60,7 +59,6 @@ resources/
   views/components/         x-page-header, x-card, x-stat-card, x-data-table, x-status-badge, x-modal,
                             x-chart, x-filter-bar, x-money, x-empty-state, x-pagination, x-period-picker,
                             x-form.input/select/textarea
-  views/coming-soon.blade.php  placeholder page for modules not built yet
   views/<module>/<resource>/  index, create, edit, show, _form
 public/images/logo.png
 ```
@@ -157,7 +155,7 @@ public/images/logo.png
   or `custom` with `from` and `to`). "This week" starts on Monday; "this week" and "this month" run up to today.
   Bad or missing dates fall back to the default period, dates in the wrong order are swapped, and a custom range is
   at most 366 days. The picker is hidden on paper, so write `$period->name()` and `$period->dates()`
-  ("Dec 1 – Dec 7, 2026") on the page. The dashboard is the example; Reports will use the same picker.
+  ("Dec 1 – Dec 7, 2026") on the page. The dashboard and Reports use it (Reports default to this month: `Period::fromRequest($request, 'month')`).
 - **CSV downloads** (for Excel) go through `App\Support\Csv::download('audit-trail', $headings, $rows)`: UTF-8 with a
   BOM so ₱ shows, quotes and line breaks handled, the file named `<name>-<date>.csv`, and a cell starting with
   `= + - @` saved as text, never as a formula. Give amounts as plain numbers (1234.5) and dates as `Y-m-d H:i`. The
@@ -182,6 +180,11 @@ The menu is defined once in `App\Support\Navigation`. To add a screen: add the r
 `label`, `route` and `active` pattern. Each module lists the `Role` cases that can see it.
 Roles are **not enforced** yet. Until auth exists, the placeholder user comes from `config('okaynauto.demo_user')`.
 
+Sign-in (`UserService::signIn()`) checks the username against the sample users and returns a `SignInResult`; the
+page shows `SignInResult::message()`. A wrong username and a wrong password get the same words, so the page never
+confirms that a username exists. Any password works for now, and the top bar stays the demo owner whoever signs in.
+Phase 2 swaps the method body for `Auth::attempt()`, failed-attempt counting and the sign-in history; the messages stay.
+
 ## 8. Styling
 
 - Bootstrap 5.3 utilities first. Add custom SCSS only when utilities aren't enough.
@@ -190,6 +193,10 @@ Roles are **not enforced** yet. Until auth exists, the placeholder user comes fr
   Paper never shows buttons or page links (both are hidden in print). A paged list's Print button is a link to
   `App\Support\Pages::printUrl()`: the same filters with `?print=1`, which puts every row on one page, and
   `js/components/print-on-load.js` then opens the print dialog (and drops `print=1` from the address).
+  **Tables fit the paper** (A4 or letter, portrait): in print, tables never scroll or clip; type is 8.5pt, cells are
+  tighter, and headings and words wrap. Amounts (`ona-num`) and anything marked `text-nowrap` (dates, times,
+  references such as INV-D-0552) stay on one line, so mark such cells `text-nowrap`. Avatars are hidden on paper.
+  A new wide table: check it fits at A4 width (about 718px with print styles) before adding columns.
 - **Readable colours (WCAG AA, 4.5:1).** Cards, tables, pop-ups and inputs are white (`$body-bg: #fff`); the page
   behind them is `$ona-slate-50`. Grey text is `text-secondary` (#5c636a), links #0a58ca, red `$danger` #c82333,
   all 4.5:1 or better on both. Green, yellow and cyan are for fills (badges, icons, solid buttons): as text,
@@ -200,15 +207,21 @@ Roles are **not enforced** yet. Until auth exists, the placeholder user comes fr
 ## 9. JavaScript
 
 - No inline `onclick` handlers except `window.print()`. Use `data-*` hooks and a module in `js/components` or `js/pages`.
-- Charts: use `<x-chart>`. Chart.js is lazy-loaded only on pages that have a chart.
+- Charts: use `<x-chart label="…">`. Chart.js is lazy-loaded only on pages that have a chart. `label` is required:
+  give it the card title. A canvas has no text, so the component reads the figures out in words
+  (`App\Support\ChartSummary`: total, highest and lowest per series; each share of a doughnut) in the canvas's
+  `aria-label`. The accessibility test fails for a chart without one.
 - Format money in JS with `formatPeso()` from `js/utils/format.js`.
 
 ## 10. Code style and checks
 
 - PHP: PSR-12 via Laravel Pint. Run `vendor/bin/pint` before committing.
+- Security updates: run `composer audit` and `npm audit` now and then, and always before installing at the store.
+  Fix an advisory with the smallest update that does it (`composer update laravel/framework`, not
+  `--with-dependencies`, which can jump other packages a major version), then run the tests and the build.
 - Editor: `.editorconfig` (4 spaces for PHP/Blade, 2 for JS/SCSS/JSON/YAML).
-- Tests: `php artisan test`. Add every new GET screen to `tests/Feature/PageRenderTest.php` (and remove it from the
-  placeholder list); a change to a component needs its check in `tests/Feature/ComponentRenderTest.php`.
+- Tests: `php artisan test`. Add every new GET screen to `tests/Feature/PageRenderTest.php` and to the screen list in
+  `AccessibilityAndInputTest`; a change to a component needs its check in `tests/Feature/ComponentRenderTest.php`.
 - Commits: imperative mood, prefixed with the module, e.g. `Sales: add returns screen`.
 - Docs: after every change, update the team docs listed in `README.md` (checklist status and ticks, briefing,
   this file) and post a short "Docs updated" note in the team chat.
@@ -281,10 +294,13 @@ Roles are **not enforced** yet. Until auth exists, the placeholder user comes fr
   owner's approval. Only released items not yet returned can come back. A refund pays the price stored on the sale line
   (cash, or credited to the account for a credit sale). An exchange gives the same item from stock. Only items marked
   **sellable** go back into stock; **damaged** ones are set aside.
-- The dashboard's "Today's sales" and "Recent transactions" read `SaleService`, so they always match the sales history.
+- Sales History's "Receipts today" is the day's receipt totals (after discounts, before refunds), from `SaleService`.
+  "Net sales" (after refunds) appears only on the dashboard and in Reports, from `SalesFigures`: keep the two names
+  apart. The dashboard's "Recent transactions" read `SaleService`, so they always match the sales history.
 - Sample data agrees across modules: every Sales entry in the audit trail and in a user's activity names a real sale or
   return, and every sale's cashier had an active, unlocked account at the time (`SalesRulesTest` checks both).
-- **The dashboard owns no records.** Sales totals, the 7-day chart and best sellers read `SaleService`; receivables read
+- **The dashboard owns no records.** Net sales, the sales chart and best sellers read `SalesFigures` for the picked
+  period (best sellers are the top five of the Sales & Profit report's "Products sold"); recent transactions read `SaleService`; receivables read
   `CustomerService`; supplier payments due read `SupplierService`; recent deliveries read `PurchaseService`; low stock reads
   `ProductService`. A new dashboard card must read the owning module's service, never its own list (`DashboardRulesTest`).
 - **The audit trail matches the modules.** Billing payment entries (OR-) match Ledger payments (date, amount, who recorded
@@ -344,3 +360,28 @@ Roles are **not enforced** yet. Until auth exists, the placeholder user comes fr
   return period is `config('okaynauto.return_days')` (return rules, receipts, Settings' receipt message).
   Starting values for new records are `config('okaynauto.default_credit_limit')` (the new-customer form) and
   `config('okaynauto.default_markup')` (the Add product form); Settings shows the same values.
+
+## 16. Reports
+
+- **Reports own no records.** `App\Services\Reports\ReportService` builds every report from the services of the
+  modules that own the data (Sales, Inventory, Purchasing, Suppliers, Customers & Billing), like the dashboard. Sales
+  numbers come only from `SalesFigures` (`between`, `breakdown` by day/week/month, `byProduct`, `byPaymentType`);
+  never add up sales in a report. `ReportsTest` checks every report against its module.
+- **One report shape.** A table is an `App\Services\Reports\Report`: columns (`Report::column('Qty', 'int')`; types
+  text, code (references and SKUs, never split across lines), int, money, percent, date, datetime; `owner: true`
+  for cost and profit), rows (arrays by column key, plus
+  `_link` for the first column), totals and a note. `reports/_report.blade.php` shows it, and
+  `ReportController@export` downloads the same rows and totals as CSV (`?report=<key>`), so screen, paper and Excel
+  always agree. Amounts in the CSV are plain numbers; enums are their labels.
+- **Pages.** `/reports` is the overview; `/reports/{category}` is one page per entry in `ReportService::CATEGORIES`
+  (title, icon, about, and `period`: `range` uses the period picker, `month` a month-end select from Statements of
+  Account, `none` is "as of today"). To add a report, add a `Report` to its category method; to add a category, add it
+  to `CATEGORIES` and `page()`: the route, sidebar and overview pick it up.
+- **Dates.** Ranges default to this month. Tables that are a present state (current stock, balances, aging, unpaid
+  invoices) say "as of today" in their title and ignore the dates. Sales group by day up to 31 days, by week up to
+  92, by month after that, unless `?by=day|week|month` is picked; a week runs Monday to Sunday, cut to the range
+  (labelled by the days it covers, e.g. "Dec 1 – Dec 6"). By day, the table leaves out days with no sales and no
+  refunds and says how many; the chart and the totals keep every day.
+- **Print / PDF** prints the whole page with the store name on top (tabs, pickers and buttons are hidden). Every table
+  has its own Export CSV, named `<category>-<report>-<dates>.csv`.
+- Cost, profit, stock value and margin are owner-only (`owner` columns and stats); hide them from other roles in phase 2.

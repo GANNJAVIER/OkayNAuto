@@ -74,6 +74,25 @@ class UserService
     }
 
     /**
+     * Checks a sign-in attempt. Frontend-first: any password works for an active
+     * sample user (owner, maricel, ana.reyes…); an unknown username is refused, and
+     * a locked (joel) or deactivated (liza) account is refused with its reason.
+     * Phase 2: Auth::attempt() with the hashed password, count failed attempts and
+     * lock the account at MAX_FAILED_ATTEMPTS, and record the attempt.
+     */
+    public function signIn(string $username, string $password): SignInResult
+    {
+        $user = $this->all()->first(fn ($user) => mb_strtolower($user->username) === mb_strtolower(trim($username)));
+
+        return match (true) {
+            $user === null => SignInResult::WrongPassword,
+            $user->status === UserStatus::Locked => SignInResult::Locked,
+            ! $user->status->canSignIn() => SignInResult::Blocked,
+            default => SignInResult::Success,
+        };
+    }
+
+    /**
      * Usernames already taken, except the given user's own.
      *
      * @return array<int, string>

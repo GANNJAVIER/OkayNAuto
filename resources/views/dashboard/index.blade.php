@@ -1,4 +1,5 @@
 @extends('layouts.app')
+@use('App\Support\Period')
 
 @section('title', 'Dashboard')
 
@@ -35,15 +36,16 @@
 
     <div class="row g-3 mb-4">
         <div class="col-xl-8">
-            <x-card :title="'Net sales, '.\App\Support\Period::describe($daily_sales['from'], $daily_sales['to'])" class="h-100">
-                <x-chart type="line" currency :labels="$daily_sales['labels']"
+            @php($salesTitle = 'Net sales, '.Period::describe($daily_sales['from'], $daily_sales['to']))
+            <x-card :title="$salesTitle" class="h-100">
+                <x-chart :label="$salesTitle" type="line" currency :labels="$daily_sales['labels']"
                     :datasets="[['label' => 'Net sales', 'data' => $daily_sales['values'], 'fill' => false]]"
                     :options="['plugins' => ['legend' => ['display' => false]]]" />
             </x-card>
         </div>
         <div class="col-xl-4">
             <x-card title="Receivables aging" class="h-100">
-                <x-chart type="doughnut" currency :labels="$aging['labels']" :datasets="[['data' => $aging['values']]]"
+                <x-chart label="Receivables aging" type="doughnut" currency :labels="$aging['labels']" :datasets="[['data' => $aging['values']]]"
                     :options="['plugins' => ['legend' => ['position' => 'bottom']]]" />
             </x-card>
         </div>
@@ -51,17 +53,21 @@
 
     <div class="row g-3 mb-4">
         <div class="col-lg-6">
-            <x-card title="Best sellers this month" flush class="h-100">
-                <x-slot:actions><a href="{{ route('reports.show', 'sales') }}" class="small">Sales report</a></x-slot:actions>
+            <x-card :title="'Best sellers, '.mb_strtolower($period->name())" flush class="h-100">
+                <x-slot:actions>
+                    <a href="{{ route('reports.show', ['sales', 'period' => $period->key] + ($period->key === 'custom' ? ['from' => $period->from, 'to' => $period->to] : [])) }}#report-products" class="small">Sales report</a>
+                </x-slot:actions>
                 <x-data-table>
-                    <x-slot:head><th>Product</th><th class="ona-num">Qty sold</th><th class="ona-num">Revenue</th></x-slot:head>
-                    @foreach ($best_sellers as $item)
+                    <x-slot:head><th>Product</th><th class="ona-num">Qty sold</th><th class="ona-num">Sales</th></x-slot:head>
+                    @forelse ($best_sellers as $item)
                         <tr>
                             <td>{{ $item->product }}</td>
                             <td class="ona-num">{{ $item->quantity }}</td>
-                            <td class="ona-num">@money($item->revenue)</td>
+                            <td class="ona-num">@money($item->sales)</td>
                         </tr>
-                    @endforeach
+                    @empty
+                        <tr><td colspan="3"><x-empty-state icon="receipt" title="No sales in this period" /></td></tr>
+                    @endforelse
                 </x-data-table>
             </x-card>
         </div>

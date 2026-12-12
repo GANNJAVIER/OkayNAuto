@@ -8,9 +8,11 @@ use App\Services\Admin\SettingService;
 use App\Services\Dashboard\DashboardService;
 use App\Services\Inventory\ProductService;
 use App\Services\Purchasing\PurchaseService;
+use App\Services\Reports\ReportService;
 use App\Services\Sales\ReturnService;
 use App\Services\Sales\SaleService;
 use App\Services\Suppliers\SupplierService;
+use App\Support\Period;
 use Tests\TestCase;
 
 /**
@@ -67,8 +69,15 @@ class DashboardRulesTest extends TestCase
         $dashboard = $this->overview();
         $products = app(ProductService::class)->list();
 
-        $this->assertSame('Engine Oil 10W-40 (1L)', $dashboard['best_sellers']->first()->product);
-        $dashboard['best_sellers']->each(fn ($item) => $this->assertContains($item->product, $products->pluck('name')));
+        // Best sellers follow the period picker (default today) and are the top of the
+        // Sales & Profit report's "Products sold" for the same dates.
+        $month = app(DashboardService::class)->overview(Period::preset('month'))['best_sellers'];
+        $report = app(ReportService::class)->page('sales', Period::preset('month'))['reports']['products']->rows;
+        $this->assertSame('Engine Oil 10W-40 (1L)', $month->first()->product);
+        $this->assertSame($report->take(5)->pluck('product')->all(), $month->pluck('product')->all());
+        $this->assertSame($report->take(5)->pluck('sales')->all(), $month->pluck('sales')->all());
+        $this->assertSame('Air Filter', $dashboard['best_sellers']->first()->product);
+        $month->merge($dashboard['best_sellers'])->each(fn ($item) => $this->assertContains($item->product, $products->pluck('name')));
 
         $this->assertSame(
             $products->where('stock', '<=', config('okaynauto.low_stock_level'))->sortBy('stock')->pluck('name')->values()->all(),

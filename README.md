@@ -5,24 +5,24 @@
 A locally deployed web system for a single store. Stack: **Laravel 13 · PostgreSQL · Blade · Bootstrap 5 · JavaScript · Chart.js** (bundled with Vite).
 
 > **Status: frontend-first phase.** The dashboard, login page and reusable components are built with sample data.
-> Inventory, Purchasing, Sales, Customers & Billing, Suppliers and Administration are built too. Reports is a placeholder. No database is required to run the app.
+> Inventory, Purchasing, Sales, Customers & Billing, Suppliers, Reports and Administration are built too. No database is required to run the app.
 > Every screen fits a phone (390px) and a tablet (768px), every field has a label for screen readers, all text
-> meets the WCAG AA contrast ratio (4.5:1), printing a paged list prints every row, and odd or crafted input
+> meets the WCAG AA contrast ratio (4.5:1), printing a paged list prints every row, every table fits A4 or letter paper (and PDF) without cutting columns, and odd or crafted input
 > (such as `?q[]=x` in a list's URL) gets a message instead of an error page.
 
 ## Modules
 
 | # | Module | Status |
 |---|---|---|
-| 1 | Dashboard | Built: period picker (today, this week, this month or custom dates) for net sales (after discounts and refunds) and the net-sales chart (at least 7 days), receivables aging, best sellers this month, low stock, recent transactions, supplier payments due, recent deliveries. Every card reads the owning module's service (Sales, Customers & Billing, Suppliers, Purchasing, Inventory), so it always matches those modules |
-| – | Login | Built: any username and password signs in (stub) |
+| 1 | Dashboard | Built: period picker (today, this week, this month or custom dates) for net sales (after discounts and refunds) and the net-sales chart (at least 7 days), receivables aging, best sellers for the same period (the top of the Sales & Profit report), low stock, recent transactions, supplier payments due, recent deliveries. Every card reads the owning module's service (Sales, Customers & Billing, Suppliers, Purchasing, Inventory), so it always matches those modules |
+| – | Login | Built (sample data): an active sample user signs in with any password (`owner`, `maricel`, `ana.reyes`…); an unknown username gets "Wrong username or password", a locked account (`joel`) and a deactivated one (`liza`) get their own message, and the username is kept |
 | – | Reusable components | Built: layouts, sidebar, top bar, `x-page-header`, `x-card`, `x-stat-card`, `x-data-table`, `x-status-badge`, `x-modal`, `x-chart`, `x-filter-bar`, `x-money`, `x-empty-state`, `x-pagination` (15 rows a page, filters kept; on Sales History, Audit Trail, Stock Movements, Customer Payments and Accounts Payable), `x-form.*`, `x-period-picker` (with `App\Support\Period`); document numbers (SR-0154, PO-0062…) come from one helper, `App\Support\DocumentNumber`; CSV downloads that open in Excel from `App\Support\Csv`; PDF is the browser's "Save as PDF" in the print dialog; sales figures (gross, discounts, refunds, net, cost, profit) for any dates from one calculation, `App\Services\Sales\SalesFigures` |
 | 2 | Inventory | Built (sample data): Products list, details with supplier costs and price history, add and edit with unit conversions (e.g. 1 box = 12 bottles, shown on the product page and when receiving deliveries; a new product starts at the 25% default markup; selling price = cost + a 5–30% markup, rounded to the nearest ₱5; rates and the low-stock level (5 or fewer) in `config/okaynauto.php`), Categories (22 fixed categories with product totals, add form), Stock Movements (history read from Sales and Purchasing, so stock on hand adds up; type, date and search filters; stock adjustment form, since other movements are recorded in their module), Physical Counts (list, count sheet with variances, new count). Forms are not saved yet |
 | 3 | Purchasing | Built (frontend, sample data): **Purchase Orders** (list with status and supplier filters and late orders; new order with line items, low-stock shortcuts and live totals; order page with ordered, received, rejected and outstanding per product, deliveries, supplier returns and history; cancel or close the rest with a reason), **Receive Delivery** (against an open order: partial deliveries, rejected items with a reason, changed costs, invoice total with a reason for any difference; printable receiving report), **Supplier Returns** (from a delivery, only items accepted and still in stock; replacement or credit; mark replacement received). Each delivery is a supplier invoice in Accounts Payable and a stock-in in Inventory; Suppliers' purchase history and the dashboard's recent deliveries come from this module. Not saved yet |
 | 4 | Suppliers | Built (frontend, sample data): supplier list, add/edit form with agents, supplier details (products, invoices, payments, purchase history), price comparison, accounts payable list and invoice page with record/void payment (invoices are built from Purchasing deliveries; due dates follow payment terms). Products are Inventory's; each supplier's cost is its latest delivery (from Purchasing) or a newer quote. Not saved yet |
 | 5 | Sales | Built (frontend, sample data): **New Sale** (product search, cart, cash with change or credit for trusted customers, credit hold and credit limit checks, discount with reason and owner approval, short stock recorded as pending items), **Sales History** (today's totals, cash/credit/pending/cancellation filters, date and search filters), **Receipt** (printable; release pending items; cancellation request, owner approve/reject; owner-only cost and profit), **Returns & Exchanges** (list, return from a receipt within 7 days with refund at the receipt price or exchange, only sellable items restocked, printable return slip). Credit sales are the receipts in Customers & Billing (one list, `SaleRecords`, read by both; each line keeps the unit price and unit cost of the moment of the sale); the dashboard's sales figures come from this module (`SalesFigures`). Not saved yet |
 | 6 | Customers & Billing | Built (sample data): Customers (list with balances, overdue and credit hold; profile with aging, unpaid receipts and payments; add, starting at the default credit limit, and edit), Statements of Account (final month-end and as-of, printable), Customer Payments (list, receive payment applied oldest first with advances, payment details). Billing is monthly: the month-end SOA is handed to the customer and due 7 days after the month ends; an unpaid month rolls into the next SOA (e.g. an October – November SOA). The dashboard receivables now come from this module. Forms are not saved yet |
-| 7 | Reports | Placeholder |
+| 7 | Reports | Built (frontend, sample data): **Overview** (this month's net sales and gross profit, receivables, payables) and six report pages, each with stat cards, tables with totals, Print / PDF and Export CSV for Excel on every table. **Sales & Profit** (by day, week or month with chart; products sold; cash and credit; returns), **Inventory** (current stock and value, low stock, stock in/out by product, movements, count variances), **Purchasing** (by supplier, orders, deliveries, supplier returns), **Suppliers** (unpaid invoices by due date, supplier list, price comparison), **Receivables** (balances, aging by customer with chart, payment history, collections by method), **Billing** (month-end statements by month). Dates come from the shared period picker (default: this month). Reports own no data: every table reads the owning module's service, and sales numbers come only from `SalesFigures` |
 | 8 | Administration | Built (frontend, sample data). **Users**: list, add/edit with role picker, user page (activity, sign-in history, access), reset password, unlock, deactivate/reactivate; your own role and the last active owner are protected. **Roles & Permissions**: role cards, permission matrix, edit Cashier and Inventory/Billing levels (Allowed / Owner approval / No access), reset to defaults; Owner is always full access and owner-only permissions cannot be given away. **Audit Trail**: read-only log grouped by day with user, module, event and date filters, Export CSV of the filtered entries (opens in Excel), Print / PDF of every row, entry page with before/after changes and related entries. **Backup & Restore**: back up now, daily schedule with USB copy, history with failed backups, download, restore (type RESTORE + reason, safety copy first), restore from file, delete (not the newest good backup), restore history. **Settings**: store information, sales & receipts, pricing (markup choices), billing & credit, inventory, security, each saved on its own. Not saved yet |
 
 ## Requirements
@@ -43,21 +43,38 @@ npm run build
 php artisan serve
 ```
 
-Open http://127.0.0.1:8000. Any username and password on the login screen goes to the dashboard.
+Open http://127.0.0.1:8000 and sign in as `owner` with any password.
 
 For live CSS/JS reloading, run `npm run dev` alongside `php artisan serve`.
+
+`.env.example` has `APP_DEBUG=false`. On your own computer, set `APP_DEBUG=true` in `.env` to see error details.
+
+## Installing at the store
+
+The store computer gets the same steps, with these `.env` values:
+
+| Setting | Value | Why |
+|---|---|---|
+| `APP_ENV` | `production` | Laravel's safe defaults for a live system |
+| `APP_DEBUG` | `false` | An error must not show code, passwords or settings on screen |
+| `SESSION_LIFETIME` | `30` | Sign out after 30 minutes without activity, as in Settings > Security |
+
+Then run `php artisan config:cache` and `php artisan view:cache`, and before each install run `composer audit` and `npm audit`.
+Do not start XAMPP's Apache on that computer: it would serve project files such as `.env` to the network.
 
 ## Tests and code style
 
 ```bash
 php artisan test
 vendor/bin/pint
+composer audit && npm audit   # known security advisories in the packages (none as of Laravel 13.46)
 ```
 
-`tests/Feature/AccessibilityAndInputTest.php` opens every screen: each field must have a label, the theme's text
-colours must reach 4.5:1 contrast, paged lists must print every row, and lists and forms must survive crafted input.
+`tests/Feature/AccessibilityAndInputTest.php` opens every screen: each field must have a label, each chart must give its figures in words, the theme's text
+colours must reach 4.5:1 contrast, paged lists must print every row, printed tables must fit the paper width, and lists and forms must survive crafted input.
 `tests/Feature/SalesFiguresTest.php` checks that sales figures agree on every screen (sales, returns, dashboard) and
-that past sales keep their stored cost; `tests/Unit/CsvTest.php` checks CSV quoting and that text never becomes an
+that past sales keep their stored cost; `tests/Feature/ReportsTest.php` checks that every report matches its module and
+that the CSV is the table on screen; `tests/Unit/CsvTest.php` checks CSV quoting and that text never becomes an
 Excel formula.
 
 ## Team docs

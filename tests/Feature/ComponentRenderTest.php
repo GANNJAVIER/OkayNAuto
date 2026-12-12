@@ -84,9 +84,10 @@ class ComponentRenderTest extends TestCase
 
     public function test_chart_outputs_config_for_chart_js(): void
     {
-        $this->blade('<x-chart type="line" currency :labels="[\'Mon\']" :datasets="[[\'label\' => \'Sales\', \'data\' => [5]]]" />')
+        $this->blade('<x-chart label="Net sales" type="line" currency :labels="[\'Mon\']" :datasets="[[\'label\' => \'Sales\', \'data\' => [5]]]" />')
             ->assertSee('data-currency="true"', false)
-            ->assertSee('&quot;type&quot;:&quot;line&quot;', false);
+            ->assertSee('&quot;type&quot;:&quot;line&quot;', false)
+            ->assertSee('role="img" aria-label="Net sales. Sales: total ₱5.00; highest ₱5.00 on Mon; lowest ₱5.00 on Mon."', false);
     }
 
     public function test_money_and_empty_state(): void

@@ -19,6 +19,9 @@ return [
         'tin' => null,
     ],
 
+    // Who built the system, shown under the sign-in form.
+    'developer' => 'Syncret',
+
     'currency' => [
         'code' => 'PHP',
         'symbol' => '₱',

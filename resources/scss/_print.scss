@@ -27,4 +27,49 @@
     border: 0;
     box-shadow: none;
   }
+
+  // Tables on paper: every column must fit the page width (A4 or letter, portrait),
+  // because paper cannot scroll sideways. Smaller type, tighter cells, and headings
+  // and words that wrap; amounts, dates, times and codes (.text-nowrap) stay on one line.
+  @page {
+    margin: 1cm;
+  }
+
+  .table-responsive {
+    overflow: visible !important;
+  }
+
+  .ona-table {
+    width: 100%;
+    font-size: 8.5pt;
+
+    > :not(caption) > * > * {
+      padding: 0.25rem 0.35rem;
+    }
+
+    thead th {
+      font-size: 7.5pt;
+      letter-spacing: 0;
+      white-space: normal;
+      vertical-align: bottom;
+    }
+
+    td {
+      overflow-wrap: break-word;
+    }
+
+    .ona-num {
+      overflow-wrap: normal;
+      white-space: nowrap;
+    }
+
+    // Avatars and badges take room that paper does not need.
+    .ona-avatar {
+      display: none;
+    }
+
+    tr {
+      break-inside: avoid;
+    }
+  }
 }

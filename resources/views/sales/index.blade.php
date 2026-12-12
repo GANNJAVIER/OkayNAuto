@@ -28,8 +28,9 @@
 
     <div class="row g-3 mb-4">
         <div class="col-sm-6 col-xl-3">
-            <x-stat-card label="Today's sales" :value="Format::money($summary['sales_today'])" icon="cash-stack" variant="success"
-                :hint="$summary['transactions_today'].' '.Str::plural('transaction', $summary['transactions_today'])" />
+            {{-- Receipt totals (after discounts, before refunds). Net sales are on the dashboard and the Sales & Profit report. --}}
+            <x-stat-card label="Receipts today" :value="Format::money($summary['sales_today'])" icon="cash-stack" variant="success"
+                :hint="$summary['transactions_today'].' '.Str::plural('sale', $summary['transactions_today']).' · before refunds'" />
         </div>
         <div class="col-sm-6 col-xl-3">
             <x-stat-card label="Cash / credit today" :value="Format::money($summary['cash_today'])" icon="wallet2" variant="primary"

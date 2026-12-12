@@ -21,13 +21,14 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 class Csv
 {
     /**
-     * @param  string  $name  file name without the date or .csv, e.g. "audit-trail"
+     * @param  string  $name  file name without .csv, e.g. "audit-trail"; today's date is added
+     *                        unless $dated is false (a report names its own dates)
      * @param  array<int, string>  $headings
      * @param  iterable<int, array<int, string|int|float|null>>  $rows
      */
-    public static function download(string $name, array $headings, iterable $rows): StreamedResponse
+    public static function download(string $name, array $headings, iterable $rows, bool $dated = true): StreamedResponse
     {
-        $filename = $name.'-'.SampleData::TODAY.'.csv';
+        $filename = $name.($dated ? '-'.SampleData::TODAY : '').'.csv';
 
         return response()->streamDownload(function () use ($headings, $rows) {
             echo "\u{FEFF}".self::line($headings);

@@ -58,7 +58,7 @@ class DashboardService
             ],
             'daily_sales' => $this->dailySales($period),
             'aging' => $this->receivablesAging(),
-            'best_sellers' => $this->bestSellers(),
+            'best_sellers' => $this->bestSellers($period),
             'low_stock' => $this->lowStock(),
             'recent_sales' => $this->recentSales(),
             'payables_due' => $payables->take(3)->values(),
@@ -90,11 +90,12 @@ class DashboardService
     }
 
     /**
-     * Most-sold products this month, from Sales.
+     * The five most-sold products in the period, from SalesFigures (the same
+     * list as the Sales & Profit report's "Products sold").
      */
-    public function bestSellers(): Collection
+    public function bestSellers(Period $period): Collection
     {
-        return $this->sales->bestSellers(5);
+        return $this->figures->byProduct($period->from, $period->to)->take(5)->values();
     }
 
     /**

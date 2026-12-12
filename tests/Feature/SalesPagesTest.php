@@ -13,7 +13,7 @@ class SalesPagesTest extends TestCase
     {
         $this->withoutVite()->get('/sales')
             ->assertOk()
-            ->assertSeeInOrder(["Today's sales", '₱6,590.00', '6 transactions', 'Pending items', 'Cancellations to approve'])
+            ->assertSeeInOrder(['Receipts today', '₱6,590.00', '6 sales · before refunds', 'Pending items', 'Cancellations to approve'])
             ->assertSeeInOrder(['SR-0167', 'Walk-in', 'Pending items', 'SR-0166', 'ABC Company', 'SR-0165', 'Cancellation requested']);
     }
 
