@@ -17,7 +17,6 @@
     <x-page-header title="Accounts payable" subtitle="Supplier invoices from accepted deliveries, their due dates and payments."
         :breadcrumbs="['Suppliers' => route('suppliers.index'), 'Accounts payable' => null]">
         @include('suppliers._preview-states')
-        <button type="button" class="btn btn-outline-secondary" onclick="window.print()"><i class="bi bi-printer"></i> Print</button>
     </x-page-header>
 
     <div class="row g-3 mb-4">
@@ -41,7 +40,7 @@
     @if ($loadError)
         @include('suppliers._load-error', ['what' => 'supplier invoices'])
     @else
-        <ul class="nav nav-pills mb-3 d-print-none">
+        <ul class="nav nav-pills mb-3">
             @foreach ($quickFilters as $value => $label)
                 <li class="nav-item">
                     <a @class(['nav-link py-1 px-3', 'active' => request('status') == $value])
@@ -51,7 +50,7 @@
         </ul>
 
         <x-card flush>
-            <div class="px-3 py-2 border-bottom d-print-none">
+            <div class="px-3 py-2 border-bottom">
                 <x-filter-bar dates placeholder="Invoice, supplier, DR or PO no.…">
                     <input type="hidden" name="status" value="{{ request('status') }}">
                     <select name="supplier" class="form-select form-select-sm w-auto" aria-label="Supplier">
@@ -75,7 +74,7 @@
                     <th class="ona-num">Paid</th>
                     <th class="ona-num">Balance</th>
                     <th>Status</th>
-                    <th class="text-end d-print-none position-relative"><span class="visually-hidden">Actions</span></th>
+                    <th class="text-end position-relative"><span class="visually-hidden">Actions</span></th>
                 </x-slot:head>
 
                 @forelse ($payables as $payable)
@@ -93,7 +92,7 @@
                         <td class="ona-num text-secondary">@money($payable->paid)</td>
                         <td class="ona-num fw-semibold">@money($payable->balance)</td>
                         <td><x-status-badge :status="$payable->status" /></td>
-                        <td class="text-end text-nowrap d-print-none">
+                        <td class="text-end text-nowrap">
                             @if ($payable->balance > 0)
                                 <button type="button" class="btn btn-sm btn-outline-primary" data-payable-id="{{ $payable->id }}"
                                     data-payment="{{ json_encode([

@@ -20,8 +20,6 @@
         <div class="dropdown">
             <button class="btn btn-light" type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="More actions"><i class="bi bi-three-dots-vertical"></i></button>
             <ul class="dropdown-menu dropdown-menu-end">
-                <li><button type="button" class="dropdown-item" onclick="window.print()"><i class="bi bi-printer me-2"></i>Print profile</button></li>
-                <li><hr class="dropdown-divider"></li>
                 <li>@include('suppliers._status-action', ['supplier' => $supplier, 'class' => 'dropdown-item'])</li>
             </ul>
         </div>

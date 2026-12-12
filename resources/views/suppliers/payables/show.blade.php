@@ -10,7 +10,6 @@
 @section('content')
     <x-page-header :title="'Invoice '.$payable->invoice" :subtitle="$payable->supplier"
         :breadcrumbs="['Suppliers' => route('suppliers.index'), 'Accounts payable' => route('suppliers.payables.index'), $payable->invoice => null]">
-        <button type="button" class="btn btn-outline-secondary" onclick="window.print()"><i class="bi bi-printer"></i> Print</button>
         <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#record-payment" @disabled($paid)>
             <i class="bi bi-cash-coin"></i> Record payment
         </button>

@@ -3,7 +3,7 @@
     empty and error states (?preview=empty|error). Remove in phase 2.
 --}}
 @php($current = request('preview'))
-<div class="dropdown d-print-none">
+<div class="dropdown">
     <button class="btn btn-outline-secondary dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">
         <i class="bi bi-eye"></i> Preview state
     </button>
