@@ -3,13 +3,16 @@
 namespace App\Support;
 
 use App\Enums\Role;
+use App\Services\Reports\ReportService;
 
 /**
  * Single source of truth for the sidebar menu.
  *
  * Each module has a label, a Bootstrap Icons name, the roles allowed to
  * see it, and either a route (single link) or a list of child links.
- * "active" is a route-name pattern passed to request()->routeIs().
+ * "active" is a route-name pattern passed to request()->routeIs(). A child
+ * may add "params" for its route (the Reports categories): it is then active
+ * only when the current URL has those route parameters too.
  */
 class Navigation
 {
@@ -87,9 +90,17 @@ class Navigation
             [
                 'label' => 'Reports',
                 'icon' => 'bar-chart-line',
-                'route' => 'reports.index',
                 'active' => 'reports.*',
                 'roles' => [Role::Owner, Role::InventoryBilling],
+                'children' => [
+                    ['label' => 'Overview', 'route' => 'reports.index', 'active' => 'reports.index'],
+                    ...array_map(
+                        fn (string $key, array $category) => ['label' => $category['title'], 'route' => 'reports.show',
+                            'params' => ['category' => $key], 'active' => ['reports.show', 'reports.export']],
+                        array_keys(ReportService::CATEGORIES),
+                        ReportService::CATEGORIES,
+                    ),
+                ],
             ],
             [
                 'label' => 'Administration',

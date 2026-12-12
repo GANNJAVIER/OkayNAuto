@@ -3,70 +3,80 @@
 namespace App\Services\Dashboard;
 
 use App\Enums\BalanceStatus;
-use App\Enums\PaymentType;
+use App\Enums\StockStatus;
 use App\Services\Billing\CustomerService;
-use App\Support\SampleData;
+use App\Services\Inventory\ProductService;
+use App\Services\Purchasing\PurchaseService;
+use App\Services\Sales\SaleService;
+use App\Services\Sales\SalesFigures;
+use App\Services\Suppliers\SupplierService;
+use App\Support\Period;
 use Illuminate\Support\Collection;
 
 /**
  * Data for the dashboard overview.
  *
- * Frontend-first: every method returns sample data. In the backend phase,
- * replace each method body with a query (or a call to the owning module's
- * service) and keep the method names and returned shapes, so the dashboard
- * view does not change.
+ * The dashboard owns no records: sales, stock, receivables and payables come
+ * from the services of the modules that own them, so the dashboard always
+ * matches those modules. Keep the method names and returned shapes, so the
+ * dashboard view does not change.
  */
 class DashboardService
 {
-    /**
-     * Placeholder low-stock threshold. The client has no minimum stock levels
-     * yet; configurable thresholds are pending approval.
-     */
-    public const LOW_STOCK_THRESHOLD = 5;
-
-    public function __construct(private CustomerService $customers) {}
+    public function __construct(
+        private CustomerService $customers,
+        private SaleService $sales,
+        private SupplierService $suppliers,
+        private ProductService $products,
+        private PurchaseService $purchasing,
+        private SalesFigures $figures,
+    ) {}
 
     /**
      * Everything the dashboard view needs, keyed by view variable name.
      *
      * @return array<string, mixed>
      */
-    public function overview(): array
+    public function overview(?Period $period = null): array
     {
+        $period ??= Period::preset('today');
         $receivables = $this->customerBalances();
         $payables = $this->payablesDue();
-        $todaySales = $this->recentSales()->where('date', '>=', '2026-12-07');
+        $figures = $this->figures->between($period->from, $period->to);
 
         return [
+            'period' => $period,
             'stats' => [
-                'sales_today' => $todaySales->sum('total'),
-                'transactions_today' => $todaySales->count(),
+                'net_sales' => $figures['net'],
+                'sales_count' => $figures['sales'],
+                'gross_sales' => $figures['gross'],
+                'discounts_and_refunds' => round($figures['discounts'] + $figures['refunds'], 2),
                 'receivables' => $receivables->sum('balance'),
                 'overdue_receivables' => $receivables->where('status', BalanceStatus::Overdue)->sum('balance'),
-                'payables_due' => $payables->sum(fn ($p) => $p->amount - $p->paid),
+                'payables_due' => $payables->sum('balance'),
                 'low_stock_count' => $this->lowStock()->count(),
             ],
-            'daily_sales' => $this->dailySales(),
+            'daily_sales' => $this->dailySales($period),
             'aging' => $this->receivablesAging(),
-            'best_sellers' => $this->bestSellers(),
+            'best_sellers' => $this->bestSellers($period),
             'low_stock' => $this->lowStock(),
-            'recent_sales' => $this->recentSales()->take(5),
-            'payables_due' => $payables->sortBy('due_date')->take(3)->values(),
-            'recent_deliveries' => $this->recentDeliveries()->take(3),
+            'recent_sales' => $this->recentSales(),
+            'payables_due' => $payables->take(3)->values(),
+            'recent_deliveries' => $this->recentDeliveries(),
         ];
     }
 
     /**
-     * Sales totals for the last 7 days (line chart).
+     * Net sales per day (line chart), from SalesFigures: the days of the
+     * period, and at least the 7 days up to its end.
      *
-     * @return array{labels: array<int, string>, values: array<int, float>}
+     * @return array{labels: array<int, string>, values: array<int, float>, from: string, to: string}
      */
-    public function dailySales(): array
+    public function dailySales(Period $period): array
     {
-        return [
-            'labels' => ['Dec 1', 'Dec 2', 'Dec 3', 'Dec 4', 'Dec 5', 'Dec 6', 'Dec 7'],
-            'values' => [12450, 9800, 15320, 11040, 18760, 14200, 6590],
-        ];
+        [$from, $to] = $period->chartRange(7);
+
+        return $this->figures->daily($from, $to) + ['from' => $from, 'to' => $to];
     }
 
     /**
@@ -79,43 +89,32 @@ class DashboardService
         return $this->customers->aging();
     }
 
-    public function bestSellers(): Collection
+    /**
+     * The five most-sold products in the period, from SalesFigures (the same
+     * list as the Sales & Profit report's "Products sold").
+     */
+    public function bestSellers(Period $period): Collection
     {
-        return SampleData::collect([
-            ['product' => 'Engine Oil 10W-40 (1L)', 'quantity' => 86, 'revenue' => 27520.00],
-            ['product' => 'Oil Filter', 'quantity' => 41, 'revenue' => 10660.00],
-            ['product' => 'ATF Dexron III (1L)', 'quantity' => 33, 'revenue' => 11220.00],
-            ['product' => 'Brake Pads (Front)', 'quantity' => 14, 'revenue' => 18900.00],
-            ['product' => 'Wiper Blade 22"', 'quantity' => 12, 'revenue' => 4560.00],
-        ]);
+        return $this->figures->byProduct($period->from, $period->to)->take(5)->values();
     }
 
     /**
-     * Products at or below the low-stock threshold, lowest first.
+     * Inventory products at or below the low-stock level, lowest stock first.
      */
     public function lowStock(): Collection
     {
-        return SampleData::collect([
-            ['id' => 8, 'name' => 'Wiper Blade 22"', 'category' => 'Wiper Blades', 'stock' => 0],
-            ['id' => 5, 'name' => 'Battery NS40 Maintenance-Free', 'category' => 'Batteries', 'stock' => 3],
-            ['id' => 3, 'name' => 'Oil Filter', 'category' => 'Oil Filters', 'stock' => 4],
-        ])->filter(fn ($p) => $p->stock <= self::LOW_STOCK_THRESHOLD)->values();
+        return $this->products->list()
+            ->filter(fn ($p) => StockStatus::isLow($p->stock))
+            ->sortBy('stock')
+            ->values();
     }
 
     /**
-     * Latest sales, newest first.
+     * Latest sales, newest first, from Sales (so the dashboard always matches the sales history).
      */
     public function recentSales(): Collection
     {
-        return SampleData::collect([
-            ['id' => 148, 'reference' => 'SR-0148', 'date' => '2026-12-07 15:20', 'customer' => 'Walk-in', 'payment_type' => PaymentType::Cash, 'total' => 1280.00],
-            ['id' => 147, 'reference' => 'SR-0147', 'date' => '2026-12-07 14:05', 'customer' => 'ABC Company', 'payment_type' => PaymentType::Credit, 'total' => 2700.00],
-            ['id' => 146, 'reference' => 'SR-0146', 'date' => '2026-12-07 11:47', 'customer' => 'Walk-in', 'payment_type' => PaymentType::Cash, 'total' => 450.00],
-            ['id' => 145, 'reference' => 'SR-0145', 'date' => '2026-12-07 10:30', 'customer' => 'Walk-in', 'payment_type' => PaymentType::Cash, 'total' => 760.00],
-            ['id' => 144, 'reference' => 'SR-0144', 'date' => '2026-12-07 09:58', 'customer' => 'Garcia Hardware', 'payment_type' => PaymentType::Credit, 'total' => 760.00],
-            ['id' => 143, 'reference' => 'SR-0143', 'date' => '2026-12-07 09:12', 'customer' => 'Walk-in', 'payment_type' => PaymentType::Cash, 'total' => 640.00],
-            ['id' => 142, 'reference' => 'SR-0142', 'date' => '2026-12-06 15:40', 'customer' => 'Rizal Trucking', 'payment_type' => PaymentType::Credit, 'total' => 4210.00],
-        ]);
+        return $this->sales->recent(5);
     }
 
     /**
@@ -127,26 +126,18 @@ class DashboardService
     }
 
     /**
-     * Unpaid supplier invoices (accounts payable).
+     * Unpaid supplier invoices (accounts payable), earliest due first, from Suppliers.
      */
     public function payablesDue(): Collection
     {
-        return SampleData::collect([
-            ['supplier' => 'Supplier B', 'invoice' => 'INV-B-8812', 'due_date' => '2027-01-05', 'amount' => 18960.00, 'paid' => 0.00, 'status' => BalanceStatus::Unpaid],
-            ['supplier' => 'Supplier C', 'invoice' => 'INV-C-3391', 'due_date' => '2027-01-30', 'amount' => 30400.00, 'paid' => 5000.00, 'status' => BalanceStatus::Partial],
-            ['supplier' => 'Supplier B', 'invoice' => 'INV-B-8701', 'due_date' => '2026-12-01', 'amount' => 9400.00, 'paid' => 0.00, 'status' => BalanceStatus::Overdue],
-        ]);
+        return $this->suppliers->payables(['status' => 'open']);
     }
 
     /**
-     * Latest supplier deliveries, newest first.
+     * Latest supplier deliveries, newest first, from Purchasing.
      */
     public function recentDeliveries(): Collection
     {
-        return SampleData::collect([
-            ['reference' => 'DR-0031', 'supplier' => 'Supplier B', 'date' => '2026-12-06', 'accepted' => 28, 'rejected' => 0],
-            ['reference' => 'DR-0030', 'supplier' => 'Supplier A', 'date' => '2026-12-05', 'accepted' => 12, 'rejected' => 1],
-            ['reference' => 'DR-0029', 'supplier' => 'Supplier C', 'date' => '2026-12-01', 'accepted' => 40, 'rejected' => 2],
-        ]);
+        return $this->purchasing->recentDeliveries(3);
     }
 }

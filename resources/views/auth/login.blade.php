@@ -39,9 +39,15 @@
                     </div>
 
                     <button type="submit" class="btn btn-primary w-100 py-2 fw-semibold">Sign in</button>
+
+                    {{-- Phase 1 only: the sample accounts (UserService::signIn). Remove in phase 2. --}}
+                    <p class="small text-secondary mt-3 mb-0">
+                        Sample data: sign in as <strong class="text-body">owner</strong> with any password.
+                        <strong class="text-body">joel</strong> shows a locked account and <strong class="text-body">liza</strong> a deactivated one.
+                    </p>
                 </form>
 
-                <footer class="ona-auth__foot mt-4">&copy; {{ date('Y') }} Syncret</footer>
+                <footer class="ona-auth__foot mt-4">&copy; {{ date('Y') }} {{ config('okaynauto.developer') }}</footer>
             </section>
         </div>
     </main>

@@ -68,7 +68,8 @@
                         <span class="fw-semibold">{{ $term->label() }}</span>
                         <span class="text-secondary">
                             @if ($term->days())
-                                Delivered Dec 1 → due {{ \Illuminate\Support\Carbon::parse('2026-12-01')->addDays($term->days())->format('M j') }}
+                                @php($delivered = \Illuminate\Support\Carbon::parse(\App\Support\SampleData::TODAY))
+                                Delivered {{ $delivered->format('M j') }} → due {{ $delivered->copy()->addDays($term->days())->format('M j') }}
                             @else
                                 Paid upon delivery
                             @endif

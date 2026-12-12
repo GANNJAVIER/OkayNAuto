@@ -6,6 +6,7 @@ use App\Enums\PaymentMethod;
 use App\Http\Controllers\Controller;
 use App\Services\Suppliers\SupplierService;
 use App\Support\Format;
+use App\Support\SampleData;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -28,7 +29,7 @@ class PayablePaymentController extends Controller
 
         $data = $request->validate([
             'amount' => ['required', 'numeric', 'min:0.01', 'max:'.$invoice->balance],
-            'paid_on' => ['required', 'date', 'before_or_equal:today'],
+            'paid_on' => ['required', 'date', 'before_or_equal:'.SampleData::TODAY],
             'method' => ['required', Rule::enum(PaymentMethod::class)],
             'reference' => ['nullable', 'required_unless:method,cash', 'string', 'max:40'],
             'note' => ['nullable', 'string', 'max:255'],

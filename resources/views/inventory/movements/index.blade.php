@@ -6,7 +6,7 @@
     <x-page-header title="Stock movements" subtitle="Every stock-in, stock-out and adjustment, newest first"
         :breadcrumbs="['Inventory' => null, 'Stock movements' => null]">
         <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#record-movement">
-            <i class="bi bi-plus-lg"></i> Record movement
+            <i class="bi bi-plus-lg"></i> Record adjustment
         </button>
     </x-page-header>
 
@@ -73,34 +73,28 @@
                 </tr>
             @endforelse
         </x-data-table>
+        <x-pagination :items="$movements" noun="movement" />
     </x-card>
 @endsection
 
 @push('modals')
-    <x-modal id="record-movement" title="Record stock movement">
+    <x-modal id="record-movement" title="Record adjustment {{ $nextAdjustment }}">
         <p class="small text-secondary">
-            Deliveries, sales and returns record their own movements. Use this for stock that comes in or goes out
-            any other way, such as damaged, lost or found items.
+            Deliveries, sales and returns record their own movements in Purchasing and Sales. Use an adjustment only for
+            stock that changes any other way, such as damaged, lost or found items.
         </p>
         <form id="record-movement-form" method="POST" action="{{ route('inventory.movements.store') }}">
             @csrf
+            <input type="hidden" name="_modal" value="record-movement">
             <x-form.select name="product_id" label="Product" :options="$products" placeholder="Select a product…" required />
-            <div class="row g-3">
-                <div class="col-sm-6">
-                    <x-form.select name="type" label="Type" required
-                        :options="collect(\App\Enums\MovementType::cases())->mapWithKeys(fn ($t) => [$t->value => $t->label()])" />
-                </div>
-                <div class="col-sm-6">
-                    <x-form.input name="quantity" type="number" label="Quantity" required step="1"
-                        help="For an adjustment, use a minus sign to remove stock." />
-                </div>
-            </div>
-            <x-form.input name="reference" label="Reference" placeholder="Optional, for example ADJ-0010" />
+            <x-form.input name="quantity" type="number" label="Quantity" required step="1"
+                help="Positive to add stock (found), negative to remove it (damaged or lost)." />
             <x-form.textarea name="notes" label="Reason" required rows="2" placeholder="Why the stock changed" />
         </form>
         <x-slot:footer>
             <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
-            <button type="submit" form="record-movement-form" class="btn btn-primary">Save movement</button>
+            <button type="submit" form="record-movement-form" class="btn btn-primary">Save adjustment</button>
         </x-slot:footer>
     </x-modal>
+    <div hidden data-reopen-modal="{{ old('_modal') }}"></div>
 @endpush

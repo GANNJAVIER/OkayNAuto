@@ -27,6 +27,7 @@
         </div>
     </div>
 
+    @include('partials.confirm-modal')
     @stack('modals')
     @stack('scripts')
 </body>

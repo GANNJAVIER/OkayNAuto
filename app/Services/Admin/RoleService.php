@@ -95,7 +95,7 @@ class RoleService
             ['sales_record', 'Sales', 'Record sales and print receipts', false, $yes, $no],
             ['sales_discount', 'Sales', 'Give discounts', false, $approval, $no],
             ['sales_returns', 'Sales', 'Process returns and exchanges', false, $yes, $no, $approval],
-            ['sales_void', 'Sales', 'Void a completed sale', false, $approval, $no],
+            ['sales_void', 'Sales', 'Cancel a completed sale', false, $approval, $no],
             ['inventory_view', 'Inventory', 'View products, selling prices and stock', false, $yes, $yes],
             ['inventory_costs', 'Inventory', 'View costs and profit', true, $no, $no],
             ['inventory_stock', 'Inventory', 'Record deliveries, stock counts and adjustments', false, $no, $yes],

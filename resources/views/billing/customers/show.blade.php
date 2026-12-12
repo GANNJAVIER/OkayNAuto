@@ -19,7 +19,7 @@
             </div>
             {{-- owner only --}}
             <form method="POST" action="{{ route('billing.customers.credit-exception', $customer->id) }}"
-                data-confirm="Allow {{ $customer->name }} one more credit sale while overdue?">
+                data-confirm="Allow {{ $customer->name }} one more credit sale while overdue?" data-confirm-title="Allow one credit sale?" data-confirm-variant="warning">
                 @csrf
                 <button class="btn btn-sm btn-warning">Allow one credit sale</button>
             </form>

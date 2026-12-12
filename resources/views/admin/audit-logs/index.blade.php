@@ -5,8 +5,9 @@
 @section('content')
     <x-page-header title="Audit trail" subtitle="Who did what and when, across every module. Entries cannot be edited or deleted."
         :breadcrumbs="['Administration' => null, 'Audit trail' => null]">
-        @include('admin._preview-states')
-        <button type="button" class="btn btn-outline-secondary" onclick="window.print()"><i class="bi bi-printer"></i> Print</button>
+        @include('partials.preview-states')
+        {{-- Print opens every row (?print=1), not just this page --}}
+        <a href="{{ \App\Support\Pages::printUrl() }}" class="btn btn-outline-secondary" title="Print every row, or choose Save as PDF in the print dialog"><i class="bi bi-printer"></i> Print / PDF</a>
         <a href="{{ route('admin.audit-logs.export', request()->only(['q', 'user', 'module', 'event', 'from', 'to'])) }}" class="btn btn-outline-secondary">
             <i class="bi bi-filetype-csv"></i> Export CSV
         </a>
@@ -28,7 +29,7 @@
     </div>
 
     @if ($loadError)
-        @include('suppliers._load-error', ['what' => 'audit trail'])
+        @include('partials.load-error', ['what' => 'audit trail'])
     @else
         @if ($filteredUser)
             <div class="alert alert-light border d-flex align-items-center gap-2 py-2">
@@ -127,12 +128,7 @@
                     </tr>
                 @endforelse
             </x-data-table>
-
-            @if ($entries->isNotEmpty())
-                <x-slot:footer>
-                    <span class="small text-secondary">Showing {{ $entries->count() }} {{ \Illuminate\Support\Str::plural('entry', $entries->count()) }}, newest first</span>
-                </x-slot:footer>
-            @endif
+            <x-pagination :items="$entries" noun="entry" />
         </x-card>
     @endif
 @endsection

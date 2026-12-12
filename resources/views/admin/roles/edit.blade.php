@@ -90,10 +90,6 @@
     </form>
 @endsection
 
-@push('modals')
-    @include('admin._confirm-modal')
-@endpush
-
 @push('scripts')
     @vite('resources/js/pages/admin.js')
 @endpush

@@ -4,7 +4,10 @@ namespace App\Http\Controllers\Suppliers;
 
 use App\Enums\PaymentMethod;
 use App\Http\Controllers\Controller;
+use App\Services\Purchasing\PurchaseService;
 use App\Services\Suppliers\SupplierService;
+use App\Support\DocumentNumber;
+use App\Support\Pages;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
@@ -20,8 +23,11 @@ class PayableController extends Controller
         $filters = $request->only(['q', 'status', 'supplier', 'from', 'to']);
         $preview = $request->query('preview');
 
+        $payables = $preview === 'empty' ? collect() : $this->suppliers->payables($filters);
+
         return view('suppliers.payables.index', [
-            'payables' => $preview === 'empty' ? collect() : $this->suppliers->payables($filters),
+            'payables' => Pages::of($payables),
+            'allPayables' => $payables, // the totals row counts every page
             'summary' => $this->suppliers->payableSummary(),
             'supplierOptions' => $this->suppliers->supplierOptions(),
             'methods' => $this->methodOptions(),
@@ -30,10 +36,14 @@ class PayableController extends Controller
         ]);
     }
 
-    public function show(int $payable): View
+    public function show(int $payable, PurchaseService $purchasing): View
     {
+        $record = $this->suppliers->findPayable($payable) ?? abort(404, 'Invoice not found.');
+        // The order and delivery behind this invoice, from Purchasing.
+        $record->purchase = $purchasing->supplierHistory()->firstWhere('delivery_id', DocumentNumber::id($record->delivery_ref));
+
         return view('suppliers.payables.show', [
-            'payable' => $this->suppliers->findPayable($payable) ?? abort(404, 'Invoice not found.'),
+            'payable' => $record,
             'methods' => $this->methodOptions(),
         ]);
     }

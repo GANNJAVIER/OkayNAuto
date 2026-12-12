@@ -1,6 +1,20 @@
 body {
   -webkit-font-smoothing: antialiased;
+  // The page is light grey; cards and tables on it are white ($body-bg).
+  background-color: $ona-slate-50;
 }
+
+// Readable text (WCAG AA, 4.5:1). The theme's green, yellow and cyan are for
+// fills (badges, icons, solid buttons); as text they are too light (green
+// 2.4:1, yellow 1.6:1), so text and outlined buttons use the darker
+// "emphasis" shade of the same colour.
+.text-success { color: var(--bs-success-text-emphasis) !important; }
+.text-warning { color: var(--bs-warning-text-emphasis) !important; }
+.text-info { color: var(--bs-info-text-emphasis) !important; }
+
+.btn-outline-success { --bs-btn-color: var(--bs-success-text-emphasis); }
+.btn-outline-warning { --bs-btn-color: var(--bs-warning-text-emphasis); }
+.btn-outline-info { --bs-btn-color: var(--bs-info-text-emphasis); }
 
 h1, h2, h3, h4, h5, h6 {
   letter-spacing: -0.01em;

@@ -22,10 +22,21 @@ class Sidebar extends Component
 
     /**
      * @param  string|array<int, string>  $pattern
+     * @param  array<string, string>  $params  route parameters that must match too
      */
-    public function isActive(string|array $pattern): bool
+    public function isActive(string|array $pattern, array $params = []): bool
     {
-        return request()->routeIs(...(array) $pattern);
+        if (! request()->routeIs(...(array) $pattern)) {
+            return false;
+        }
+
+        foreach ($params as $name => $value) {
+            if ((string) request()->route($name) !== (string) $value) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     public function render(): View

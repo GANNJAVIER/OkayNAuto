@@ -3,7 +3,7 @@
 namespace App\Http\Controllers\Suppliers;
 
 use App\Http\Controllers\Controller;
-use App\Services\Suppliers\SupplierService;
+use App\Services\Suppliers\SupplierCostService;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
@@ -12,7 +12,7 @@ use Illuminate\View\View;
  */
 class PriceComparisonController extends Controller
 {
-    public function __invoke(Request $request, SupplierService $suppliers): View
+    public function __invoke(Request $request, SupplierCostService $suppliers): View
     {
         $filters = $request->only(['q', 'category']);
         $preview = $request->query('preview');

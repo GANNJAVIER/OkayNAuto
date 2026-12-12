@@ -1,0 +1,98 @@
+// Sales: New sale (POS), receipts, return slips and the sale history timeline.
+
+// Label / value pairs on one line (totals, receipt details).
+%ona-pairs {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0.3rem 1rem;
+  margin: 0;
+
+  dt {
+    font-weight: 400;
+    color: $ona-muted;
+  }
+
+  dd {
+    margin: 0;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.ona-pos {
+  &__products {
+    max-height: 22rem;
+    overflow-y: auto;
+  }
+
+  &__summary {
+    position: sticky;
+    top: calc(#{$ona-topbar-height} + 1rem);
+  }
+
+  &__totals {
+    @extend %ona-pairs;
+  }
+
+  &__grand {
+    padding-top: 0.4rem;
+    border-top: 1px solid $ona-line;
+    font-size: 1.35rem;
+    font-weight: 700;
+    color: $ona-text !important;
+  }
+}
+
+.ona-receipt {
+  &__meta {
+    @extend %ona-pairs;
+    grid-template-columns: auto 1fr;
+    margin-bottom: 1rem;
+  }
+
+  &__lines {
+    font-variant-numeric: tabular-nums;
+  }
+
+  &__totals {
+    @extend %ona-pairs;
+    margin-bottom: 1rem;
+  }
+
+  &__grand {
+    font-size: 1.15rem;
+    font-weight: 700;
+    color: $ona-text !important;
+  }
+}
+
+.ona-timeline {
+  li {
+    display: flex;
+    gap: 0.75rem;
+    padding-bottom: 0.75rem;
+
+    > .bi {
+      color: $ona-muted;
+      font-size: 1rem;
+    }
+  }
+}
+
+@media print {
+  // Print the receipt or slip alone, narrow like a receipt printer.
+  .ona-receipt {
+    max-width: 80mm;
+    margin: 0 auto;
+    font-size: 11px;
+
+    .card-body {
+      padding: 0;
+    }
+  }
+
+  .ona-receipt__meta,
+  .ona-receipt__lines {
+    font-size: 11px;
+  }
+}

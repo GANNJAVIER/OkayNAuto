@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Services\Admin\AuditLogService;
 use App\Services\Admin\RoleService;
 use Illuminate\Http\UploadedFile;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -91,12 +92,18 @@ class AdminPagesTest extends TestCase
 
     public function test_audit_trail_lists_entries_by_day(): void
     {
+        // 36 entries, 15 to a page, newest first.
         $this->get('/admin/audit-logs')
-            ->assertSeeInOrder(['Monday, Dec 07, 2026', 'Credit sale', 'Sunday, Dec 06, 2026', 'Rejected void request', 'Received delivery'])
+            ->assertSeeInOrder(['Monday, Dec 07, 2026', 'Cash sale with pending items', 'Credit sale', 'Sunday, Dec 06, 2026', 'Return', 'Rejected sale cancellation'])
+            ->assertSee('System (automatic)')
+            ->assertSee('Showing 1–15 of 36 entries')
+            ->assertDontSee('PAY-0039');
+
+        $this->get('/admin/audit-logs?page=2')
+            ->assertSeeInOrder(['Sunday, Dec 06, 2026', 'Received delivery'])
             ->assertSee('PAY-0039')
             ->assertSee('Recorded against the wrong invoice.')
-            ->assertSee('System (automatic)')
-            ->assertSee('Showing 28 entries');
+            ->assertSee('Showing 16–30 of 36 entries');
     }
 
     public function test_audit_trail_filters(): void
@@ -104,10 +111,10 @@ class AdminPagesTest extends TestCase
         $this->get('/admin/audit-logs?user=4')
             ->assertSee('Showing entries by')
             ->assertSee('Prepared month-end statements')
-            ->assertDontSee('Rejected void request');
+            ->assertDontSee('Rejected sale cancellation');
 
         $this->get('/admin/audit-logs?user=system')->assertSee('Automatic backup')->assertDontSee('Cash sale');
-        $this->get('/admin/audit-logs?event=voided')->assertSee('SR-0139')->assertDontSee('SR-0148');
+        $this->get('/admin/audit-logs?event=voided')->assertSee('SR-0152')->assertDontSee('SR-0167');
         $this->get('/admin/audit-logs?module=Backups&from=2026-12-01&to=2026-12-03')
             ->assertSee('backup-20261203-1900.dump')->assertDontSee('backup-20261206-1900.dump');
         $this->get('/admin/audit-logs?q=nothing-matches')->assertSee('No entries match your filters');
@@ -122,17 +129,37 @@ class AdminPagesTest extends TestCase
             ->assertSeeInOrder(['Reason given', 'Recorded against the wrong invoice.'])
             ->assertSeeInOrder(['Changes', 'INV-B-8790 balance', '₱7,300.00', '₱12,300.00']);
 
-        $this->get('/admin/audit-logs/22')->assertSeeInOrder(['Other entries for SR-0145', 'Requested void']);
+        $this->get('/admin/audit-logs/22')->assertSeeInOrder(['Other entries for SR-0146', 'Requested sale cancellation']);
         $this->get('/admin/audit-logs/24')->assertSee('No field changes');
         $this->get('/admin/audit-logs/999')->assertNotFound();
     }
 
-    public function test_audit_trail_has_no_write_routes_and_export_is_pending(): void
+    public function test_audit_trail_has_no_write_routes(): void
     {
         $this->delete('/admin/audit-logs/11')->assertStatus(405);
         $this->put('/admin/audit-logs/11')->assertStatus(405);
-        $this->get('/admin/audit-logs/export?user=1')
-            ->assertRedirect(route('admin.audit-logs.index', ['user' => 1]))->assertSessionHas('info');
+    }
+
+    public function test_audit_trail_exports_the_filtered_entries_as_csv_for_excel(): void
+    {
+        $response = $this->get('/admin/audit-logs/export?user=1&module=Settings');
+        $response->assertOk()
+            ->assertHeader('Content-Type', 'text/csv; charset=UTF-8')
+            ->assertDownload('audit-trail-2026-12-07.csv');
+
+        $csv = $response->streamedContent();
+        $expected = app(AuditLogService::class)->entries(['user' => '1', 'module' => 'Settings']);
+
+        $this->assertStringStartsWith("\u{FEFF}Time,User,Role,Event,Module,", $csv);
+        $this->assertStringEndsWith("\r\n", $csv);
+        $this->assertSame($expected->count() + 1, substr_count($csv, "\r\n"));
+        $this->assertStringContainsString('Changed security settings', $csv);
+        $this->assertStringContainsString(',Lock account after failed sign-ins: 3 → 5; Session timeout: 15 minutes → 30 minutes,', $csv);
+        $this->assertStringNotContainsString('Automatic backup', $csv);
+
+        // The page's button keeps the filters.
+        $this->get('/admin/audit-logs?user=1&module=Settings')
+            ->assertSee(route('admin.audit-logs.export', ['user' => '1', 'module' => 'Settings']));
     }
 
     // ---- Backup & restore ----------------------------------------------

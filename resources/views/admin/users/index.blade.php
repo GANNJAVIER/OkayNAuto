@@ -5,7 +5,7 @@
 @section('content')
     <x-page-header title="Users" subtitle="Staff accounts, roles and sign-in access. Accounts are deactivated, never deleted."
         :breadcrumbs="['Administration' => null, 'Users' => null]">
-        @include('admin._preview-states')
+        @include('partials.preview-states')
         <a href="{{ route('admin.roles.index') }}" class="btn btn-outline-secondary"><i class="bi bi-shield-check"></i> Roles &amp; permissions</a>
         <a href="{{ route('admin.users.create') }}" class="btn btn-primary"><i class="bi bi-person-plus"></i> Add user</a>
     </x-page-header>
@@ -27,7 +27,7 @@
     </div>
 
     @if ($loadError)
-        @include('suppliers._load-error', ['what' => 'users'])
+        @include('partials.load-error', ['what' => 'users'])
     @else
         @foreach ($locked as $lockedUser)
             <div class="alert alert-warning d-flex align-items-center gap-2">
@@ -156,7 +156,6 @@
 @endsection
 
 @push('modals')
-    @include('admin._confirm-modal')
     @include('admin.users._password-modal')
 @endpush
 

@@ -41,26 +41,26 @@ class SettingService
                 'updated_at' => '2026-09-01 08:10', 'updated_by' => 'Store Owner',
                 'values' => [
                     'receipt_paper' => '80mm', 'receipt_copies' => 1, 'vat_registered' => false, 'vat_rate' => 12,
-                    'receipt_footer' => 'Thank you! Items may be returned within 7 days with this receipt.',
+                    'receipt_footer' => 'Thank you! Items may be returned within '.config('okaynauto.return_days').' days with this receipt.',
                 ],
             ],
             'pricing' => [
                 'title' => 'Pricing', 'icon' => 'tags',
                 'description' => 'Selling price = cost + markup, rounded to the nearest ₱5.',
                 'updated_at' => '2026-07-15 17:40', 'updated_by' => 'Store Owner',
-                'values' => ['markup_rates' => $rates, 'default_markup' => 25],
+                'values' => ['markup_rates' => $rates, 'default_markup' => config('okaynauto.default_markup')],
             ],
             'billing' => [
                 'title' => 'Billing & credit', 'icon' => 'people',
                 'description' => 'Monthly statements of account and customer credit.',
                 'updated_at' => '2026-06-01 09:00', 'updated_by' => 'System setup',
-                'values' => ['billing_due_days' => config('okaynauto.billing_due_days'), 'default_credit_limit' => 20000, 'auto_credit_hold' => true],
+                'values' => ['billing_due_days' => config('okaynauto.billing_due_days'), 'default_credit_limit' => config('okaynauto.default_credit_limit'), 'auto_credit_hold' => true],
             ],
             'inventory' => [
                 'title' => 'Inventory', 'icon' => 'box-seam',
                 'description' => 'Defaults for new products and physical counts.',
                 'updated_at' => '2026-08-03 10:25', 'updated_by' => 'Store Owner',
-                'values' => ['low_stock_default' => 5, 'count_reminder_days' => 30, 'allow_negative_stock' => false],
+                'values' => ['low_stock_default' => config('okaynauto.low_stock_level'), 'count_reminder_days' => 30, 'allow_negative_stock' => false],
             ],
             'security' => [
                 'title' => 'Security', 'icon' => 'shield-lock',

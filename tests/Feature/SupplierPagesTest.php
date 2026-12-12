@@ -69,7 +69,7 @@ class SupplierPagesTest extends TestCase
             ->assertOk()
             ->assertSeeInOrder(['Bayview Auto Parts Distributor', 'overdue', 'Details', '30 days', 'Agents', 'Jerome Santos'])
             ->assertSeeInOrder(['Products', 'Invoices', 'Payments', 'Purchase history'])
-            ->assertSee('Lowest cost')
+            ->assertSee('Only supplier')
             ->assertSee('INV-B-8701')
             ->assertSee('Voided')
             ->assertSee('Awaiting delivery')
@@ -94,7 +94,8 @@ class SupplierPagesTest extends TestCase
 
     public function test_create_and_edit_forms(): void
     {
-        $this->get('/suppliers/create')->assertOk()->assertSee('Add supplier')->assertSee('Add agent')->assertSee('About payment terms');
+        $this->get('/suppliers/create')->assertOk()->assertSee('Add supplier')->assertSee('Add agent')->assertSee('About payment terms')
+            ->assertSee('Delivered Dec 7 → due Jan 6'); // 30 days from SampleData::TODAY
         $this->get('/suppliers/1/edit')->assertOk()->assertSee('value="Northstar Lubricants Trading"', false)->assertSee('Ramon Dizon');
         $this->get('/suppliers/5/edit')->assertOk()->assertDontSee('name="agents[0][name]"', false);
     }
@@ -128,12 +129,12 @@ class SupplierPagesTest extends TestCase
 
     public function test_add_product_lists_only_products_not_yet_sold(): void
     {
-        // Bayview (2) sells products 1, 2, 3, 5 and 7.
-        $html = $this->get('/suppliers/2')->assertOk()->getContent();
+        // Northstar (1) sells engine oil (a quote), ATF and coolant only.
+        $html = $this->get('/suppliers/1')->assertOk()->getContent();
         preg_match('/<select id="add-product-id".*?<\/select>/s', $html, $select);
 
-        $this->assertStringNotContainsString('EO-1040-1L', $select[0]);
-        $this->assertStringContainsString('SP-IR-16', $select[0]);
+        $this->assertStringNotContainsString('OIL-1040-1L', $select[0]);
+        $this->assertStringContainsString('SPK-PLG-IR', $select[0]);
     }
 
     public function test_supplier_save_is_pending(): void
@@ -160,7 +161,7 @@ class SupplierPagesTest extends TestCase
         $this->put('/suppliers/1/products/1', ['new_cost' => ''])->assertSessionHasErrors(['new_cost']);
         $this->put('/suppliers/1/products/1', ['new_cost' => 245])
             ->assertRedirect(route('suppliers.show', 1))
-            ->assertSessionHas('success', 'Purchase cost of Engine Oil 10W-40, 1 L updated.');
+            ->assertSessionHas('success', 'Purchase cost of Engine Oil 10W-40 (1L) updated.');
         $this->delete('/suppliers/1/products/1')->assertRedirect(route('suppliers.show', 1));
 
         // Product 3 is not sold by supplier 1; supplier 99 does not exist.
@@ -174,8 +175,8 @@ class SupplierPagesTest extends TestCase
         $this->get('/suppliers/payables')
             ->assertOk()
             ->assertSeeInOrder(['Outstanding', 'Overdue', 'Due in 7 days', 'Paid this month'])
-            ->assertSee('20 days overdue')
-            ->assertSee('Due in 6 days')
+            ->assertSee('19 days overdue')
+            ->assertSee('Due in 7 days')
             ->assertSee('Record supplier payment');
 
         $this->get('/suppliers/payables?status=overdue')
@@ -191,7 +192,7 @@ class SupplierPagesTest extends TestCase
     {
         $this->get('/suppliers/payables/2')
             ->assertOk()
-            ->assertSee('20 days overdue.')
+            ->assertSee('19 days overdue.')
             ->assertSee('PAY-0031')
             ->assertSee('Void payment PAY-0031?');
 
@@ -204,11 +205,11 @@ class SupplierPagesTest extends TestCase
         $this->post('/suppliers/payables/1/payments', ['amount' => 99999, 'paid_on' => '2099-01-01', 'method' => 'check'])
             ->assertSessionHasErrors(['amount', 'paid_on', 'reference']);
 
-        $this->post('/suppliers/payables/1/payments', ['amount' => 4000, 'paid_on' => now()->toDateString(), 'method' => 'cash'])
+        $this->post('/suppliers/payables/1/payments', ['amount' => 4000, 'paid_on' => '2026-12-07', 'method' => 'cash'])
             ->assertRedirect(route('suppliers.payables.show', 1))
             ->assertSessionHas('success', 'Payment of ₱4,000.00 recorded for INV-B-8701.');
 
-        $this->post('/suppliers/payables/6/payments', ['amount' => 1, 'paid_on' => now()->toDateString(), 'method' => 'cash'])
+        $this->post('/suppliers/payables/6/payments', ['amount' => 1, 'paid_on' => '2026-12-07', 'method' => 'cash'])
             ->assertSessionHas('error');
     }
 
@@ -226,12 +227,12 @@ class SupplierPagesTest extends TestCase
     {
         $this->get('/suppliers/price-comparison')
             ->assertOk()
-            ->assertSeeInOrder(['Engine Oil 10W-40', 'Bayview Auto Parts Distributor', '₱235.00', 'Lowest', 'Southpoint', '₱240.00', '+₱5.00', 'Northstar', '₱250.00', '+₱15.00'])
+            ->assertSeeInOrder(['Engine Oil 10W-40 (1L)', 'Southpoint', '₱228.00', 'Lowest', 'Dec 01, 2026', 'Northstar', '₱232.00', '+₱4.00', 'Quote', 'Bayview', '₱240.00', '+₱12.00'])
             ->assertSee('1 supplier only');
 
         $this->get('/suppliers/price-comparison?category=Batteries')
-            ->assertSee('Car Battery NS40')
-            ->assertDontSee('Engine Oil');
+            ->assertSee('Battery NS40 Maintenance-Free')
+            ->assertDontSee('Engine Oil 10W-40');
     }
 
     public function test_sidebar_links_to_price_comparison(): void

@@ -77,6 +77,7 @@
     <x-modal id="add-category" title="Add category">
         <form id="add-category-form" method="POST" action="{{ route('inventory.categories.store') }}">
             @csrf
+            <input type="hidden" name="_modal" value="add-category">
             <x-form.input name="name" label="Category name" required maxlength="60" placeholder="For example: Clutch Kits" />
         </form>
         <x-slot:footer>
@@ -84,4 +85,5 @@
             <button type="submit" form="add-category-form" class="btn btn-primary">Save category</button>
         </x-slot:footer>
     </x-modal>
+    <div hidden data-reopen-modal="{{ old('_modal') }}"></div>
 @endpush

@@ -29,7 +29,7 @@
                 </div>
             </div>
             <div class="col-sm-6">
-                <x-form.input name="paid_on" id="payment-date" label="Payment date" type="date" :value="now()->toDateString()" :max="now()->toDateString()" required />
+                <x-form.input name="paid_on" id="payment-date" label="Payment date" type="date" :value="\App\Support\SampleData::TODAY" :max="\App\Support\SampleData::TODAY" required />
             </div>
             <div class="col-sm-6">
                 <x-form.select name="method" id="payment-method" label="Payment method" :options="$methods" selected="cash" required data-payment-method />

@@ -60,9 +60,9 @@ class UserPagesTest extends TestCase
             ->assertOk()
             ->assertSeeInOrder(['Maricel Dela Cruz', '@maricel', 'Cashier / Sales', 'Front counter PC'])
             ->assertSeeInOrder(['Activity', 'Sign-in history', 'Access'])
-            ->assertSee('SR-0149')
+            ->assertSee('SR-0166')
             ->assertSee('Charged to account')
-            ->assertSee('Discount pending approval')
+            ->assertSee('Discount approved by owner')
             ->assertSee('Rejected by owner')
             ->assertSee('Owner approval')
             ->assertSee('Set password');

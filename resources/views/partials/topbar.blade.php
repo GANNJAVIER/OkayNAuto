@@ -7,7 +7,7 @@
     <form class="d-none d-md-block flex-grow-1" style="max-width: 420px" role="search" action="{{ route('inventory.products.index') }}">
         <div class="input-group">
             <span class="input-group-text bg-white"><i class="bi bi-search"></i></span>
-            <input type="search" name="q" class="form-control border-start-0" placeholder="Search products, part numbers…">
+            <input type="search" name="q" class="form-control border-start-0" placeholder="Search products, part numbers…" aria-label="Search products">
         </div>
     </form>
 

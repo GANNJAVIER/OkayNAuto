@@ -74,6 +74,25 @@ class UserService
     }
 
     /**
+     * Checks a sign-in attempt. Frontend-first: any password works for an active
+     * sample user (owner, maricel, ana.reyes…); an unknown username is refused, and
+     * a locked (joel) or deactivated (liza) account is refused with its reason.
+     * Phase 2: Auth::attempt() with the hashed password, count failed attempts and
+     * lock the account at MAX_FAILED_ATTEMPTS, and record the attempt.
+     */
+    public function signIn(string $username, string $password): SignInResult
+    {
+        $user = $this->all()->first(fn ($user) => mb_strtolower($user->username) === mb_strtolower(trim($username)));
+
+        return match (true) {
+            $user === null => SignInResult::WrongPassword,
+            $user->status === UserStatus::Locked => SignInResult::Locked,
+            ! $user->status->canSignIn() => SignInResult::Blocked,
+            default => SignInResult::Success,
+        };
+    }
+
+    /**
      * Usernames already taken, except the given user's own.
      *
      * @return array<int, string>
@@ -174,43 +193,51 @@ class UserService
     {
         return [
             1 => [
-                ['at' => '2026-12-07 07:52', 'module' => 'Billing', 'action' => 'Allowed one credit sale on hold', 'reference' => 'Rizal Trucking', 'amount' => null, 'status' => 'Approved', 'variant' => 'success'],
-                ['at' => '2026-12-06 18:10', 'module' => 'Sales', 'action' => 'Rejected void request', 'reference' => 'SR-0145', 'amount' => 620.00, 'status' => 'Rejected', 'variant' => 'danger'],
+                ['at' => '2026-12-07 10:15', 'module' => 'Purchasing', 'action' => 'Created purchase order', 'reference' => 'PO-0062', 'amount' => 7000.00, 'status' => 'Awaiting delivery', 'variant' => 'info'],
+                ['at' => '2026-12-07 09:58', 'module' => 'Sales', 'action' => 'Approved discount', 'reference' => 'SR-0163', 'amount' => 5.00, 'status' => 'Approved', 'variant' => 'success'],
+                ['at' => '2026-12-07 08:25', 'module' => 'Inventory', 'action' => 'Stock adjustment', 'reference' => 'ADJ-0009', 'amount' => null, 'status' => 'Completed', 'variant' => 'success'],
+                ['at' => '2026-12-06 17:10', 'module' => 'Inventory', 'action' => 'Stock adjustment', 'reference' => 'ADJ-0008', 'amount' => null, 'status' => 'Completed', 'variant' => 'success'],
+                ['at' => '2026-12-06 16:12', 'module' => 'Sales', 'action' => 'Rejected sale cancellation', 'reference' => 'SR-0146', 'amount' => 720.00, 'status' => 'Rejected', 'variant' => 'danger'],
                 ['at' => '2026-12-05 16:20', 'module' => 'Administration', 'action' => 'Created user account', 'reference' => 'ramil', 'amount' => null, 'status' => 'Completed', 'variant' => 'success'],
+                ['at' => '2026-12-05 08:25', 'module' => 'Sales', 'action' => 'Approved sale cancellation', 'reference' => 'SR-0152', 'amount' => 345.00, 'status' => 'Cancelled', 'variant' => 'secondary'],
                 ['at' => '2026-12-04 11:30', 'module' => 'Suppliers', 'action' => 'Voided supplier payment', 'reference' => 'PAY-0039', 'amount' => 5000.00, 'status' => 'Voided', 'variant' => 'secondary'],
                 ['at' => '2026-12-03 15:05', 'module' => 'Suppliers', 'action' => 'Recorded supplier payment', 'reference' => 'PAY-0040', 'amount' => 5000.00, 'status' => 'Completed', 'variant' => 'success'],
+                ['at' => '2026-12-03 10:40', 'module' => 'Purchasing', 'action' => 'Cancelled purchase order', 'reference' => 'PO-0059', 'amount' => 5568.00, 'status' => 'Cancelled', 'variant' => 'secondary'],
+                ['at' => '2026-12-01 10:20', 'module' => 'Billing', 'action' => 'Recorded customer payment', 'reference' => 'OR-0048', 'amount' => 4000.00, 'status' => 'Partial payment', 'variant' => 'info'],
                 ['at' => '2026-11-30 19:00', 'module' => 'Administration', 'action' => 'Ran manual backup', 'reference' => 'backup-20261130-1900.dump', 'amount' => null, 'status' => 'Failed: disk full', 'variant' => 'danger'],
             ],
             2 => [
-                ['at' => '2026-12-07 08:40', 'module' => 'Sales', 'action' => 'Credit sale', 'reference' => 'SR-0149', 'amount' => 3480.00, 'status' => 'Charged to account', 'variant' => 'info'],
-                ['at' => '2026-12-07 08:15', 'module' => 'Sales', 'action' => 'Cash sale', 'reference' => 'SR-0148', 'amount' => 1250.00, 'status' => 'Completed', 'variant' => 'success'],
-                ['at' => '2026-12-06 16:20', 'module' => 'Sales', 'action' => 'Return', 'reference' => 'RT-0012', 'amount' => -450.00, 'status' => 'Refunded', 'variant' => 'info'],
-                ['at' => '2026-12-06 14:05', 'module' => 'Sales', 'action' => 'Void request', 'reference' => 'SR-0145', 'amount' => 620.00, 'status' => 'Rejected by owner', 'variant' => 'danger'],
-                ['at' => '2026-12-06 10:10', 'module' => 'Sales', 'action' => 'Cash sale with discount', 'reference' => 'SR-0144', 'amount' => 2150.00, 'status' => 'Discount pending approval', 'variant' => 'warning'],
-                ['at' => '2026-12-05 09:30', 'module' => 'Sales', 'action' => 'Cash sale', 'reference' => 'SR-0140', 'amount' => 780.00, 'status' => 'Completed', 'variant' => 'success'],
+                ['at' => '2026-12-07 15:20', 'module' => 'Sales', 'action' => 'Cash sale', 'reference' => 'SR-0167', 'amount' => 1315.00, 'status' => 'Pending items', 'variant' => 'warning'],
+                ['at' => '2026-12-07 14:05', 'module' => 'Sales', 'action' => 'Credit sale', 'reference' => 'SR-0166', 'amount' => 2700.00, 'status' => 'Charged to account', 'variant' => 'info'],
+                ['at' => '2026-12-07 13:30', 'module' => 'Sales', 'action' => 'Exchange', 'reference' => 'RT-0013', 'amount' => 0.00, 'status' => 'Completed', 'variant' => 'success'],
+                ['at' => '2026-12-07 12:05', 'module' => 'Sales', 'action' => 'Cancellation request', 'reference' => 'SR-0165', 'amount' => 420.00, 'status' => 'Waiting for owner approval', 'variant' => 'warning'],
+                ['at' => '2026-12-07 09:58', 'module' => 'Sales', 'action' => 'Credit sale with discount', 'reference' => 'SR-0163', 'amount' => 760.00, 'status' => 'Discount approved by owner', 'variant' => 'info'],
+                ['at' => '2026-12-06 16:20', 'module' => 'Sales', 'action' => 'Return', 'reference' => 'RT-0012', 'amount' => -360.00, 'status' => 'Refunded', 'variant' => 'info'],
+                ['at' => '2026-12-06 16:05', 'module' => 'Sales', 'action' => 'Cancellation request', 'reference' => 'SR-0146', 'amount' => 720.00, 'status' => 'Rejected by owner', 'variant' => 'danger'],
             ],
             3 => [
-                ['at' => '2026-12-05 16:45', 'module' => 'Sales', 'action' => 'Cash sale', 'reference' => 'SR-0143', 'amount' => 960.00, 'status' => 'Completed', 'variant' => 'success'],
-                ['at' => '2026-12-05 11:20', 'module' => 'Sales', 'action' => 'Exchange', 'reference' => 'EX-0004', 'amount' => 0.00, 'status' => 'Completed', 'variant' => 'success'],
-                ['at' => '2026-12-05 08:25', 'module' => 'Sales', 'action' => 'Cash sale', 'reference' => 'SR-0139', 'amount' => 345.00, 'status' => 'Cancelled before payment', 'variant' => 'secondary'],
+                ['at' => '2026-12-05 10:45', 'module' => 'Sales', 'action' => 'Cash sale', 'reference' => 'SR-0154', 'amount' => 5000.00, 'status' => 'Pending items', 'variant' => 'warning'],
+                ['at' => '2026-12-05 08:22', 'module' => 'Sales', 'action' => 'Cancellation request', 'reference' => 'SR-0152', 'amount' => 345.00, 'status' => 'Cancelled by owner', 'variant' => 'secondary'],
+                ['at' => '2026-12-05 08:20', 'module' => 'Sales', 'action' => 'Cash sale', 'reference' => 'SR-0152', 'amount' => 345.00, 'status' => 'Cancelled', 'variant' => 'secondary'],
             ],
             4 => [
-                ['at' => '2026-12-06 15:00', 'module' => 'Inventory', 'action' => 'Started physical count', 'reference' => 'PC-0013', 'amount' => null, 'status' => 'In progress', 'variant' => 'info'],
+                ['at' => '2026-12-07 08:40', 'module' => 'Inventory', 'action' => 'Started physical count', 'reference' => 'PC-0013', 'amount' => null, 'status' => 'In progress', 'variant' => 'info'],
+                ['at' => '2026-12-06 11:35', 'module' => 'Inventory', 'action' => 'Updated product cost', 'reference' => 'FLT-OIL-01', 'amount' => null, 'status' => 'Price now ₱235.00', 'variant' => 'info'],
                 ['at' => '2026-12-06 11:30', 'module' => 'Purchasing', 'action' => 'Received delivery', 'reference' => 'DR-0031', 'amount' => 18960.00, 'status' => 'Accepted', 'variant' => 'success'],
-                ['at' => '2026-12-05 14:40', 'module' => 'Billing', 'action' => 'Recorded customer payment', 'reference' => 'OR-0048', 'amount' => 2000.00, 'status' => 'Completed', 'variant' => 'success'],
-                ['at' => '2026-12-04 10:05', 'module' => 'Billing', 'action' => 'Requested SOA correction', 'reference' => 'SOA-002-20261130', 'amount' => null, 'status' => 'Pending owner approval', 'variant' => 'warning'],
-                ['at' => '2026-12-03 17:30', 'module' => 'Inventory', 'action' => 'Stock adjustment', 'reference' => 'ADJ-0009', 'amount' => null, 'status' => 'Completed', 'variant' => 'success'],
+                ['at' => '2026-12-05 14:40', 'module' => 'Billing', 'action' => 'Recorded customer payment', 'reference' => 'OR-0052', 'amount' => 5000.00, 'status' => 'Paid ahead', 'variant' => 'success'],
+                ['at' => '2026-12-05 14:10', 'module' => 'Purchasing', 'action' => 'Received delivery', 'reference' => 'DR-0030', 'amount' => 6000.00, 'status' => '1 rejected', 'variant' => 'warning'],
+                ['at' => '2026-12-04 16:00', 'module' => 'Purchasing', 'action' => 'Returned to supplier', 'reference' => 'SRN-0004', 'amount' => 998.00, 'status' => 'Awaiting replacement', 'variant' => 'warning'],
+                ['at' => '2026-12-04 10:05', 'module' => 'Billing', 'action' => 'Printed SOA', 'reference' => 'SOA-002-20261130', 'amount' => null, 'status' => 'For hand-over', 'variant' => 'info'],
                 ['at' => '2026-12-01 08:45', 'module' => 'Billing', 'action' => 'Prepared month-end SOAs', 'reference' => 'November 2026', 'amount' => null, 'status' => 'Completed', 'variant' => 'success'],
             ],
             6 => [
-                ['at' => '2026-10-31 16:50', 'module' => 'Sales', 'action' => 'Cash sale', 'reference' => 'SR-0061', 'amount' => 1480.00, 'status' => 'Completed', 'variant' => 'success'],
-                ['at' => '2026-10-31 11:15', 'module' => 'Sales', 'action' => 'Credit sale', 'reference' => 'SR-0058', 'amount' => 2650.00, 'status' => 'Charged to account', 'variant' => 'info'],
-                ['at' => '2026-10-30 15:40', 'module' => 'Sales', 'action' => 'Cash sale', 'reference' => 'SR-0055', 'amount' => 540.00, 'status' => 'Voided', 'variant' => 'secondary'],
+                ['at' => '2026-10-25 16:30', 'module' => 'Sales', 'action' => 'Credit sale', 'reference' => 'SR-0118', 'amount' => 14200.00, 'status' => 'Charged to account', 'variant' => 'info'],
+                ['at' => '2026-10-15 11:05', 'module' => 'Sales', 'action' => 'Credit sale with discount', 'reference' => 'SR-0102', 'amount' => 5200.00, 'status' => 'Charged to account', 'variant' => 'info'],
             ],
             7 => [
-                ['at' => '2026-12-06 16:30', 'module' => 'Sales', 'action' => 'Cash sale', 'reference' => 'SR-0147', 'amount' => 4350.00, 'status' => 'Completed', 'variant' => 'success'],
-                ['at' => '2026-12-06 14:55', 'module' => 'Sales', 'action' => 'Cash sale', 'reference' => 'SR-0146', 'amount' => 1120.00, 'status' => 'Completed', 'variant' => 'success'],
-                ['at' => '2026-12-06 13:20', 'module' => 'Sales', 'action' => 'Reprinted receipt', 'reference' => 'SR-0141', 'amount' => null, 'status' => 'Printer error', 'variant' => 'danger'],
+                ['at' => '2026-12-06 15:40', 'module' => 'Sales', 'action' => 'Cash sale', 'reference' => 'SR-0161', 'amount' => 4290.00, 'status' => 'Completed', 'variant' => 'success'],
+                ['at' => '2026-12-06 13:20', 'module' => 'Sales', 'action' => 'Reprinted receipt', 'reference' => 'SR-0159', 'amount' => null, 'status' => 'Printer error', 'variant' => 'danger'],
+                ['at' => '2026-12-06 13:05', 'module' => 'Sales', 'action' => 'Cash sale', 'reference' => 'SR-0159', 'amount' => 1200.00, 'status' => 'Completed', 'variant' => 'success'],
             ],
         ];
     }

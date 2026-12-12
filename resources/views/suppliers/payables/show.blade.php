@@ -49,9 +49,9 @@
                     <dt class="col-5 text-secondary fw-normal">Due date</dt>
                     <dd class="col-7">@date($payable->due_date)<div>@include('suppliers._due', ['payable' => $payable])</div></dd>
                     <dt class="col-5 text-secondary fw-normal">Purchase order</dt>
-                    <dd class="col-7"><a href="{{ route('purchasing.orders.index') }}">{{ $payable->po_ref }}</a></dd>
+                    <dd class="col-7">@if ($payable->purchase)<a href="{{ route('purchasing.orders.show', $payable->purchase->order_id) }}">{{ $payable->po_ref }}</a>@else{{ $payable->po_ref }}@endif</dd>
                     <dt class="col-5 text-secondary fw-normal">Delivery</dt>
-                    <dd class="col-7 mb-0"><a href="{{ route('purchasing.deliveries.index') }}">{{ $payable->delivery_ref }}</a></dd>
+                    <dd class="col-7 mb-0">@if ($payable->purchase)<a href="{{ route('purchasing.deliveries.show', $payable->purchase->delivery_id) }}">{{ $payable->delivery_ref }}</a>@else{{ $payable->delivery_ref }}@endif</dd>
                 </dl>
             </x-card>
 
@@ -87,7 +87,7 @@
                         <div class="col-4"><div class="small text-secondary">Accepted</div><div class="fs-5 fw-semibold text-success">{{ $payable->purchase->accepted }}</div></div>
                         <div class="col-4"><div class="small text-secondary">Rejected</div><div @class(['fs-5 fw-semibold', 'text-danger' => $payable->purchase->rejected])>{{ $payable->purchase->rejected }}</div></div>
                     </div>
-                    <p class="small text-secondary mb-0 mt-3">Only accepted items are billed. Rejected items are handled as supplier returns in Purchasing.</p>
+                    <p class="small text-secondary mb-0 mt-3">Only accepted items are billed. Rejected items went back with the driver; items found faulty later are sent back as supplier returns in Purchasing.</p>
                 </x-card>
             @endif
         </div>
@@ -97,7 +97,6 @@
 @endsection
 
 @push('modals')
-    @include('suppliers._confirm-modal')
     @unless ($paid)
         @include('suppliers._payment-modal', ['payable' => $payable])
     @endunless

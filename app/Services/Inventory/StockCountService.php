@@ -69,27 +69,29 @@ class StockCountService
         $products = $this->products->list()->keyBy('id');
 
         return SampleData::collect([
-            ['id' => 13, 'reference' => 'PC-0013', 'date' => '2026-12-07', 'scope' => 'Batteries, Bulbs', 'counted_by' => 'Jun Dela Cruz', 'status' => CountStatus::InProgress, 'notes' => null, 'lines' => [
-                ['product_id' => 5, 'recorded' => 3, 'counted' => 3],
-                ['product_id' => 10, 'recorded' => 26, 'counted' => null],
+            ['id' => 13, 'reference' => 'PC-0013', 'date' => '2026-12-07', 'scope' => 'Batteries, Bulbs', 'counted_by' => 'Ana Reyes', 'status' => CountStatus::InProgress, 'started_at' => '2026-12-07 08:40', 'notes' => null, 'lines' => [
+                ['product_id' => 5, 'recorded' => 6, 'counted' => 6],
+                ['product_id' => 10, 'recorded' => 30, 'counted' => null],
             ]],
-            ['id' => 12, 'reference' => 'PC-0012', 'date' => '2026-12-03', 'scope' => 'All products', 'counted_by' => 'Store Owner', 'status' => CountStatus::Completed, 'notes' => 'Month-start count', 'lines' => [
-                ['product_id' => 1, 'recorded' => 26, 'counted' => 26],
-                ['product_id' => 2, 'recorded' => 21, 'counted' => 21],
-                ['product_id' => 3, 'recorded' => 6, 'counted' => 5],
-                ['product_id' => 4, 'recorded' => 10, 'counted' => 10],
-                ['product_id' => 5, 'recorded' => 4, 'counted' => 4],
-                ['product_id' => 6, 'recorded' => 5, 'counted' => 5],
-                ['product_id' => 7, 'recorded' => 12, 'counted' => 12],
+            ['id' => 12, 'reference' => 'PC-0012', 'date' => '2026-12-03', 'scope' => 'All products', 'counted_by' => 'Store Owner', 'status' => CountStatus::Completed, 'completed_at' => '2026-12-03 17:30', 'notes' => 'Month-start count', 'lines' => [
+                ['product_id' => 1, 'recorded' => 66, 'counted' => 66],
+                ['product_id' => 2, 'recorded' => 31, 'counted' => 31],
+                ['product_id' => 3, 'recorded' => 10, 'counted' => 9],
+                ['product_id' => 4, 'recorded' => 3, 'counted' => 3],
+                ['product_id' => 5, 'recorded' => 5, 'counted' => 5],
+                ['product_id' => 6, 'recorded' => 16, 'counted' => 16],
+                ['product_id' => 7, 'recorded' => 42, 'counted' => 42],
                 ['product_id' => 8, 'recorded' => 2, 'counted' => 1],
-                ['product_id' => 9, 'recorded' => 13, 'counted' => 13],
-                ['product_id' => 10, 'recorded' => 24, 'counted' => 26],
+                ['product_id' => 9, 'recorded' => 7, 'counted' => 7],
+                ['product_id' => 10, 'recorded' => 32, 'counted' => 34],
             ]],
-            ['id' => 11, 'reference' => 'PC-0011', 'date' => '2026-11-26', 'scope' => 'Oil Filters, Air Filters', 'counted_by' => 'Jun Dela Cruz', 'status' => CountStatus::Completed, 'notes' => null, 'lines' => [
-                ['product_id' => 3, 'recorded' => 10, 'counted' => 10],
-                ['product_id' => 6, 'recorded' => 8, 'counted' => 8],
+            ['id' => 11, 'reference' => 'PC-0011', 'date' => '2026-11-26', 'scope' => 'Oil Filters, Air Filters', 'counted_by' => 'Ana Reyes', 'status' => CountStatus::Completed, 'completed_at' => '2026-11-26 16:00', 'notes' => null, 'lines' => [
+                ['product_id' => 3, 'recorded' => 21, 'counted' => 21],
+                ['product_id' => 6, 'recorded' => 18, 'counted' => 18],
             ]],
         ])->each(function ($count) use ($products) {
+            $count->completed_at ??= null;
+            $count->started_at ??= null;
             $count->lines->each(function ($line) use ($products) {
                 $product = $products[$line->product_id];
                 $line->sku = $product->sku;

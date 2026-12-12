@@ -40,7 +40,7 @@
                         <td class="ona-num">{{ $product->stock }} <span class="small text-secondary">{{ $product->unit }}</span></td>
                         <td>
                             <input type="number" name="counted[{{ $product->id }}]" value="{{ old('counted.'.$product->id) }}"
-                                min="0" step="1" class="form-control form-control-sm text-end"
+                                min="0" step="1" @class(["form-control form-control-sm text-end", "is-invalid" => $errors->has("counted.".$product->id)])
                                 aria-label="Counted quantity of {{ $product->name }}">
                         </td>
                     </tr>
@@ -65,7 +65,7 @@
                 <div class="col-md-4 d-flex gap-2 justify-content-md-end">
                     <button type="submit" form="count-form" name="action" value="draft" class="btn btn-outline-secondary">Save as in progress</button>
                     <button type="submit" form="count-form" name="action" value="complete" class="btn btn-primary"
-                        data-confirm="Finish this count? Every variance will be posted as a stock adjustment.">Finish count</button>
+                        data-confirm="Finish this count? Every variance will be posted as a stock adjustment." data-confirm-title="Finish count?">Finish count</button>
                 </div>
             </div>
         </x-slot:footer>

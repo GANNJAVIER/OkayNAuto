@@ -2,6 +2,7 @@
 
 namespace App\Services\Billing;
 
+use App\Support\DocumentNumber;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 
@@ -120,7 +121,7 @@ class StatementService
         $balance = $statement->previous_balance;
 
         $statement->customer = $customer;
-        $statement->number = 'SOA-'.str_pad((string) $customerId, 3, '0', STR_PAD_LEFT).'-'.Carbon::parse($period['end'])->format('Ymd');
+        $statement->number = DocumentNumber::make('SOA', $customerId, 3).'-'.Carbon::parse($period['end'])->format('Ymd');
         $statement->due_date = Ledger::dueDate($period['end']);
         $statement->lines = $this->activity($customerId, $period)->each(function ($line) use (&$balance) {
             $balance = round($balance + $line->charge - $line->payment, 2);

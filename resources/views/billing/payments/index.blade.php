@@ -67,5 +67,6 @@
                 </tr>
             @endforelse
         </x-data-table>
+        <x-pagination :items="$payments" noun="payment" />
     </x-card>
 @endsection

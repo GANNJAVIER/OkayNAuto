@@ -23,7 +23,7 @@
                             <ul class="ona-nav__sub">
                                 @foreach ($module['children'] as $child)
                                     <li>
-                                        <a href="{{ route($child['route']) }}" class="{{ $isActive($child['active']) ? 'active' : '' }}">
+                                        <a href="{{ route($child['route'], $child['params'] ?? []) }}" class="{{ $isActive($child['active'], $child['params'] ?? []) ? 'active' : '' }}">
                                             {{ $child['label'] }}
                                         </a>
                                     </li>

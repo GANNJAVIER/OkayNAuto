@@ -19,6 +19,9 @@ return [
         'tin' => null,
     ],
 
+    // Who built the system, shown under the sign-in form.
+    'developer' => 'Syncret',
+
     'currency' => [
         'code' => 'PHP',
         'symbol' => '₱',
@@ -32,10 +35,28 @@ return [
     // the owner allows an exception.
     'billing_due_days' => 7,
 
+    // Days after a sale that its items can be returned or exchanged, as
+    // printed on receipts ("Items may be returned within 7 days"). Later
+    // returns need the owner's approval.
+    'return_days' => 7,
+
+    // A product with this many or fewer on hand is "low stock" (dashboard,
+    // product list badges, the new purchase order's low-stock shortcut).
+    // Placeholder until the client approves per-product minimum levels;
+    // Settings > Inventory shows it as the default for new products.
+    'low_stock_level' => 5,
+
     // Markup choices (percent added to cost) for a product's selling price:
     // price = cost + cost × markup ÷ 100, rounded to the nearest ₱5
     // (see ProductService::priceFor()).
     'markup_rates' => [5, 10, 15, 20, 25, 30],
+
+    // Rows per page on long lists (<x-pagination>, App\Support\Pages).
+    'per_page' => 15,
+
+    // Starting values for new records (Settings shows them; the forms use them).
+    'default_markup' => 25,           // percent, for a new product
+    'default_credit_limit' => 20000,  // pesos, for a new trusted customer
 
     // Placeholder signed-in user for frontend-first development (no auth yet).
     'demo_user' => [

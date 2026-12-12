@@ -4,9 +4,11 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Services\Admin\AuditLogService;
-use Illuminate\Http\RedirectResponse;
+use App\Support\Csv;
+use App\Support\Pages;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
  * Read-only audit trail. There are no edit or delete routes on purpose:
@@ -25,7 +27,7 @@ class AuditLogController extends Controller
         $userOptions = $this->logs->userOptions();
 
         return view('admin.audit-logs.index', [
-            'entries' => $preview === 'empty' ? collect() : $this->logs->entries($filters),
+            'entries' => Pages::of($preview === 'empty' ? collect() : $this->logs->entries($filters)),
             'summary' => $this->logs->summary(),
             'userOptions' => $userOptions,
             'modules' => $this->logs->modules(),
@@ -43,10 +45,27 @@ class AuditLogController extends Controller
     }
 
     /**
-     * CSV of the filtered entries. Phase 1: not generated yet.
+     * CSV of the filtered entries (every page, oldest first), for Excel.
      */
-    public function export(Request $request): RedirectResponse
+    public function export(Request $request): StreamedResponse
     {
-        return $this->pending('admin.audit-logs.index', $request->only(self::FILTERS));
+        $entries = $this->logs->entries($request->only(self::FILTERS))->sortBy('at');
+
+        return Csv::download('audit-trail', [
+            'Time', 'User', 'Role', 'Event', 'Module', 'What happened', 'Reference', 'Details', 'Reason', 'Changes', 'IP address', 'Device',
+        ], $entries->map(fn ($e) => [
+            $e->at,
+            $e->user,
+            $e->role?->label() ?? 'Automatic',
+            $e->event->label(),
+            $e->module,
+            $e->action,
+            $e->reference ?? null,
+            $e->description ?? null,
+            $e->reason ?? null,
+            $e->changes->map(fn ($c) => "{$c->field}: ".($c->old ?? '—').' → '.($c->new ?? '—'))->implode('; '),
+            $e->ip,
+            $e->device,
+        ]));
     }
 }

@@ -4,7 +4,7 @@
 
 @php
     $quickFilters = [
-        null => 'All',
+        '' => 'All',
         'open' => 'Open',
         'due_soon' => 'Due in 7 days',
         'overdue' => 'Overdue',
@@ -16,7 +16,7 @@
 @section('content')
     <x-page-header title="Accounts payable" subtitle="Supplier invoices from accepted deliveries, their due dates and payments."
         :breadcrumbs="['Suppliers' => route('suppliers.index'), 'Accounts payable' => null]">
-        @include('suppliers._preview-states')
+        @include('partials.preview-states')
     </x-page-header>
 
     <div class="row g-3 mb-4">
@@ -38,7 +38,7 @@
     </div>
 
     @if ($loadError)
-        @include('suppliers._load-error', ['what' => 'supplier invoices'])
+        @include('partials.load-error', ['what' => 'supplier invoices'])
     @else
         <ul class="nav nav-pills mb-3">
             @foreach ($quickFilters as $value => $label)
@@ -125,18 +125,19 @@
                     </tr>
                 @endforelse
 
-                @if ($payables->isNotEmpty())
+                @if ($allPayables->isNotEmpty())
                     <x-slot:foot>
                         <tr class="fw-semibold">
-                            <td colspan="3">Total ({{ $payables->count() }} {{ \Illuminate\Support\Str::plural('invoice', $payables->count()) }})</td>
-                            <td class="ona-num">@money($payables->sum('amount'))</td>
-                            <td class="ona-num">@money($payables->sum('paid'))</td>
-                            <td class="ona-num">@money($payables->sum('balance'))</td>
+                            <td colspan="3">Total ({{ $allPayables->count() }} {{ \Illuminate\Support\Str::plural('invoice', $allPayables->count()) }}{{ $payables->hasPages() ? ', all pages' : '' }})</td>
+                            <td class="ona-num">@money($allPayables->sum('amount'))</td>
+                            <td class="ona-num">@money($allPayables->sum('paid'))</td>
+                            <td class="ona-num">@money($allPayables->sum('balance'))</td>
                             <td colspan="2"></td>
                         </tr>
                     </x-slot:foot>
                 @endif
             </x-data-table>
+            <x-pagination :items="$payables" noun="invoice" />
         </x-card>
     @endif
 

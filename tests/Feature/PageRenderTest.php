@@ -4,7 +4,6 @@ namespace Tests\Feature;
 
 use App\Services\Inventory\CategoryService;
 use App\Services\Inventory\ProductService;
-use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 /**
@@ -28,6 +27,28 @@ class PageRenderTest extends TestCase
     {
         $this->post('/login', ['username' => 'owner', 'password' => 'anything'])
             ->assertRedirect(route('dashboard'));
+        $this->post('/login', ['username' => ' Ana.Reyes ', 'password' => 'x'])
+            ->assertRedirect(route('dashboard'));
+    }
+
+    public function test_login_explains_why_it_refuses(): void
+    {
+        $refused = [
+            'nobody' => 'Wrong username or password. Check both and try again.',
+            'joel' => 'This account is locked after 5 failed sign-ins in a row. Ask the owner to unlock it.',
+            'liza' => 'This account has been deactivated. Ask the owner to reactivate it.',
+        ];
+
+        foreach ($refused as $username => $message) {
+            $this->from('/login')->post('/login', ['username' => $username, 'password' => 'secret'])
+                ->assertRedirect('/login')
+                ->assertSessionHasErrors(['username' => $message])
+                ->assertSessionHasInput('username', $username)
+                ->assertSessionMissing('_old_input.password');
+
+            $this->withoutVite()->from('/login')->followingRedirects()->post('/login', ['username' => $username, 'password' => 'secret'])
+                ->assertSee($message)->assertSee('value="'.$username.'"', false)->assertSee('role="alert"', false);
+        }
     }
 
     public function test_root_redirects_to_dashboard(): void
@@ -40,9 +61,9 @@ class PageRenderTest extends TestCase
         $this->withoutVite()->get('/dashboard')
             ->assertOk()
             ->assertSeeInOrder([
-                "Today's sales", '₱6,590.00', '6 transactions',
-                'Sales, last 7 days', 'Receivables aging',
-                'Best-selling products', 'Low-stock items',
+                'Net sales, today', '₱6,590.00', '6 sales',
+                'Net sales, Dec 1 – Dec 7, 2026', 'Receivables aging',
+                'Best sellers, today', 'Low-stock items',
                 'Recent transactions', 'Supplier payments due', 'Recent deliveries',
             ]);
     }
@@ -82,9 +103,9 @@ class PageRenderTest extends TestCase
 
     public function test_product_details_render(): void
     {
-        $this->withoutVite()->get('/inventory/products/3')
+        $this->withoutVite()->get('/inventory/products/4')
             ->assertOk()
-            ->assertSeeInOrder(['Oil Filter', 'FLT-OIL-01', 'On hand', 'Low stock', 'Recent stock movements', 'SR-0147', 'DR-0031']);
+            ->assertSeeInOrder(['Brake Pads (Front)', 'BRK-PAD-FR', 'On hand', 'Low stock', 'Recent stock movements', 'DR-0031', 'SR-0154', 'SRN-0004']);
     }
 
     public function test_selling_price_is_cost_plus_markup(): void
@@ -131,9 +152,42 @@ class PageRenderTest extends TestCase
         $this->withoutVite()->get('/inventory/products/999/edit')->assertNotFound();
     }
 
+    public function test_add_product_form_starts_at_the_default_markup(): void
+    {
+        $this->withoutVite()->get('/inventory/products')
+            ->assertOk()->assertSee(route('inventory.products.create'), false);
+
+        $response = $this->withoutVite()->get('/inventory/products/create')
+            ->assertOk()
+            ->assertSeeInOrder(['Add product', 'Product name', 'Stock on hand', 'Unit conversions', 'Pricing', 'Markup on cost'])
+            ->assertDontSee('name="_method" value="PUT"', false);
+
+        $default = config('okaynauto.default_markup');
+        $this->assertMatchesRegularExpression("/<option value=\"{$default}\"\s+selected>{$default}%/", $response->getContent());
+    }
+
+    public function test_unit_conversions_show_on_the_product(): void
+    {
+        $products = app(ProductService::class);
+        $this->assertSame('4 boxes', ProductService::inPacks($products->find(1), 48));
+        $this->assertSame('7 boxes + 2 pieces', ProductService::inPacks($products->find(7), 30));
+        $this->assertNull(ProductService::inPacks($products->find(7), 3)); // less than one box
+        $this->assertNull(ProductService::inPacks($products->find(4), 30)); // brake pads have no packs
+
+        // Engine oil: 48 bottles on hand, sold in boxes of 12.
+        $this->withoutVite()->get('/inventory/products/1')
+            ->assertOk()
+            ->assertSeeInOrder(['On hand', '48 bottle', '4 boxes', 'Also comes in', '1 box = 12 bottles']);
+
+        $this->withoutVite()->get('/inventory/products/1/edit')
+            ->assertOk()
+            ->assertSee('name="conversions[0][unit]" value="box"', false)
+            ->assertSee('name="conversions[0][quantity]" value="12"', false);
+    }
+
     public function test_product_update_answers_pending(): void
     {
-        $this->put('/inventory/products/3', ['cost' => 200, 'markup' => 15])
+        $this->put('/inventory/products/3', ['name' => 'Oil Filter', 'sku' => 'FLT-OIL-01', 'category' => 'Oil Filters', 'unit' => 'piece', 'cost' => 200, 'markup' => 15])
             ->assertRedirect(route('inventory.products.show', 3))
             ->assertSessionHas('info');
     }
@@ -171,8 +225,15 @@ class PageRenderTest extends TestCase
     {
         $this->withoutVite()->get('/inventory/stock-movements')
             ->assertOk()
-            ->assertSeeInOrder(['Stock in', 'Stock out', 'Adjustments', 'SR-0148', 'DR-0029'])
-            ->assertSee('Record stock movement');
+            ->assertSeeInOrder(['Stock in', 'Stock out', 'Adjustments', 'SR-0167', 'Showing 1–15 of 80 movements'])
+            ->assertDontSee('DR-0029')
+            ->assertSee('Record adjustment ADJ-0010');
+
+        // The oldest movements are on the last page.
+        $this->withoutVite()->get('/inventory/stock-movements?page=6')
+            ->assertOk()
+            ->assertSee('DR-0029')
+            ->assertSee('Showing 76–80 of 80 movements');
 
         $this->withoutVite()->get('/inventory/stock-movements?type=adjustment')
             ->assertOk()
@@ -182,7 +243,7 @@ class PageRenderTest extends TestCase
         $this->withoutVite()->get('/inventory/stock-movements?from=2026-12-06&to=2026-12-06')
             ->assertOk()
             ->assertSee('DR-0031')
-            ->assertDontSee('SR-0148');
+            ->assertDontSee('SR-0167');
 
         $this->withoutVite()->get('/inventory/stock-movements?q=nothing-matches')
             ->assertOk()
@@ -226,9 +287,9 @@ class PageRenderTest extends TestCase
     {
         $this->post('/inventory/categories', ['name' => 'Clutch Kits'])
             ->assertRedirect(route('inventory.categories.index'))->assertSessionHas('info');
-        $this->post('/inventory/stock-movements', ['product_id' => 3, 'type' => 'adjustment', 'quantity' => -1])
+        $this->post('/inventory/stock-movements', ['product_id' => 3, 'type' => 'adjustment', 'quantity' => -1, 'notes' => 'Damaged in storage'])
             ->assertRedirect(route('inventory.movements.index'))->assertSessionHas('info');
-        $this->post('/inventory/stock-counts', ['counted' => [3 => 4]])
+        $this->post('/inventory/stock-counts', ['counted' => [3 => 4], 'action' => 'draft'])
             ->assertRedirect(route('inventory.counts.index'))->assertSessionHas('info');
     }
 
@@ -277,7 +338,9 @@ class PageRenderTest extends TestCase
     {
         $this->withoutVite()->get('/billing/customers/create')
             ->assertOk()
-            ->assertSeeInOrder(['Add customer', 'Customer or business name', 'Credit limit', 'Payment terms', 'Billed monthly, due 7 days after month-end', 'Approved by the owner']);
+            ->assertSeeInOrder(['Add customer', 'Customer or business name', 'Credit limit', 'Payment terms', 'Billed monthly, due 7 days after month-end', 'Approved by the owner'])
+            // A new customer starts at the default credit limit from Settings.
+            ->assertSee('value="'.config('okaynauto.default_credit_limit').'"', false);
 
         $this->withoutVite()->get('/billing/customers/1/edit')
             ->assertOk()
@@ -357,41 +420,15 @@ class PageRenderTest extends TestCase
 
     public function test_billing_forms_answer_pending(): void
     {
-        $this->post('/billing/customers', ['name' => 'New Co'])
+        $customer = ['name' => 'New Co', 'phone' => '0917 555 0000', 'credit_limit' => 5000, 'owner_approved' => '1'];
+
+        $this->post('/billing/customers', $customer)
             ->assertRedirect(route('billing.customers.index'))->assertSessionHas('info');
-        $this->put('/billing/customers/1', ['name' => 'ABC Company'])
+        $this->put('/billing/customers/1', ['name' => 'ABC Company'] + $customer)
             ->assertRedirect(route('billing.customers.show', 1))->assertSessionHas('info');
         $this->post('/billing/customers/2/credit-exception')
             ->assertRedirect(route('billing.customers.show', 2))->assertSessionHas('info');
-        $this->post('/billing/payments', ['customer_id' => 2, 'amount' => 1000])
+        $this->post('/billing/payments', ['customer_id' => 2, 'date' => '2026-12-07', 'amount' => 1000, 'method' => 'cash'])
             ->assertRedirect(route('billing.payments.index'))->assertSessionHas('info');
-    }
-
-    /**
-     * Placeholder screens of the other modules, linked from the sidebar and dashboard.
-     *
-     * @return array<string, array{0: string}>
-     */
-    public static function placeholderPages(): array
-    {
-        $uris = [
-            '/purchasing/purchase-orders', '/purchasing/purchase-orders/create', '/purchasing/deliveries', '/purchasing/supplier-returns',
-            '/sales', '/sales/create', '/sales/returns', '/sales/148',
-            '/reports', '/reports/sales',
-        ];
-
-        return array_combine($uris, array_map(fn ($uri) => [$uri], $uris));
-    }
-
-    #[DataProvider('placeholderPages')]
-    public function test_placeholder_page_renders(string $uri): void
-    {
-        $file = 'routes/modules/'.strtok(ltrim($uri, '/'), '/').'.php';
-
-        $this->assertFileExists(base_path($file));
-        $this->withoutVite()->get($uri)
-            ->assertOk()
-            ->assertSee('This screen is not built yet')
-            ->assertSee($file);
     }
 }
