@@ -4,6 +4,7 @@
  */
 import * as bootstrap from 'bootstrap';
 import 'bootstrap-icons/font/bootstrap-icons.css';
+import '@fontsource-variable/inter';
 
 import { initCharts } from './components/charts';
 import { initConfirmDialog } from './components/confirm-dialog';

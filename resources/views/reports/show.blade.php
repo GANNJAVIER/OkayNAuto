@@ -77,10 +77,10 @@
         <x-card :title="$chart['title']" class="mb-4">
             @if ($category === 'sales')
                 <x-slot:actions>
-                    <div class="btn-group btn-group-sm d-print-none" role="group" aria-label="Group sales">
+                    <div class="btn-group btn-group-sm ona-segmented d-print-none" role="group" aria-label="Group sales">
                         @foreach (ReportService::GROUPS as $key => $label)
                             <a href="{{ route('reports.show', [$category] + $dateQuery + ['by' => $key]) }}"
-                                @class(['btn btn-outline-secondary', 'active' => $options['by'] === $key])
+                                @class(['btn', 'active' => $options['by'] === $key])
                                 @if ($options['by'] === $key) aria-current="true" @endif>{{ $label }}</a>
                         @endforeach
                     </div>

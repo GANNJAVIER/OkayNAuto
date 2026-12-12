@@ -1,3 +1,4 @@
+// Frosted bar: the page shows faintly through it while scrolling, as on iOS.
 .ona-topbar {
   position: sticky;
   top: 0;
@@ -7,8 +8,29 @@
   gap: 1rem;
   height: $ona-topbar-height;
   padding: 0 1.5rem;
-  background: #fff;
-  border-bottom: 1px solid $ona-line;
+  background: rgba(255, 255, 255, 0.82);
+  border-bottom: 1px solid rgba(15, 23, 42, 0.08);
+  backdrop-filter: saturate(180%) blur(20px);
+
+  // The search field: grey, rounded, no border (an iOS search field).
+  .input-group {
+    border-radius: $border-radius;
+    background: $ona-slate-100;
+
+    .input-group-text,
+    .form-control {
+      border: 0;
+      background: transparent;
+    }
+
+    .form-control:focus {
+      box-shadow: none;
+    }
+
+    &:focus-within {
+      box-shadow: 0 0 0 0.2rem rgba($primary, 0.2);
+    }
+  }
 }
 
 .ona-avatar {

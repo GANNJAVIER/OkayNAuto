@@ -10,10 +10,10 @@
 @endphp
 
 <div {{ $attributes->class('d-flex flex-wrap align-items-center gap-2 d-print-none') }}>
-    <div class="btn-group btn-group-sm" role="group" aria-label="Period">
+    <div class="btn-group btn-group-sm ona-segmented" role="group" aria-label="Period">
         @foreach (\App\Support\Period::PRESETS as $key => $label)
             <a href="{{ request()->fullUrlWithQuery(['period' => $key, 'from' => null, 'to' => null, 'page' => null]) }}"
-                class="btn btn-outline-secondary @if ($period->key === $key) active @endif"
+                class="btn @if ($period->key === $key) active @endif"
                 @if ($period->key === $key) aria-current="true" @endif>{{ $label }}</a>
         @endforeach
     </div>

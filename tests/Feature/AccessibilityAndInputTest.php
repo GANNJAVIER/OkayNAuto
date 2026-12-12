@@ -99,9 +99,10 @@ class AccessibilityAndInputTest extends TestCase
             return ($hi + 0.05) / ($lo + 0.05);
         };
 
-        // Cards, tables and pop-ups are white; the page behind them is slate-50.
+        // Cards, tables and pop-ups are white; the page behind them is the light grey $ona-page.
         $this->assertSame('#fff', trim(explode(';', explode('$body-bg:', $scss)[1])[0]));
-        $page = $colour('ona-slate-50');
+        $page = $colour('ona-page');
+        $this->assertStringContainsString('background-color: $ona-page;', file_get_contents(resource_path('scss/base/_base.scss')));
 
         // Every text colour reads at 4.5:1 (WCAG AA) on both backgrounds.
         foreach (['secondary', 'link-color', 'danger', 'ona-muted', 'ona-text'] as $name) {
@@ -137,14 +138,18 @@ class AccessibilityAndInputTest extends TestCase
             ->assertDontSee('aria-label="Pages"', false);
         $this->withoutVite()->get('/admin/audit-logs')->assertSee('Showing 1–15 of 36 entries');
 
-        // Suppliers has no print features.
-        $this->withoutVite()->get('/suppliers/payables')->assertOk()->assertDontSee('bi-printer', false);
+        // Suppliers has no Print buttons, but Ctrl+P still prints its pages: their tabs and
+        // Actions column stay off paper like everywhere else.
+        $payables = $this->withoutVite()->get('/suppliers/payables')->assertOk()->assertDontSee('bi-printer', false);
+        $payables->assertSee('nav nav-pills mb-3 d-print-none', false)
+            ->assertSee('text-end d-print-none position-relative', false);
 
-        // The page opens the print dialog itself, and paper shows no buttons or page links.
+        // The page opens the print dialog itself, and paper shows no buttons, page links or filters.
         $this->assertStringContainsString('initPrintOnLoad()', file_get_contents(resource_path('js/app.js')));
         $print = file_get_contents(resource_path('scss/_print.scss'));
         $this->assertStringContainsString('.ona-content .btn,', $print);
         $this->assertStringContainsString('.pagination,', $print);
+        $this->assertStringContainsString('.ona-filter-bar,', $print);
     }
 
     public function test_wide_tables_fit_the_paper_width(): void

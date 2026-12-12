@@ -17,7 +17,7 @@
         @include('partials.load-error', ['what' => 'supplier prices'])
     @else
         <x-card flush>
-            <div class="px-3 py-2 border-bottom">
+            <div class="px-3 py-2 border-bottom d-print-none">
                 <x-filter-bar placeholder="Product, SKU or supplier…">
                     <select name="category" class="form-select form-select-sm w-auto" aria-label="Category">
                         <option value="">All categories</option>

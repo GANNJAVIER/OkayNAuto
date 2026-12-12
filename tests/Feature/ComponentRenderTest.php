@@ -6,6 +6,7 @@ use App\Enums\BalanceStatus;
 use App\Services\Purchasing\PurchaseService;
 use App\Services\Sales\SaleService;
 use App\Support\DocumentNumber;
+use App\Support\Navigation;
 use Illuminate\Support\ViewErrorBag;
 use Tests\TestCase;
 
@@ -47,7 +48,34 @@ class ComponentRenderTest extends TestCase
     {
         $this->blade('<x-stat-card label="Today\'s sales" value="₱100.00" icon="cash-stack" variant="success" hint="2 transactions" />')
             ->assertSeeInOrder(["Today's sales", '₱100.00', '2 transactions'], false)
-            ->assertSee('text-success', false);
+            ->assertSee('ona-stat__icon--success', false);
+
+        // Every variant the pages use has a solid fill in the stylesheet.
+        $cards = file_get_contents(resource_path('scss/components/_cards.scss'));
+        foreach (['primary', 'success', 'warning', 'danger', 'info', 'secondary'] as $variant) {
+            $this->assertMatchesRegularExpression("/^\s+{$variant}: /m", $cards, "solid fill for {$variant}");
+        }
+    }
+
+    public function test_gauge_and_car_art(): void
+    {
+        // The needle turns from -90° (0%) to 90° (100%); values outside 0–100 are held at the ends.
+        $this->blade('<x-gauge :percent="50" label="Half way" />')
+            ->assertSee('role="img" aria-label="Half way"', false)
+            ->assertSee('stroke-dasharray="50 100"', false)
+            ->assertSee('rotate(0deg)', false);
+        $this->blade('<x-gauge :percent="140" label="Full" />')->assertSee('rotate(90deg)', false);
+
+        // The car is decoration: screen readers skip it.
+        $this->blade('<x-car-art class="x" />')->assertSee('aria-hidden="true"', false)->assertSee('class="ona-car-art x"', false);
+    }
+
+    public function test_every_sidebar_module_has_a_tile_colour(): void
+    {
+        $tiles = file_get_contents(resource_path('scss/components/_tiles.scss'));
+        foreach (Navigation::modules() as $module) {
+            $this->assertMatchesRegularExpression("/^\s+{$module['tint']}: #/m", $tiles, "{$module['label']} tint");
+        }
     }
 
     public function test_data_table(): void

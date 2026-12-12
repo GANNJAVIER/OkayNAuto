@@ -13,23 +13,57 @@
         Net sales are after discounts and refunds; cancelled sales do not count.
     </p>
 
-    <div class="row g-3 mb-4">
-        <div class="col-sm-6 col-xl-3">
-            @php
-                $salesHint = $stats['sales_count'].' '.\Illuminate\Support\Str::plural('sale', $stats['sales_count']);
-                if ($stats['discounts_and_refunds'] > 0) {
-                    $salesHint .= ' · '.\App\Support\Format::money($stats['discounts_and_refunds']).' discounts & refunds';
-                }
-            @endphp
-            <x-stat-card :label="'Net sales, '.mb_strtolower($period->name())" :value="\App\Support\Format::money($stats['net_sales'])" icon="cash-stack" variant="success" :hint="$salesHint" />
+    @php
+        $salesHint = $stats['sales_count'].' '.\Illuminate\Support\Str::plural('sale', $stats['sales_count']);
+        if ($stats['discounts_and_refunds'] > 0) {
+            $salesHint .= ' · '.\App\Support\Format::money($stats['discounts_and_refunds']).' discounts & refunds';
+        }
+        $paceLabel = $pace['day'].' sales are '.$pace['percent'].'% of the best day in the chart, '.$pace['best_day'];
+        $shortcuts = [
+            ['New sale', 'sales.create', 'receipt', 'blue'],
+            ['Receive delivery', 'purchasing.deliveries.create', 'truck', 'green'],
+            ['Add product', 'inventory.products.create', 'box-seam', 'orange'],
+            ['Record payment', 'billing.payments.create', 'wallet2', 'indigo'],
+            ['Purchase order', 'purchasing.orders.create', 'cart-plus', 'teal'],
+            ['Reports', 'reports.index', 'bar-chart-line', 'purple'],
+        ];
+    @endphp
+
+    {{-- Instrument cluster: the period's net sales, a speedometer and shortcuts. --}}
+    <section class="ona-hero mb-4" aria-label="Sales at a glance">
+        <x-car-art class="ona-hero__car" />
+        <div class="ona-hero__body">
+            <div class="ona-hero__figure">
+                <div class="ona-hero__label">Net sales, {{ mb_strtolower($period->name()) }}</div>
+                <div class="ona-hero__value">@money($stats['net_sales'])</div>
+                <div class="ona-hero__hint">{{ $salesHint }}</div>
+            </div>
+            <div class="ona-hero__gauge">
+                <x-gauge :percent="$pace['percent']" :label="$paceLabel" />
+                <div class="ona-hero__readout">
+                    <strong>{{ $pace['percent'] }}%</strong>
+                    <span>{{ $pace['day'] }} vs best day ({{ $pace['best_day'] }})</span>
+                </div>
+            </div>
         </div>
-        <div class="col-sm-6 col-xl-3">
+        <nav class="ona-shortcuts d-print-none" aria-label="Shortcuts">
+            @foreach ($shortcuts as [$name, $route, $icon, $tint])
+                <a href="{{ route($route) }}" class="ona-shortcut">
+                    <span class="ona-tile ona-tile--{{ $tint }}" aria-hidden="true"><i class="bi bi-{{ $icon }}"></i></span>
+                    <span>{{ $name }}</span>
+                </a>
+            @endforeach
+        </nav>
+    </section>
+
+    <div class="row g-3 mb-4">
+        <div class="col-md-4">
             <x-stat-card label="Customer receivables" :value="\App\Support\Format::money($stats['receivables'])" icon="people" variant="primary" :hint="\App\Support\Format::money($stats['overdue_receivables']).' overdue'" />
         </div>
-        <div class="col-sm-6 col-xl-3">
+        <div class="col-md-4">
             <x-stat-card label="Supplier payables" :value="\App\Support\Format::money($stats['payables_due'])" icon="truck" variant="warning" hint="Unpaid supplier invoices" />
         </div>
-        <div class="col-sm-6 col-xl-3">
+        <div class="col-md-4">
             <x-stat-card label="Low-stock items" :value="$stats['low_stock_count']" icon="exclamation-triangle" variant="danger" :hint="config('okaynauto.low_stock_level').' or fewer on hand'" />
         </div>
     </div>
@@ -39,7 +73,7 @@
             @php($salesTitle = 'Net sales, '.Period::describe($daily_sales['from'], $daily_sales['to']))
             <x-card :title="$salesTitle" class="h-100">
                 <x-chart :label="$salesTitle" type="line" currency :labels="$daily_sales['labels']"
-                    :datasets="[['label' => 'Net sales', 'data' => $daily_sales['values'], 'fill' => false]]"
+                    :datasets="[['label' => 'Net sales', 'data' => $daily_sales['values'], 'fill' => true]]"
                     :options="['plugins' => ['legend' => ['display' => false]]]" />
             </x-card>
         </div>

@@ -15,7 +15,7 @@
                         <button type="button" class="ona-nav__link {{ $active ? 'active' : '' }}"
                             data-bs-toggle="collapse" data-bs-target="#{{ $collapseId }}"
                             aria-expanded="{{ $active ? 'true' : 'false' }}" aria-controls="{{ $collapseId }}">
-                            <i class="bi bi-{{ $module['icon'] }}"></i>
+                            <span class="ona-tile ona-tile--sm ona-tile--{{ $module['tint'] ?? 'gray' }}" aria-hidden="true"><i class="bi bi-{{ $module['icon'] }}"></i></span>
                             <span>{{ $module['label'] }}</span>
                             <i class="bi bi-chevron-right ona-nav__chevron"></i>
                         </button>
@@ -32,7 +32,7 @@
                         </div>
                     @else
                         <a href="{{ route($module['route']) }}" class="ona-nav__link {{ $active ? 'active' : '' }}">
-                            <i class="bi bi-{{ $module['icon'] }}"></i>
+                            <span class="ona-tile ona-tile--sm ona-tile--{{ $module['tint'] ?? 'gray' }}" aria-hidden="true"><i class="bi bi-{{ $module['icon'] }}"></i></span>
                             <span>{{ $module['label'] }}</span>
                         </a>
                     @endisset

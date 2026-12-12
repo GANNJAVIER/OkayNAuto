@@ -6,9 +6,17 @@ $ona-blue: #0d6efd;
 $ona-green: #10b981;
 $ona-slate-50: #f8fafc;
 $ona-slate-100: #f1f5f9;
+$ona-slate-200: #e2e8f0;
 $ona-line: #e2e8f0;
 $ona-text: #0f172a;
-$ona-muted: #64748b;
+$ona-muted: #556171;
+
+// Look: iOS feel in the OkayNAuto navy. White rounded cards without borders sit
+// on a light grey page (grouped lists, as on an iPhone); large bold titles;
+// segmented controls; soft hairlines between rows. See docs/CONVENTIONS.md, section 8.
+$ona-page: #f1f5f9;
+$ona-hairline: #e5e7eb;
+$ona-radius-card: 1rem;
 
 // Layout sizes
 $ona-sidebar-width: 260px;
@@ -20,22 +28,57 @@ $info: $ona-cyan;
 $success: $ona-green;
 $body-color: $ona-text;
 // Cards, tables, pop-ups and inputs take Bootstrap's body background, so it is
-// white; the page behind them is $ona-slate-50 (base/_base.scss). Grey text,
-// links and red numbers read at 4.5:1 or better on white, not on slate-50.
+// white; the page behind them is $ona-page (base/_base.scss). Grey text,
+// links and red numbers read at 4.5:1 or better on white and on the page.
 $body-bg: #fff;
 // Text colours chosen for at least 4.5:1 contrast (WCAG AA) on white and on
-// the slate-50 page: secondary grey #6c757d and link blue #0d6efd fell just short.
+// the page: secondary grey #6c757d and link blue #0d6efd fell just short.
 $secondary: #5c636a;
-$danger: #c82333; // red text 5.4:1 on slate-50 (Bootstrap's #dc3545 is 4.3:1)
+$danger: #c82333; // red text 5.1:1 on the page (Bootstrap's #dc3545 is 4.1:1)
 $link-color: #0a58ca;
 $border-color: $ona-line;
 $secondary-color: $ona-muted;
-$font-family-sans-serif: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+// Inter (bundled, works offline) stands in for Apple's San Francisco, which
+// Apple devices use first.
+$font-family-sans-serif: -apple-system, BlinkMacSystemFont, 'Inter Variable', 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
 $font-size-base: 0.9375rem;
-$border-radius: 0.5rem;
-$border-radius-lg: 0.75rem;
-$card-border-color: $ona-line;
+$headings-font-weight: 700;
+$border-radius: 0.625rem;
+$border-radius-sm: 0.5rem;
+$border-radius-lg: 0.875rem;
+$border-radius-pill: 50rem;
+
+// Cards: white, rounded, no border; the grey page sets them apart.
+$card-border-width: 0;
+$card-border-radius: $ona-radius-card;
 $card-cap-bg: #fff;
-$table-cell-padding-y: 0.65rem;
-$table-cell-padding-x: 0.75rem;
+$card-cap-padding-y: 1rem;
+$card-cap-padding-x: 1.25rem;
+
+$table-cell-padding-y: 0.75rem;
+$table-cell-padding-x: 0.875rem;
+$table-border-color: $ona-hairline;
+
+$btn-font-weight: 600;
+$btn-padding-x: 1rem;
+$input-border-color: #d1d5db;
+$input-btn-focus-color-opacity: 0.2;
+
+$badge-border-radius: $border-radius-pill;
+$badge-font-weight: 600;
+$badge-padding-x: 0.6em;
+
+$modal-content-border-radius: 1.25rem;
+$modal-content-border-width: 0;
+$dropdown-border-radius: 0.875rem;
+$dropdown-border-color: $ona-hairline;
+$dropdown-box-shadow: 0 12px 32px rgba(15, 23, 42, 0.14);
+$dropdown-link-active-bg: $ona-navy;
+
+$nav-pills-border-radius: $border-radius-pill;
+$nav-pills-link-active-bg: $ona-navy;
+
+$breadcrumb-divider-color: $ona-muted;
+$breadcrumb-active-color: $ona-muted;
+
 $enable-shadows: false;

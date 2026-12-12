@@ -30,7 +30,7 @@
         @include('partials.load-error', ['what' => 'suppliers'])
     @else
         <x-card flush>
-            <div class="px-3 py-2 border-bottom">
+            <div class="px-3 py-2 border-bottom d-print-none">
                 <x-filter-bar placeholder="Name, code, phone or agent…">
                     <select name="term" class="form-select form-select-sm w-auto" aria-label="Payment terms">
                         <option value="">All terms</option>

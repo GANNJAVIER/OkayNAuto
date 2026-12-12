@@ -1,5 +1,6 @@
+// Cards are white, rounded and borderless on the grey page (an iOS grouped list).
 .card {
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+  box-shadow: none;
 }
 
 .card-header {
@@ -7,13 +8,19 @@
   align-items: center;
   justify-content: space-between;
   gap: 0.75rem;
-  padding: 0.9rem 1.25rem;
+  border-bottom: 1px solid $ona-hairline;
 
   .card-title {
     margin: 0;
-    font-size: 0.95rem;
+    font-size: 1rem;
     font-weight: 600;
+    letter-spacing: -0.01em;
   }
+}
+
+.card-footer {
+  background: #fff;
+  border-top: 1px solid $ona-hairline;
 }
 
 .ona-stat {
@@ -44,8 +51,58 @@
     font-variant-numeric: tabular-nums;
     line-height: 1.3;
   }
+
+  // Dashboard figures: a small solid icon square beside the label, then a large number
+  // (like an iOS Health or Wallet tile).
+  &--tile {
+    flex-direction: column;
+    gap: 0.5rem;
+
+    .ona-stat__head {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    .ona-stat__label {
+      font-size: 0.875rem;
+      font-weight: 600;
+    }
+
+    .ona-stat__value {
+      font-size: 1.75rem;
+      letter-spacing: -0.02em;
+      line-height: 1.15;
+    }
+  }
+
+  &__icon--solid {
+    width: 28px;
+    height: 28px;
+    border-radius: 0.5rem;
+    color: #fff;
+    font-size: 0.9rem;
+  }
+
+  // Solid fills dark enough for a white icon (3:1 or better).
+  $solid: (
+    primary: $link-color,
+    success: #047857,
+    warning: #b45309,
+    danger: $danger,
+    info: #0e7490,
+    secondary: $secondary,
+    dark: $ona-navy,
+  );
+
+  @each $name, $fill in $solid {
+    &__icon--#{$name} {
+      background: $fill;
+    }
+  }
 }
 
+// Large, bold page titles, as in iOS apps.
 .ona-page-header {
   display: flex;
   flex-wrap: wrap;
@@ -56,13 +113,18 @@
 
   h1 {
     margin: 0;
-    font-size: 1.5rem;
+    font-size: 1.75rem;
     font-weight: 700;
+    letter-spacing: -0.025em;
+
+    @include media-breakpoint-up(md) {
+      font-size: 2rem;
+    }
   }
 
   .breadcrumb {
     margin-bottom: 0.25rem;
-    font-size: 0.8rem;
+    font-size: 0.8125rem;
   }
 }
 

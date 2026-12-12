@@ -6,7 +6,7 @@
 .form-control,
 .form-select {
   &:hover:not(:focus) {
-    border-color: #cbd5e1;
+    border-color: #9ca3af;
   }
 }
 
@@ -15,4 +15,46 @@
   flex-wrap: wrap;
   gap: 0.5rem;
   align-items: center;
+}
+
+// Segmented control (iOS): a grey track; the chosen segment is a navy pill.
+// Works on links (<a class="btn active">) and on radio buttons (.btn-check + label).
+// <div class="btn-group ona-segmented" role="group" aria-label="…">…</div>
+.btn-group.ona-segmented {
+  gap: 2px;
+  padding: 2px;
+  border-radius: $border-radius;
+  background: #e3e3e8;
+
+  > .btn {
+    --bs-btn-color: #{$ona-text};
+    --bs-btn-hover-color: #{$ona-text};
+    --bs-btn-hover-bg: rgba(255, 255, 255, 0.6);
+    --bs-btn-active-color: #fff;
+    --bs-btn-active-bg: #{$ona-navy};
+    --bs-btn-font-weight: 500;
+    flex: 0 0 auto;
+    margin: 0 !important; // Bootstrap pulls grouped buttons together by -1px
+    border: 0;
+    border-radius: calc(#{$border-radius} - 2px) !important;
+    background: transparent;
+    color: $ona-text;
+  }
+
+  &.w-100 > .btn {
+    flex: 1 1 0; // full-width control: equal segments
+  }
+
+  > .btn.active,
+  > .btn-check:checked + .btn {
+    background: $ona-navy;
+    color: #fff;
+    font-weight: 600;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.2);
+  }
+
+  > .btn-check:focus-visible + .btn,
+  > .btn:focus-visible {
+    box-shadow: 0 0 0 0.2rem rgba($primary, 0.35);
+  }
 }

@@ -6,6 +6,7 @@
   .ona-page-header .btn,
   .ona-content .btn, // Add, Void, remove-row buttons: nothing to press on paper
   .pagination,       // a printed list has every row (?print=1), so no page links
+  .ona-filter-bar,   // search boxes and filter pickers: nothing to fill in on paper
   .d-print-none,
   .alert {
     display: none !important;
@@ -26,6 +27,25 @@
   .card {
     border: 0;
     box-shadow: none;
+  }
+
+  // The dashboard's navy panel: browsers drop backgrounds on paper, so print
+  // its figures in dark text and leave out the gauge, car and shortcuts.
+  .ona-hero {
+    padding: 0;
+    background: none;
+    color: $ona-text;
+
+    .ona-hero__label,
+    .ona-hero__hint,
+    .ona-hero__readout span {
+      color: $ona-muted;
+    }
+
+    .ona-hero__car,
+    .ona-gauge {
+      display: none;
+    }
   }
 
   // Tables on paper: every column must fit the page width (A4 or letter, portrait),

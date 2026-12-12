@@ -122,11 +122,11 @@
                     <x-card title="Customer and payment" class="mb-3">
                         <div class="mb-3">
                             <span class="form-label d-block">Payment<span class="text-danger">*</span></span>
-                            <div class="btn-group w-100" role="group" aria-label="Payment type">
+                            <div class="btn-group w-100 ona-segmented" role="group" aria-label="Payment type">
                                 <input type="radio" class="btn-check" name="payment_type" id="type-cash" value="cash" @checked($type === 'cash') data-pos-type>
-                                <label class="btn btn-outline-primary" for="type-cash"><i class="bi bi-cash"></i> Cash</label>
+                                <label class="btn" for="type-cash"><i class="bi bi-cash"></i> Cash</label>
                                 <input type="radio" class="btn-check" name="payment_type" id="type-credit" value="credit" @checked($type === 'credit') data-pos-type>
-                                <label class="btn btn-outline-primary" for="type-credit"><i class="bi bi-journal-text"></i> Credit (charge to account)</label>
+                                <label class="btn" for="type-credit"><i class="bi bi-journal-text"></i> Credit (charge to account)</label>
                             </div>
                             @error('payment_type')<div class="small text-danger mt-1">{{ $message }}</div>@enderror
                         </div>

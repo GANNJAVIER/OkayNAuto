@@ -1,7 +1,8 @@
 body {
   -webkit-font-smoothing: antialiased;
   // The page is light grey; cards and tables on it are white ($body-bg).
-  background-color: $ona-slate-50;
+  background-color: $ona-page;
+  font-feature-settings: 'cv11', 'ss01'; // Inter: single-storey a, open digits (closer to iOS)
 }
 
 // Readable text (WCAG AA, 4.5:1). The theme's green, yellow and cyan are for
@@ -17,7 +18,37 @@ body {
 .btn-outline-info { --bs-btn-color: var(--bs-info-text-emphasis); }
 
 h1, h2, h3, h4, h5, h6 {
-  letter-spacing: -0.01em;
+  letter-spacing: -0.015em;
+}
+
+// Buttons press in slightly, as on iOS.
+.btn {
+  transition: background-color 0.15s, color 0.15s, border-color 0.15s, transform 0.1s;
+
+  &:active {
+    transform: scale(0.98);
+  }
+}
+
+// Status filters above lists (All, Open, Overdue…): capsules, the chosen one navy.
+.nav-pills .nav-link {
+  color: $ona-text;
+  font-weight: 500;
+
+  &:not(.active):hover {
+    background: $ona-slate-200;
+  }
+}
+
+// Breadcrumbs sit quietly above the large page title.
+.breadcrumb a {
+  color: $ona-muted;
+  text-decoration: none;
+
+  &:hover {
+    color: $link-color;
+    text-decoration: underline;
+  }
 }
 
 .ona-tabular {

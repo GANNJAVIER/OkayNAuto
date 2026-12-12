@@ -2,8 +2,9 @@
   width: $ona-sidebar-width;
   // Navy is drawn as an image layer: Bootstrap's .offcanvas-lg forces
   // background-color to transparent on large screens.
+  // A faint cyan glow at the foot, like dashboard lighting.
   background-image:
-    radial-gradient(circle at 100% 100%, rgba($ona-cyan, 0.14), transparent 45%),
+    radial-gradient(120% 40% at 50% 110%, rgba($ona-cyan, 0.16), transparent 70%),
     linear-gradient($ona-navy, $ona-navy);
   color: #cbd5e1;
 
@@ -49,12 +50,13 @@
   align-items: center;
   gap: 0.75rem;
   width: 100%;
-  padding: 0.55rem 0.75rem;
+  min-height: 44px; // touch target
+  padding: 0.6rem 0.75rem;
   border: 0;
   border-radius: $border-radius;
   background: transparent;
   color: #cbd5e1;
-  font-size: 0.9rem;
+  font-size: 0.9375rem;
   font-weight: 500;
   text-align: left;
   text-decoration: none;
@@ -64,13 +66,16 @@
     color: #fff;
   }
 
+  // The open module: a lighter navy row with a cyan edge, like a selected iPadOS sidebar row.
   &.active {
-    background: rgba($ona-cyan, 0.16);
+    background: $ona-navy-700;
+    box-shadow: inset 3px 0 0 $ona-cyan;
     color: #fff;
+    font-weight: 600;
   }
 
-  .bi {
-    font-size: 1.05rem;
+  .ona-tile .bi {
+    font-size: inherit;
   }
 
   .ona-nav__chevron {
@@ -87,14 +92,14 @@
 .ona-nav__sub {
   list-style: none;
   margin: 0.15rem 0 0.35rem;
-  padding: 0 0 0 2.4rem;
+  padding: 0 0 0 2.5rem; // sub-links line up with the module names after the icon tiles
 
   a {
     display: block;
-    padding: 0.4rem 0.75rem;
+    padding: 0.5rem 0.75rem;
     border-radius: $border-radius;
-    color: #94a3b8;
-    font-size: 0.85rem;
+    color: #a5b4c8;
+    font-size: 0.875rem;
     text-decoration: none;
 
     &:hover {
@@ -103,7 +108,8 @@
 
     &.active {
       color: #fff;
-      background: rgba(255, 255, 255, 0.06);
+      font-weight: 600;
+      background: rgba(255, 255, 255, 0.07);
     }
   }
 }

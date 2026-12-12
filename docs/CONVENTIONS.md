@@ -189,8 +189,31 @@ Phase 2 swaps the method body for `Auth::attempt()`, failed-attempt counting and
 
 - Bootstrap 5.3 utilities first. Add custom SCSS only when utilities aren't enough.
 - Brand colours live in `resources/scss/abstracts/_variables.scss` (also exposed as `--ona-*` CSS variables).
+- **The look: iOS feel in the OkayNAuto navy.** White, rounded (16px), borderless cards on a light grey page
+  (`$ona-page` #f1f5f9), like grouped lists on an iPhone; a flat navy sidebar whose open module has a cyan left
+  edge; a frosted white top bar; large bold page titles (32px); quiet sentence-case table headers with hairlines
+  (`$ona-hairline`); pill badges and navy pill status filters. The font is Inter (`@fontsource-variable/inter`,
+  bundled, works offline); Apple devices use their own San Francisco first.
+  - **Choices of one (2–4 options)** are a segmented control: `<div class="btn-group ona-segmented" role="group"
+    aria-label="…">` with plain `btn` links marked `active`, or `btn-check` radios with `<label class="btn">`. Add
+    `w-100` for equal segments. Used by the period picker, the report "By day/week/month" and the POS payment type.
+    Keep coloured outline buttons where the colour means something (role permissions).
+  - **Stat cards** (`<x-stat-card>`) show a small solid icon square in the variant's colour beside the label,
+    then a large figure. Variants: primary, success, warning, danger, info, secondary.
+  - **Automotive touches.** The dashboard opens with a navy "instrument cluster" (`pages/_dashboard.scss`): the
+    period's net sales, a speedometer (`<x-gauge :percent label>`, label required, it is what screen readers
+    hear; the figure is `DashboardService::pace()`, the last chart day against the best day) and app-style
+    shortcuts. `<x-car-art>` is our own car line drawing (decorative, hidden from screen readers), used there and
+    on the login page. On paper the panel prints as plain dark text.
+  - **Icon tiles** (`components/_tiles.scss`): `<span class="ona-tile ona-tile--blue">` (add `ona-tile--sm` for
+    28px), a white icon on a rounded gradient square like an iOS app icon. Tints: blue, green, orange, indigo, teal,
+    purple, pink, gray. Each sidebar module has one (`'tint'` in `App\Support\Navigation`).
+  - Line charts with `'fill' => true` get a soft gradient under the line (`js/components/charts.js`).
+  - Don't add card shadows or borders, uppercase table headers or new accent colours.
 - Print styles (receipts, SOA, reports) are in `resources/scss/_print.scss`. Use `d-print-none` to hide extras.
-  Paper never shows buttons or page links (both are hidden in print). A paged list's Print button is a link to
+  Paper never shows buttons, page links or filter bars (all hidden in print). A page without a Print button (the
+  Suppliers screens) can still be printed with Ctrl+P, so its tabs and Actions column keep `d-print-none` too.
+  A paged list's Print button is a link to
   `App\Support\Pages::printUrl()`: the same filters with `?print=1`, which puts every row on one page, and
   `js/components/print-on-load.js` then opens the print dialog (and drops `print=1` from the address).
   **Tables fit the paper** (A4 or letter, portrait): in print, tables never scroll or clip; type is 8.5pt, cells are
@@ -198,7 +221,7 @@ Phase 2 swaps the method body for `Auth::attempt()`, failed-attempt counting and
   references such as INV-D-0552) stay on one line, so mark such cells `text-nowrap`. Avatars are hidden on paper.
   A new wide table: check it fits at A4 width (about 718px with print styles) before adding columns.
 - **Readable colours (WCAG AA, 4.5:1).** Cards, tables, pop-ups and inputs are white (`$body-bg: #fff`); the page
-  behind them is `$ona-slate-50`. Grey text is `text-secondary` (#5c636a), links #0a58ca, red `$danger` #c82333,
+  behind them is `$ona-page`. Grey text is `text-secondary` (#5c636a) or `$ona-muted` (#556171), links #0a58ca, red `$danger` #c82333,
   all 4.5:1 or better on both. Green, yellow and cyan are for fills (badges, icons, solid buttons): as text,
   `.text-success/-warning/-info` and outlined buttons use the darker `--bs-*-text-emphasis` shade
   (`base/_base.scss`). Never set a light colour as text. `AccessibilityAndInputTest` works the ratios out from

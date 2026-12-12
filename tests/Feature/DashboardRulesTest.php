@@ -105,4 +105,23 @@ class DashboardRulesTest extends TestCase
     {
         $this->get('/dashboard')->assertOk()->assertSee('Monday, December 7, 2026');
     }
+
+    public function test_speedometer_compares_the_last_day_with_the_best_day(): void
+    {
+        $dashboard = $this->overview();
+        $daily = $dashboard['daily_sales'];
+        $pace = $dashboard['pace'];
+
+        $this->assertSame(end($daily['labels']), $pace['day']);
+        $this->assertEquals(end($daily['values']), $pace['value']);
+        $this->assertEquals(max($daily['values']), $pace['best']);
+        $this->assertSame((int) round($pace['value'] / $pace['best'] * 100), $pace['percent']);
+
+        // No sales at all: the gauge rests at 0, never divides by zero.
+        $this->assertSame(0, app(DashboardService::class)->pace(['labels' => ['Dec 1', 'Dec 2'], 'values' => [0, 0]])['percent']);
+
+        $this->withoutVite()->get('/dashboard')->assertOk()
+            ->assertSee('aria-label="'.$pace['day'].' sales are '.$pace['percent'].'% of the best day in the chart, '.$pace['best_day'].'"', false)
+            ->assertSee(route('sales.create'), false);
+    }
 }

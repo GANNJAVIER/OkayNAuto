@@ -43,6 +43,7 @@ class DashboardService
         $receivables = $this->customerBalances();
         $payables = $this->payablesDue();
         $figures = $this->figures->between($period->from, $period->to);
+        $daily = $this->dailySales($period);
 
         return [
             'period' => $period,
@@ -56,7 +57,8 @@ class DashboardService
                 'payables_due' => $payables->sum('balance'),
                 'low_stock_count' => $this->lowStock()->count(),
             ],
-            'daily_sales' => $this->dailySales($period),
+            'daily_sales' => $daily,
+            'pace' => $this->pace($daily),
             'aging' => $this->receivablesAging(),
             'best_sellers' => $this->bestSellers($period),
             'low_stock' => $this->lowStock(),
@@ -77,6 +79,30 @@ class DashboardService
         [$from, $to] = $period->chartRange(7);
 
         return $this->figures->daily($from, $to) + ['from' => $from, 'to' => $to];
+    }
+
+    /**
+     * The speedometer on the dashboard: net sales on the last day of the chart
+     * compared with the best day in it (100% = as good as the best day).
+     *
+     * @param  array{labels: array<int, string>, values: array<int, float>}  $daily
+     * @return array{day: string, value: float, best_day: string, best: float, percent: int}
+     */
+    public function pace(array $daily): array
+    {
+        $values = array_values($daily['values']);
+        $labels = array_values($daily['labels']);
+        $last = array_key_last($values);
+        $best = $values === [] ? 0.0 : max($values);
+        $bestAt = $best > 0 ? array_search($best, $values, true) : $last;
+
+        return [
+            'day' => $labels[$last] ?? '',
+            'value' => (float) ($values[$last] ?? 0),
+            'best_day' => $labels[$bestAt] ?? '',
+            'best' => (float) $best,
+            'percent' => $best > 0 ? (int) round(($values[$last] ?? 0) / $best * 100) : 0,
+        ];
     }
 
     /**

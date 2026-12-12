@@ -43,6 +43,14 @@
   }
 }
 
+.ona-auth__car {
+  display: block;
+  width: min(100%, 420px);
+  margin-top: 2.5rem;
+  color: rgba(255, 255, 255, 0.55);
+  overflow: visible;
+}
+
 .ona-auth__logo {
   height: 96px;
   width: auto;

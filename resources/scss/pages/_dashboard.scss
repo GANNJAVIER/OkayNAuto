@@ -1,0 +1,168 @@
+// Dashboard "instrument cluster": navy panel with the period's net sales,
+// a speedometer, a car on a road and app-style shortcuts.
+.ona-hero {
+  position: relative;
+  overflow: hidden;
+  padding: 1.5rem;
+  border-radius: 1.25rem;
+  background:
+    radial-gradient(120% 140% at 100% 0%, rgba($ona-cyan, 0.22), transparent 55%),
+    radial-gradient(80% 120% at 0% 100%, rgba($ona-blue, 0.25), transparent 60%),
+    linear-gradient(135deg, $ona-navy-700, $ona-navy);
+  color: #fff;
+
+  @include media-breakpoint-up(md) {
+    padding: 1.75rem 2rem;
+  }
+
+  &__car {
+    position: absolute;
+    right: 2.5rem;
+    bottom: 8.75rem; // sits on the shortcuts bar, wheels clear of it
+    width: min(34%, 360px);
+    color: rgba(255, 255, 255, 0.16);
+    pointer-events: none;
+
+    @include media-breakpoint-down(lg) {
+      display: none;
+    }
+  }
+
+  &__body {
+    position: relative;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 1.5rem 3rem;
+  }
+
+  &__label {
+    color: #c7d2e3;
+    font-size: 0.9375rem;
+    font-weight: 600;
+  }
+
+  &__value {
+    font-size: clamp(2.25rem, 5vw, 3rem);
+    font-weight: 700;
+    letter-spacing: -0.03em;
+    line-height: 1.1;
+    font-variant-numeric: tabular-nums;
+  }
+
+  &__hint {
+    margin-top: 0.25rem;
+    color: #c7d2e3;
+    font-size: 0.875rem;
+  }
+
+  &__gauge {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+  }
+
+  &__readout {
+    display: flex;
+    flex-direction: column;
+
+    strong {
+      font-size: 1.75rem;
+      font-weight: 700;
+      line-height: 1.1;
+      font-variant-numeric: tabular-nums;
+    }
+
+    span {
+      color: #c7d2e3;
+      font-size: 0.8125rem;
+    }
+  }
+}
+
+.ona-gauge {
+  width: 150px;
+  height: auto;
+  overflow: visible;
+
+  &__track,
+  &__value {
+    stroke-width: 12;
+    stroke-linecap: round;
+    fill: none;
+  }
+
+  &__track {
+    stroke: rgba(255, 255, 255, 0.14);
+  }
+
+  &__tick {
+    stroke: rgba(255, 255, 255, 0.45);
+    stroke-width: 2;
+    stroke-linecap: round;
+  }
+
+  &__needle {
+    transform-origin: 100px 100px;
+    transform-box: view-box;
+
+    line {
+      stroke: #ff6b6b;
+      stroke-width: 3.5;
+      stroke-linecap: round;
+    }
+  }
+
+  &__hub {
+    fill: #fff;
+    stroke: #ff6b6b;
+    stroke-width: 3;
+  }
+}
+
+// App-style shortcuts along the bottom of the hero, on frosted glass.
+.ona-shortcuts {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.5rem;
+  margin-top: 1.5rem;
+  padding: 0.5rem;
+  border-radius: 1rem;
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  backdrop-filter: blur(12px);
+
+  @include media-breakpoint-up(md) {
+    grid-template-columns: repeat(6, 1fr);
+  }
+}
+
+.ona-shortcut {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.6rem 0.25rem;
+  border-radius: 0.75rem;
+  color: #fff;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  text-align: center;
+  text-decoration: none;
+  transition: background-color 0.15s, transform 0.1s;
+
+  &:hover {
+    background: rgba(255, 255, 255, 0.08);
+    color: #fff;
+  }
+
+  &:active {
+    transform: scale(0.96);
+  }
+
+  &:focus-visible {
+    outline: 2px solid $ona-cyan;
+    outline-offset: 2px;
+  }
+}

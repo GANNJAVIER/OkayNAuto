@@ -10,6 +10,7 @@
                 <div class="d-none d-md-block">
                     <h1>Auto Supply &amp; General Merchandise</h1>
                     <p>Management System</p>
+                    <x-car-art class="ona-auth__car" />
                 </div>
                 <span class="ona-status"><span class="ona-status__dot"></span>{{ config('okaynauto.store.branch') }}</span>
             </aside>

@@ -40,7 +40,7 @@
     @if ($loadError)
         @include('partials.load-error', ['what' => 'supplier invoices'])
     @else
-        <ul class="nav nav-pills mb-3">
+        <ul class="nav nav-pills mb-3 d-print-none">
             @foreach ($quickFilters as $value => $label)
                 <li class="nav-item">
                     <a @class(['nav-link py-1 px-3', 'active' => request('status') == $value])
@@ -50,7 +50,7 @@
         </ul>
 
         <x-card flush>
-            <div class="px-3 py-2 border-bottom">
+            <div class="px-3 py-2 border-bottom d-print-none">
                 <x-filter-bar dates placeholder="Invoice, supplier, DR or PO no.…">
                     <input type="hidden" name="status" value="{{ request('status') }}">
                     <select name="supplier" class="form-select form-select-sm w-auto" aria-label="Supplier">
@@ -74,7 +74,7 @@
                     <th class="ona-num">Paid</th>
                     <th class="ona-num">Balance</th>
                     <th>Status</th>
-                    <th class="text-end position-relative"><span class="visually-hidden">Actions</span></th>
+                    <th class="text-end d-print-none position-relative"><span class="visually-hidden">Actions</span></th>
                 </x-slot:head>
 
                 @forelse ($payables as $payable)
@@ -92,7 +92,7 @@
                         <td class="ona-num text-secondary">@money($payable->paid)</td>
                         <td class="ona-num fw-semibold">@money($payable->balance)</td>
                         <td><x-status-badge :status="$payable->status" /></td>
-                        <td class="text-end text-nowrap">
+                        <td class="text-end text-nowrap d-print-none">
                             @if ($payable->balance > 0)
                                 <button type="button" class="btn btn-sm btn-outline-primary" data-payable-id="{{ $payable->id }}"
                                     data-payment="{{ json_encode([

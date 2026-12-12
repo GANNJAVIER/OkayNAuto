@@ -1,0 +1,40 @@
+// iOS app-icon tiles: a white icon on a rounded square with a soft gradient.
+// <span class="ona-tile ona-tile--blue"><i class="bi bi-receipt"></i></span>
+// Tints are deep enough for a white icon (3:1 or better). Used by the sidebar
+// (App\Support\Navigation 'tint') and the dashboard shortcuts.
+$ona-tints: (
+  blue: #0a58ca,
+  green: #047857,
+  orange: #c2410c,
+  indigo: #4338ca,
+  teal: #0e7490,
+  purple: #7e22ce,
+  pink: #be185d,
+  gray: #4b5563,
+);
+
+.ona-tile {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px; // iOS icon corner, scaled
+  color: #fff;
+  font-size: 1.25rem;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25), 0 2px 6px rgba(2, 8, 23, 0.25);
+
+  &--sm {
+    width: 28px;
+    height: 28px;
+    border-radius: 8px;
+    font-size: 0.9rem;
+  }
+
+  @each $name, $tint in $ona-tints {
+    &--#{$name} {
+      background: linear-gradient(160deg, mix(#fff, $tint, 14%), $tint);
+    }
+  }
+}

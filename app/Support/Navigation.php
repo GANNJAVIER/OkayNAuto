@@ -8,7 +8,8 @@ use App\Services\Reports\ReportService;
 /**
  * Single source of truth for the sidebar menu.
  *
- * Each module has a label, a Bootstrap Icons name, the roles allowed to
+ * Each module has a label, a Bootstrap Icons name, a tint (the colour of its
+ * icon tile, .ona-tile--<tint> in components/_tiles.scss), the roles allowed to
  * see it, and either a route (single link) or a list of child links.
  * "active" is a route-name pattern passed to request()->routeIs(). A child
  * may add "params" for its route (the Reports categories): it is then active
@@ -27,6 +28,7 @@ class Navigation
             [
                 'label' => 'Dashboard',
                 'icon' => 'speedometer2',
+                'tint' => 'blue',
                 'route' => 'dashboard',
                 'active' => 'dashboard',
                 'roles' => $all,
@@ -34,6 +36,7 @@ class Navigation
             [
                 'label' => 'Inventory',
                 'icon' => 'box-seam',
+                'tint' => 'orange',
                 'active' => 'inventory.*',
                 'roles' => $all,
                 'children' => [
@@ -46,6 +49,7 @@ class Navigation
             [
                 'label' => 'Purchasing',
                 'icon' => 'cart-plus',
+                'tint' => 'teal',
                 'active' => 'purchasing.*',
                 'roles' => [Role::Owner, Role::InventoryBilling],
                 'children' => [
@@ -57,6 +61,7 @@ class Navigation
             [
                 'label' => 'Suppliers',
                 'icon' => 'truck',
+                'tint' => 'green',
                 'active' => 'suppliers.*',
                 'roles' => [Role::Owner, Role::InventoryBilling],
                 'children' => [
@@ -68,6 +73,7 @@ class Navigation
             [
                 'label' => 'Sales',
                 'icon' => 'receipt',
+                'tint' => 'indigo',
                 'active' => 'sales.*',
                 'roles' => [Role::Owner, Role::Cashier],
                 'children' => [
@@ -79,6 +85,7 @@ class Navigation
             [
                 'label' => 'Customers & Billing',
                 'icon' => 'people',
+                'tint' => 'pink',
                 'active' => 'billing.*',
                 'roles' => [Role::Owner, Role::InventoryBilling],
                 'children' => [
@@ -90,6 +97,7 @@ class Navigation
             [
                 'label' => 'Reports',
                 'icon' => 'bar-chart-line',
+                'tint' => 'purple',
                 'active' => 'reports.*',
                 'roles' => [Role::Owner, Role::InventoryBilling],
                 'children' => [
@@ -105,6 +113,7 @@ class Navigation
             [
                 'label' => 'Administration',
                 'icon' => 'shield-lock',
+                'tint' => 'gray',
                 'active' => 'admin.*',
                 'roles' => [Role::Owner],
                 'children' => [
