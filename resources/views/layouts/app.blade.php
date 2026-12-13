@@ -11,7 +11,7 @@
 </head>
 <body>
     <div class="ona-shell">
-        <x-sidebar :role="$currentUser->role" />
+        <x-sidebar />
 
         <div class="ona-main">
             @include('partials.topbar')

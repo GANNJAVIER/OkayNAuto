@@ -12,7 +12,7 @@ class AccessibilityAndInputTest extends TestCase
 {
     /** Every screen, as reviewers open it. */
     public const SCREENS = [
-        '/login', '/dashboard', '/inventory/products', '/inventory/products/create', '/inventory/products/1', '/inventory/products/1/edit',
+        '/login', '/account/password', '/dashboard', '/inventory/products', '/inventory/products/create', '/inventory/products/1', '/inventory/products/1/edit',
         '/inventory/categories', '/inventory/stock-movements', '/inventory/stock-counts', '/inventory/stock-counts/create', '/inventory/stock-counts/12', '/inventory/stock-counts/13',
         '/purchasing/purchase-orders', '/purchasing/purchase-orders/create', '/purchasing/purchase-orders/62', '/purchasing/deliveries',
         '/purchasing/deliveries/create', '/purchasing/deliveries/create?order=62', '/purchasing/deliveries/29', '/purchasing/supplier-returns',
@@ -30,7 +30,7 @@ class AccessibilityAndInputTest extends TestCase
     public function test_every_field_has_a_label(): void
     {
         foreach (self::SCREENS as $uri) {
-            $html = $this->withoutVite()->get($uri)->assertOk()->getContent();
+            $html = $this->withoutVite()->visit($uri)->assertOk()->getContent();
             $dom = new \DOMDocument;
             @$dom->loadHTML($html);
             $xpath = new \DOMXPath($dom);
@@ -60,7 +60,7 @@ class AccessibilityAndInputTest extends TestCase
         $charts = 0;
         foreach (self::SCREENS as $uri) {
             $dom = new \DOMDocument;
-            @$dom->loadHTML($this->withoutVite()->get($uri)->assertOk()->getContent());
+            @$dom->loadHTML($this->withoutVite()->visit($uri)->assertOk()->getContent());
 
             foreach ((new \DOMXPath($dom))->query('//canvas') as $canvas) {
                 $charts++;
@@ -170,7 +170,7 @@ class AccessibilityAndInputTest extends TestCase
         $junk = 'q[]=x&status[]=x&type[]=x&from[]=x&to[]=x&method[]=x&supplier[]=1&category[]=x&user[]=1&module[]=x&event[]=x&month[]=x&page[]=2&preview[]=empty';
 
         foreach (self::SCREENS as $uri) {
-            $this->withoutVite()->get($uri.(str_contains($uri, '?') ? '&' : '?').$junk)->assertOk();
+            $this->withoutVite()->visit($uri.(str_contains($uri, '?') ? '&' : '?').$junk)->assertOk();
         }
 
         // The list shows as if unfiltered: the junk filter is dropped, not applied.

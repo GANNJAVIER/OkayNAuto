@@ -4,8 +4,13 @@
 
 A locally deployed web system for a single store. Stack: **Laravel 13 · PostgreSQL · Blade · Bootstrap 5 · JavaScript · Chart.js** (bundled with Vite).
 
-> **Status: frontend-first phase.** The dashboard, login page and reusable components are built with sample data.
-> Inventory, Purchasing, Sales, Customers & Billing, Suppliers, Reports and Administration are built too. No database is required to run the app.
+> **Status: backend phase 0 (Foundation) done.** Every screen is built. PostgreSQL now holds the staff accounts,
+> sign-in history, role permissions, the audit trail, Settings and document numbers: sign-in is real (hashed passwords,
+> lock after 5 wrong tries, a temporary password must be changed), every page needs signing in, and Users, Roles and
+> Settings save for real and write the audit trail. The other modules still show sample data and answer their forms with
+> "not connected to the database yet" until their phase. Roles & Permissions are enforced: each role sees only its
+> menu, pages and buttons (others get a "no access" page), and cost and profit are the owner's. Next: phase 1,
+> Inventory and Suppliers (see the [backend plan](https://claude.ai/artifact/EXZbdupjqBDMBHSVq5D5cY)).
 > Every screen fits a phone (390px) and a tablet (768px), every field has a label for screen readers, all text
 > meets the WCAG AA contrast ratio (4.5:1), only Statements of Account and reports have Print buttons, every printed table fits A4 or letter paper (and PDF) without cutting columns, and odd or crafted input
 > (such as `?q[]=x` in a list's URL) gets a message instead of an error page.
@@ -19,7 +24,7 @@ A locally deployed web system for a single store. Stack: **Laravel 13 · Postgre
 | # | Module | Status |
 |---|---|---|
 | 1 | Dashboard | Built: period picker (today, this week, this month or custom dates) for net sales (after discounts and refunds) and the net-sales chart (at least 7 days), receivables aging, best sellers for the same period (the top of the Sales & Profit report), low stock, recent transactions, supplier payments due, recent deliveries. Every card reads the owning module's service (Sales, Customers & Billing, Suppliers, Purchasing, Inventory), so it always matches those modules |
-| – | Login | Built (sample data): an active sample user signs in with any password (`owner`, `maricel`, `ana.reyes`…); an unknown username gets "Wrong username or password", a locked account (`joel`) and a deactivated one (`liza`) get their own message, and the username is kept |
+| – | Login | **On the database:** username and hashed password; every attempt is recorded in the user's sign-in history; 5 wrong passwords in a row lock the account (Settings > Security); a locked (`joel`) or deactivated (`liza`) account gets its own message; a wrong username gets the same words as a wrong password; someone with a temporary password must choose their own first (`/account/password`); signing out ends the session; at most 10 tries a minute from one computer |
 | – | Reusable components | Built: layouts, sidebar, top bar, `x-page-header`, `x-card`, `x-stat-card`, `x-data-table`, `x-status-badge`, `x-modal`, `x-chart`, `x-filter-bar`, `x-money`, `x-empty-state`, `x-pagination` (15 rows a page, filters kept; on Sales History, Audit Trail, Stock Movements, Customer Payments and Accounts Payable), `x-form.*`, `x-period-picker` (with `App\Support\Period`), `x-gauge` (speedometer), `x-car-art`; document numbers (SR-0154, PO-0062…) come from one helper, `App\Support\DocumentNumber`; CSV downloads that open in Excel from `App\Support\Csv`; PDF is the browser's "Save as PDF" in the print dialog; sales figures (gross, discounts, refunds, net, cost, profit) for any dates from one calculation, `App\Services\Sales\SalesFigures` |
 | 2 | Inventory | Built (sample data): Products list, details with supplier costs and price history, add and edit with unit conversions (e.g. 1 box = 12 bottles, shown on the product page and when receiving deliveries; a new product starts at the 25% default markup; selling price = cost + a 5–30% markup, rounded to the nearest ₱5; rates and the low-stock level (5 or fewer) in `config/okaynauto.php`), Categories (22 fixed categories with product totals, add form), Stock Movements (history read from Sales and Purchasing, so stock on hand adds up; type, date and search filters; stock adjustment form, since other movements are recorded in their module), Physical Counts (list, count sheet with variances, new count). Forms are not saved yet |
 | 3 | Purchasing | Built (frontend, sample data): **Purchase Orders** (list with status and supplier filters and late orders; new order with line items, low-stock shortcuts and live totals; order page with ordered, received, rejected and outstanding per product, deliveries, supplier returns and history; cancel or close the rest with a reason), **Receive Delivery** (against an open order: partial deliveries, rejected items with a reason, changed costs, invoice total with a reason for any difference), **Supplier Returns** (from a delivery, only items accepted and still in stock; replacement or credit; mark replacement received). Each delivery is a supplier invoice in Accounts Payable and a stock-in in Inventory; Suppliers' purchase history and the dashboard's recent deliveries come from this module. Not saved yet |
@@ -27,27 +32,43 @@ A locally deployed web system for a single store. Stack: **Laravel 13 · Postgre
 | 5 | Sales | Built (frontend, sample data): **New Sale** (product search, cart, cash with change or credit for trusted customers, credit hold check (no credit limit for trusted customers; walk-ins pay in full), discount with reason and owner approval, short stock recorded as pending items), **Sales History** (today's totals, cash/credit/pending/cancellation filters, date and search filters), **Receipt** (release pending items; cancellation request, owner approve/reject; owner-only cost and profit), **Returns & Exchanges** (list, return from a receipt within 7 days with refund at the receipt price or exchange, only sellable items restocked). Credit sales are the receipts in Customers & Billing (one list, `SaleRecords`, read by both; each line keeps the unit price and unit cost of the moment of the sale); the dashboard's sales figures come from this module (`SalesFigures`). Not saved yet |
 | 6 | Customers & Billing | Built (sample data): Customers (list with balances, overdue and credit hold; profile with aging, unpaid receipts and payments; add and edit; refund an advance), Statements of Account (final month-end and as-of, printable, with issue date and how to pay; owner-only correction of an issued SOA), Customer Payments (cash or check; list, receive payment applied oldest first with advances, payment details, correct or void a payment with a reason). Billing is monthly: the month-end SOA is handed to the customer and due 7 days after the month ends; an unpaid month rolls into the next SOA (e.g. an October – November SOA). The dashboard receivables now come from this module. Forms are not saved yet |
 | 7 | Reports | Built (frontend, sample data): **Overview** (this month's net sales and gross profit, receivables, payables) and six report pages, each with stat cards, tables with totals, Print / PDF and Export CSV for Excel on every table. **Sales & Profit** (by day, week or month with chart; products sold; cash and credit; returns), **Inventory** (current stock and value, low stock, stock in/out by product, movements, count variances), **Purchasing** (by supplier, orders, deliveries, supplier returns), **Suppliers** (unpaid invoices by due date, supplier list, price comparison), **Receivables** (balances, aging by customer with chart, payment history, collections by method), **Billing** (month-end statements by month). Dates come from the shared period picker (default: this month). Reports own no data: every table reads the owning module's service, and sales numbers come only from `SalesFigures` |
-| 8 | Administration | Built (frontend, sample data). **Users**: list, add/edit with role picker, user page (activity, sign-in history, access), reset password, unlock, deactivate/reactivate; your own role and the last active owner are protected. **Roles & Permissions**: role cards, permission matrix, edit Cashier and Inventory/Billing levels (Allowed / Owner approval / No access), reset to defaults; Owner is always full access and owner-only permissions cannot be given away. **Audit Trail**: read-only log grouped by day with user, module, event and date filters, Export CSV of the filtered entries (opens in Excel), entry page with before/after changes and related entries. **Backup & Restore**: back up now, daily schedule with USB copy, history with failed backups, download, restore (type RESTORE + reason, safety copy first), restore from file, delete (not the newest good backup), restore history. **Settings**: store information, sales & receipts, pricing (markup choices), billing & credit, inventory, security, each saved on its own. Not saved yet |
+| 8 | Administration | **On the database (phase 0):** Users, Roles & Permissions, Audit Trail and Settings; every save is in one transaction and writes the audit trail (who, when, IP, device, before and after, reason), and the audit trail cannot be changed or deleted (a database trigger). Backups are still frontend-first. **Users**: list, add/edit with role picker, user page (activity, sign-in history, access), reset password, unlock, deactivate/reactivate; your own role and the last active owner are protected. **Roles & Permissions**: role cards, permission matrix, edit Cashier and Inventory/Billing levels (Allowed / Owner approval / No access), reset to defaults; Owner is always full access and owner-only permissions cannot be given away. The levels are enforced at once on every page, menu link, button and cost or profit figure; creating purchase orders starts as owner-only until the client decides. **Audit Trail**: read-only log grouped by day with user, module, event and date filters, Export CSV of the filtered entries (opens in Excel), entry page with before/after changes and related entries. **Backup & Restore**: back up now, daily schedule with USB copy, history with failed backups, download, restore (type RESTORE + reason, safety copy first), restore from file, delete (not the newest good backup), restore history. **Settings**: store information, sales & receipts, pricing (markup choices), billing & credit, inventory, security, each saved on its own; saved values apply to every request (`ApplySettings`) |
 
 ## Requirements
 
 - PHP 8.3+ with `pdo_pgsql`, `mbstring`, `intl`
 - Composer 2
 - Node.js 20+ and npm
-- PostgreSQL 15+ (not needed until the backend phase)
+- PostgreSQL 15+ (the app and the tests need it)
 
 ## Setup
 
-```bash
-composer install
-npm install
-cp .env.example .env
-php artisan key:generate
-npm run build
-php artisan serve
-```
+1. Create the app's own database account and its two databases (once, as `postgres`, in pgAdmin's Query Tool or psql):
 
-Open http://127.0.0.1:8000 and sign in as `owner` with any password.
+   ```sql
+   CREATE ROLE okaynauto LOGIN PASSWORD 'choose-a-password';
+   CREATE DATABASE okaynauto OWNER okaynauto;
+   CREATE DATABASE okaynauto_test OWNER okaynauto;   -- for php artisan test
+   ```
+
+2. Install and build:
+
+   ```bash
+   composer install
+   npm install
+   cp .env.example .env        # then set DB_PASSWORD to the password above
+   php artisan key:generate
+   php artisan migrate --seed  # tables plus the sample records
+   npm run build
+   php artisan serve
+   ```
+
+Open http://127.0.0.1:8000 and sign in as `owner` (or `maricel`, `ana.reyes`…) with the sample password
+`okaynauto2026` (`DatabaseSeeder::SAMPLE_PASSWORD`; development only). `php artisan migrate:fresh --seed` puts the
+sample records back.
+
+`DB_HOST` is `::1` (this computer, IPv6): PostgreSQL's `pg_hba.conf` here accepts `::1` but not `127.0.0.1`, and
+`localhost` can resolve to the network address. If you get "no pg_hba.conf entry for host", check `DB_HOST`.
 
 For live CSS/JS reloading, run `npm run dev` alongside `php artisan serve`.
 
@@ -61,9 +82,11 @@ The store computer gets the same steps, with these `.env` values:
 |---|---|---|
 | `APP_ENV` | `production` | Laravel's safe defaults for a live system |
 | `APP_DEBUG` | `false` | An error must not show code, passwords or settings on screen |
-| `SESSION_LIFETIME` | `30` | Sign out after 30 minutes without activity, as in Settings > Security |
+| `SESSION_LIFETIME` | `30` | Sign out after 30 minutes without activity until Settings > Security is saved (then its value is used) |
 
-Then run `php artisan config:cache` and `php artisan view:cache`, and before each install run `composer audit` and `npm audit`.
+Run `php artisan migrate` without `--seed`: the sample accounts and records are for development only. The owner
+account is created on install and its password set by the owner (phase 5 adds the command). Then run
+`php artisan config:cache` and `php artisan view:cache`, and before each install run `composer audit` and `npm audit`.
 Do not start XAMPP's Apache on that computer: it would serve project files such as `.env` to the network.
 
 ## Tests and code style
@@ -74,6 +97,12 @@ vendor/bin/pint
 composer audit && npm audit   # known security advisories in the packages (none as of Laravel 13.46)
 ```
 
+The tests run on the `okaynauto_test` database (see Setup): it is built and seeded once per run, every test's changes
+are rolled back, and each test is signed in as the sample owner (`tests/TestCase.php`). `tests/Feature/FoundationTest.php`
+checks the phase 0 rules: the audit trail cannot be changed or deleted, document numbers never repeat, and saved
+Settings apply to every request. `tests/Feature/RoleEnforcementTest.php` signs in as the sample cashier (`maricel`) and
+Inventory/Billing user (`ana.reyes`): each sees only its menu, pages, buttons and figures, a changed level applies at once,
+and owner-only permissions stay with the owner.
 `tests/Feature/AccessibilityAndInputTest.php` opens every screen: each field must have a label, each chart must give its figures in words, the theme's text
 colours must reach 4.5:1 contrast, only SOAs and reports have Print buttons, printed tables must fit the paper width, and lists and forms must survive crafted input.
 `tests/Feature/SalesFiguresTest.php` checks that sales figures agree on every screen (sales, returns, dashboard) and
@@ -92,4 +121,4 @@ Excel formula.
 ## Project conventions
 
 See **[docs/CONVENTIONS.md](docs/CONVENTIONS.md)** for the folder layout, naming rules, reusable Blade components and the
-plan for moving from sample data to PostgreSQL.
+plan for moving from sample data to PostgreSQL (section 1).

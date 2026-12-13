@@ -5,9 +5,11 @@
 @section('content')
     <x-page-header title="Stock movements" subtitle="Every stock-in, stock-out and adjustment, newest first"
         :breadcrumbs="['Inventory' => null, 'Stock movements' => null]">
+        @canopen('inventory.movements.store')
         <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#record-movement">
             <i class="bi bi-plus-lg"></i> Record adjustment
         </button>
+        @endcanopen
     </x-page-header>
 
     <div class="row g-3 mb-4">

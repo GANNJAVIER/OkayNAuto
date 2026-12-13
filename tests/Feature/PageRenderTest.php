@@ -4,51 +4,111 @@ namespace Tests\Feature;
 
 use App\Services\Inventory\CategoryService;
 use App\Services\Inventory\ProductService;
+use Database\Seeders\DatabaseSeeder;
+use Illuminate\Support\Facades\Hash;
 use Tests\TestCase;
 
 /**
- * Frontend-first smoke test: the screens render without a database.
+ * Smoke test: the screens render, and only a real account signs in.
  */
 class PageRenderTest extends TestCase
 {
     public function test_login_page_renders(): void
     {
-        $this->withoutVite()->get('/login')
+        $this->signOut()->withoutVite()->get('/login')
             ->assertOk()
             ->assertSee('Sign in');
     }
 
     public function test_login_requires_username_and_password(): void
     {
-        $this->post('/login')->assertSessionHasErrors(['username', 'password']);
+        $this->signOut()->post('/login')->assertSessionHasErrors(['username', 'password']);
     }
 
-    public function test_login_stub_goes_to_dashboard(): void
+    public function test_only_a_real_account_with_its_password_signs_in(): void
     {
-        $this->post('/login', ['username' => 'owner', 'password' => 'anything'])
+        $this->signOut();
+        $this->post('/login', ['username' => ' Ana.Reyes ', 'password' => DatabaseSeeder::SAMPLE_PASSWORD])
             ->assertRedirect(route('dashboard'));
-        $this->post('/login', ['username' => ' Ana.Reyes ', 'password' => 'x'])
-            ->assertRedirect(route('dashboard'));
+        $this->assertAuthenticatedAs($this->user('ana.reyes'));
+        $this->assertDatabaseHas('sign_in_attempts', ['username' => 'ana.reyes', 'result' => 'success', 'user_id' => 4]);
+        $this->assertDatabaseHas('audit_logs', ['action' => 'Signed in', 'reference' => 'ana.reyes', 'user_id' => 4]);
+
+        // Signing out ends the session; pages then send you to sign in.
+        $this->post('/logout')->assertRedirect(route('login'));
+        $this->assertGuest();
+        $this->get('/dashboard')->assertRedirect(route('login'));
+        $this->get('/admin/users')->assertRedirect(route('login'));
+
+        // A signed-in user who opens the sign-in page goes to the dashboard.
+        $this->actingAs($this->user('owner'))->get('/login')->assertRedirect(route('dashboard'));
     }
 
     public function test_login_explains_why_it_refuses(): void
     {
         $refused = [
+            'owner' => 'Wrong username or password. Check both and try again.',
             'nobody' => 'Wrong username or password. Check both and try again.',
             'joel' => 'This account is locked after 5 failed sign-ins in a row. Ask the owner to unlock it.',
             'liza' => 'This account has been deactivated. Ask the owner to reactivate it.',
         ];
+        $this->signOut();
 
         foreach ($refused as $username => $message) {
-            $this->from('/login')->post('/login', ['username' => $username, 'password' => 'secret'])
+            // joel and liza are refused even with the right password.
+            $password = $username === 'owner' ? 'not-the-password' : DatabaseSeeder::SAMPLE_PASSWORD;
+            $this->from('/login')->post('/login', ['username' => $username, 'password' => $password])
                 ->assertRedirect('/login')
                 ->assertSessionHasErrors(['username' => $message])
                 ->assertSessionHasInput('username', $username)
                 ->assertSessionMissing('_old_input.password');
 
-            $this->withoutVite()->from('/login')->followingRedirects()->post('/login', ['username' => $username, 'password' => 'secret'])
+            $this->withoutVite()->from('/login')->followingRedirects()->post('/login', ['username' => $username, 'password' => $password])
                 ->assertSee($message)->assertSee('value="'.$username.'"', false)->assertSee('role="alert"', false);
+            $this->assertGuest();
         }
+        $this->assertDatabaseHas('sign_in_attempts', ['username' => 'nobody', 'user_id' => null, 'result' => 'wrong_password']);
+        $this->assertDatabaseHas('sign_in_attempts', ['username' => 'liza', 'result' => 'blocked']);
+    }
+
+    public function test_five_wrong_passwords_lock_the_account(): void
+    {
+        $this->signOut();
+        foreach (range(1, 4) as $try) {
+            $this->post('/login', ['username' => 'paolo', 'password' => "wrong-{$try}"])
+                ->assertSessionHasErrors(['username' => 'Wrong username or password. Check both and try again.']);
+        }
+        $this->post('/login', ['username' => 'paolo', 'password' => 'wrong-5'])
+            ->assertSessionHasErrors(['username' => 'This account is locked after 5 failed sign-ins in a row. Ask the owner to unlock it.']);
+        $this->post('/login', ['username' => 'paolo', 'password' => DatabaseSeeder::SAMPLE_PASSWORD])->assertSessionHasErrors('username');
+        $this->assertGuest();
+        $this->assertDatabaseHas('users', ['username' => 'paolo', 'status' => 'locked', 'failed_attempts' => 5]);
+        $this->assertDatabaseHas('audit_logs', ['action' => 'Account locked', 'reference' => 'paolo', 'event' => 'security']);
+
+        // A right password before the fifth try starts the count again.
+        $this->post('/login', ['username' => 'maricel', 'password' => 'wrong']);
+        $this->post('/login', ['username' => 'maricel', 'password' => DatabaseSeeder::SAMPLE_PASSWORD])->assertRedirect(route('dashboard'));
+        $this->assertDatabaseHas('users', ['username' => 'maricel', 'failed_attempts' => 0, 'status' => 'active']);
+    }
+
+    public function test_a_temporary_password_must_be_changed_first(): void
+    {
+        $this->signOut()->post('/login', ['username' => 'ramil', 'password' => DatabaseSeeder::SAMPLE_PASSWORD])
+            ->assertRedirect(route('account.password.edit'));
+        $this->get('/dashboard')->assertRedirect(route('account.password.edit'));
+        $this->withoutVite()->get('/account/password')->assertOk()->assertSee('You signed in with a temporary password');
+
+        $this->put('/account/password', ['current_password' => 'wrong', 'password' => 'short', 'password_confirmation' => 'short'])
+            ->assertSessionHasErrors(['current_password', 'password']);
+        $this->put('/account/password', ['current_password' => DatabaseSeeder::SAMPLE_PASSWORD, 'password' => 'Ramil-Stock-2026', 'password_confirmation' => 'Ramil-Stock-2026'])
+            ->assertRedirect(route('dashboard'))->assertSessionHas('success', 'Your password has been changed.');
+        $this->get('/dashboard')->assertOk();
+
+        $ramil = $this->user('ramil');
+        $this->assertFalse($ramil->must_change_password);
+        $this->assertTrue(Hash::check('Ramil-Stock-2026', $ramil->password), 'stored hashed, never as typed');
+        $this->assertNotSame('Ramil-Stock-2026', $ramil->getRawOriginal('password'));
+        $this->assertDatabaseHas('audit_logs', ['action' => 'Changed own password', 'user_id' => $ramil->id]);
     }
 
     public function test_root_redirects_to_dashboard(): void

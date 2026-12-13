@@ -12,7 +12,7 @@ use Illuminate\View\View;
 /**
  * Store settings. Each section is its own form; a hidden _section field
  * reopens the right tab when its form fails validation.
- * Phase 1: validates, then answers with pending().
+ * Saved through SettingService, which writes the changes to the audit trail.
  */
 class SettingController extends Controller
 {
@@ -33,12 +33,33 @@ class SettingController extends Controller
     public function update(Request $request, string $section): RedirectResponse
     {
         [$rules, $messages, $attributes] = $this->rules($request, $section);
-        $request->validate($rules, $messages, $attributes);
+        $data = $request->validate($rules, $messages, $attributes);
+
+        // Unticked checkboxes are not sent: save them as off.
+        foreach (['vat_registered', 'auto_credit_hold', 'allow_negative_stock'] as $box) {
+            if (array_key_exists($box, $rules)) {
+                $data[$box] = $request->boolean($box);
+            }
+        }
+        foreach (['receipt_copies', 'default_markup', 'billing_due_days', 'low_stock_default', 'count_reminder_days',
+            'min_password_length', 'max_failed_attempts', 'session_timeout', 'password_expiry_days'] as $number) {
+            if (isset($data[$number])) {
+                $data[$number] = (int) $data[$number];
+            }
+        }
+        if (isset($data['markup_rates'])) {
+            $data['markup_rates'] = array_values(array_map('intval', $data['markup_rates']));
+            sort($data['markup_rates']);
+        }
+        if (isset($data['vat_rate'])) {
+            $data['vat_rate'] = (float) $data['vat_rate'];
+        }
+        unset($data['logo']);
+        $this->settings->save($section, $data);
 
         $title = $this->settings->sections()[$section]->title;
 
-        return $this->pending()
-            ->setTargetUrl(route('admin.settings.index').'#'.$section)
+        return redirect()->to(route('admin.settings.index').'#'.$section)
             ->with('success', "{$title} settings saved.");
     }
 

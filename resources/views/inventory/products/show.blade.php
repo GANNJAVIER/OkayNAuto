@@ -6,7 +6,9 @@
     <x-page-header :title="$product->name" :subtitle="$product->sku.' · '.$product->brand"
         :breadcrumbs="['Inventory' => null, 'Products' => route('inventory.products.index'), $product->name => null]">
         <a href="{{ route('inventory.products.index') }}" class="btn btn-outline-secondary">Back to products</a>
+        @canopen('inventory.products.edit')
         <a href="{{ route('inventory.products.edit', $product->id) }}" class="btn btn-primary"><i class="bi bi-pencil"></i> Edit product</a>
+        @endcanopen
     </x-page-header>
 
     <div class="row g-3 mb-4">
@@ -15,16 +17,18 @@
                 :hint="collect([$product->status->label(), \App\Services\Inventory\ProductService::inPacks($product, $product->stock)])->filter()->join(' · ')" />
         </div>
         <div class="col-sm-6 col-xl-3">
-            <x-stat-card label="Selling price" :value="\App\Support\Format::money($product->price)" icon="tag" variant="primary" :hint="'Per '.$product->unit.' · cost + '.$product->markup.'%'" />
+            <x-stat-card label="Selling price" :value="\App\Support\Format::money($product->price)" icon="tag" variant="primary" :hint="'Per '.$product->unit.(auth()->user()->can('inventory_costs') ? ' · cost + '.$product->markup.'%' : '')" />
         </div>
-        {{-- owner only --}}
+        @can('inventory_costs')
         <div class="col-sm-6 col-xl-3">
             <x-stat-card label="Cost" :value="\App\Support\Format::money($product->cost)" icon="receipt" variant="secondary" :hint="'Margin '.\App\Support\Format::money($product->price - $product->cost)" />
         </div>
-        {{-- owner only --}}
+        @endcan
+        @can('inventory_costs')
         <div class="col-sm-6 col-xl-3">
             <x-stat-card label="Stock value" :value="\App\Support\Format::money($product->stock * $product->cost)" icon="cash-stack" variant="success" hint="At cost" />
         </div>
+        @endcan
     </div>
 
     <div class="row g-3">
@@ -68,9 +72,11 @@
         </div>
     </div>
 
-    {{-- owner only --}}
+    @can('inventory_costs')
     <x-card title="Supplier costs" flush class="mt-3">
+        @canopen('suppliers.comparison.index')
         <x-slot:actions><a href="{{ route('suppliers.comparison.index', ['q' => $product->sku]) }}" class="small">Price comparison</a></x-slot:actions>
+        @endcanopen
         <x-data-table>
             <x-slot:head>
                 <th>Supplier</th>
@@ -92,8 +98,9 @@
             @endforelse
         </x-data-table>
     </x-card>
+    @endcan
 
-    {{-- owner only --}}
+    @can('inventory_costs')
     <x-card title="Price history" flush class="mt-3">
         <x-data-table>
             <x-slot:head>
@@ -128,4 +135,5 @@
             </span>
         </x-slot:footer>
     </x-card>
+    @endcan
 @endsection

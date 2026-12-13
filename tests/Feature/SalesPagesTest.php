@@ -44,8 +44,12 @@ class SalesPagesTest extends TestCase
             ->assertOk()
             ->assertSeeInOrder(['New sale', 'SR-0168', 'Products', 'Engine Oil 10W-40 (1L)', 'Cart', 'Customer and payment', 'Cash', 'Credit'])
             ->assertSee('Rizal Trucking (credit hold)')
-            ->assertSee('Give a discount (owner approval)')
+            ->assertSee('Give a discount')->assertDontSee('Give a discount (owner approval)')
             ->assertSee('data-pos-products', false);
+
+        // A cashier gives discounts with the owner's approval (the default level).
+        $this->actingAs($this->user('maricel'))->withoutVite()->get('/sales/create')
+            ->assertOk()->assertSee('Give a discount (owner approval)');
     }
 
     public function test_receipt_renders_with_pending_items(): void

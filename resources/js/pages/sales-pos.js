@@ -169,7 +169,7 @@ function initPos(form) {
       <div class="rounded border bg-light p-2 small">
         ${rows.map(([label, value]) => `<div class="d-flex justify-content-between"><span class="text-secondary">${label}</span><span class="ona-tabular">${value}</span></div>`).join('')}
         ${c.hold ? `<div class="text-danger mt-2"><i class="bi bi-slash-circle"></i> On credit hold: ${formatPeso(c.overdue)} overdue.
-          <a href="${encodeURI(c.url)}" target="_blank" rel="noopener">Customer page</a></div>` : ''}
+          ${c.url ? `<a href="${encodeURI(c.url)}" target="_blank" rel="noopener">Customer page</a>` : ''}</div>` : ''}
       </div>`;
   };
 

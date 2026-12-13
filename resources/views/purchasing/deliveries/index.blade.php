@@ -9,8 +9,12 @@
     <x-page-header title="Deliveries" subtitle="Purchase history: every delivery received, what was accepted and rejected, and the supplier's invoice."
         :breadcrumbs="['Purchasing' => null, 'Deliveries' => null]">
         @include('partials.preview-states')
+        @canopen('purchasing.returns.create')
         <a href="{{ route('purchasing.returns.create') }}" class="btn btn-outline-secondary"><i class="bi bi-arrow-return-left"></i> Return to supplier</a>
+        @endcanopen
+        @canopen('purchasing.deliveries.create')
         <a href="{{ route('purchasing.deliveries.create') }}" class="btn btn-primary"><i class="bi bi-box-arrow-in-down"></i> Receive delivery</a>
+        @endcanopen
     </x-page-header>
 
     <div class="row g-3 mb-4">

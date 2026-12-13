@@ -73,6 +73,9 @@ class SaleController extends Controller
         $discount = (float) ($data['discount'] ?? 0);
         $total = round($subtotal - $discount, 2);
 
+        if ($discount > 0 && $request->user()->cannot('sales_discount')) {
+            throw ValidationException::withMessages(['discount' => 'Your role cannot give discounts. Ask the owner.']);
+        }
         if ($discount > 0 && empty($data['discount_reason'])) {
             throw ValidationException::withMessages(['discount_reason' => 'Give a reason for the discount. The owner approves it.']);
         }

@@ -8,12 +8,12 @@ When in doubt, copy the pattern of the Dashboard module (route → controller �
 | Module | Status |
 |---|---|
 | Dashboard | Built: owns no data; every card reads the owning module's service (Sales, Billing, Suppliers, Purchasing, Inventory) |
-| Login | Built (sample data: any active sample user, any password; refusals per `SignInResult::message()`) |
+| Login | **On the database (phase 0):** `UserService::signIn()` checks the hashed password, records the attempt, locks the account at the Settings limit; refusals per `SignInResult::message()`; `/account/password` for a temporary password (section 7) |
 | Reusable components, layouts, sidebar | Built |
 | Inventory | Built (sample data): Products (list, details, add, edit; unit conversions such as 1 box = 12 bottles; price = cost + markup from `okaynauto.markup_rates`, rounded to the nearest ₱5), Categories (the 22 categories are in `CategoryService::NAMES`), Stock Movements (read from Sales and Purchasing; section 15), Physical Counts. Forms validate (unique category and SKU, pack units other than the product's unit, no stock below zero, a finished count needs every product), then answer with `pending()` |
 | Customers & Billing | Built (sample data): Customers, Statements of Account, Customer Payments. Records in `Services/Billing/Ledger` (customers, payments; receipts are the credit sales in `Services/Sales/SaleRecords`); rules in section 12. Forms validate (unique customer name, owner approval, check number), then answer with `pending()` |
 | Suppliers | Built (sample data): Supplier List, Price Comparison, Accounts Payable. Records in `Services/Suppliers/SupplierService` (profiles, payables) and `SupplierCostService` (what each supplier sells, at what cost); products are Inventory's and costs come from Purchasing deliveries and quotes (section 15); forms validate, then answer with `pending()` |
-| Administration | Built (sample data): Users, Roles & Permissions, Audit Trail, Backup & Restore, Settings. Records in `Services/Admin/*Service`; forms validate, then answer with `pending()`. Shared: `js/pages/admin.js`; restores and deletes use the shared confirmation dialog with a reason and a typed word. Rules: users are never deleted; you cannot change your own role or deactivate yourself; the last active owner keeps the Owner role; the Owner role is not editable and owner-only permissions stay owner-only; audit entries have no edit or delete routes; a restore needs the word RESTORE and a reason; the newest good backup cannot be deleted |
+| Administration | **Users, Roles & Permissions, Audit Trail and Settings are on the database (phase 0; section 17)**; Backup & Restore is still sample data and answers with `pending()`. Records in `Services/Admin/*Service`. Shared: `js/pages/admin.js`; restores and deletes use the shared confirmation dialog with a reason and a typed word. Rules: users are never deleted; you cannot change your own role or deactivate yourself; the last active owner keeps the Owner role; the Owner role is not editable and owner-only permissions stay owner-only; audit entries have no edit or delete routes; a restore needs the word RESTORE and a reason; the newest good backup cannot be deleted |
 | Sales | Built (sample data): New Sale (POS), Sales History, Receipt (release pending items, cancellation request and owner approval), Returns & Exchanges (list, new return from a receipt). Records in `Services/Sales/SaleService` and `ReturnService`; forms validate, then answer with `pending()`; rules in section 13 |
 | Purchasing | Built (sample data): Purchase Orders (list with status and supplier filters, new order with line items, details with ordered/received/rejected/outstanding, cancel), Receive Delivery (partial, rejected with reason, cost changes, invoice difference with reason), Supplier Returns (list, new return from a delivery, replacement received). Records in `Services/Purchasing/PurchaseService` and `SupplierReturnService`; forms validate, then answer with `pending()`; rules in section 14 |
 | Reports | Built (sample data): Overview and six report pages (Sales & Profit, Inventory, Purchasing, Suppliers, Receivables, Billing). Owns no records: `Services/Reports/ReportService` reads the owning modules' services; rules in section 16 |
@@ -25,8 +25,8 @@ Every module is built; there are no placeholder pages left. A new screen gets a 
 
 | Phase | What happens | What changes |
 |---|---|---|
-| **1. Frontend first (current)** | All screens built as Blade views with sample data | `app/Services/*` return `SampleData` objects; forms post to real routes that answer with `$this->pending()` |
-| **2. Backend** | Migrations, Eloquent models, validation, auth, roles | Service method bodies switch to Eloquent; controllers get Form Requests and real redirects |
+| **1. Frontend first (done)** | All screens built as Blade views with sample data | `app/Services/*` return `SampleData` objects; forms post to real routes that answer with `$this->pending()` |
+| **2. Backend (current)** | PostgreSQL, one module at a time, in the [backend plan](https://claude.ai/artifact/EXZbdupjqBDMBHSVq5D5cY)'s order. Phase 0 (Foundation) is done: sign-in, users, roles enforced on every page and button, audit trail, settings, document numbers | Service method bodies switch to queries and keep their shapes; controllers swap `pending()` for the service's save and a real redirect (section 17) |
 
 Views and controllers should **not** need rewriting in phase 2. That is why:
 
@@ -171,18 +171,45 @@ public/images/logo.png
     `data-confirm-title`, `-button`, `-variant`; the dialog then sends that form with the button pressed;
   - a page script: `await askConfirm({ title, message, button, variant })` (true when confirmed).
 - A form inside a modal posts a hidden `_modal` field, and the page has `<div hidden data-reopen-modal="{{ old('_modal') }}"></div>`: the global `js/components/reopen-modal.js` then reopens that modal on errors (the confirmation dialog reopens itself for the same action). Tabs with `data-hash-tabs` remember the open tab in the URL (`js/components/hash-tabs.js`). Build HTML from text with `escapeHtml()` from `js/utils/format.js`, or use `textContent`.
-- Cost and profit columns are owner-only. Leave a `{{-- owner only --}}` comment so they are easy to gate in phase 2.
+- Cost and profit figures are owner-only: wrap them in `@can('inventory_costs') … @endcan` (section 7).
 
 ## 7. Sidebar and roles
 
 The menu is defined once in `App\Support\Navigation`. To add a screen: add the route, then add a child entry with
-`label`, `route` and `active` pattern. Each module lists the `Role` cases that can see it.
-Roles are **not enforced** yet. Until auth exists, the placeholder user comes from `config('okaynauto.demo_user')`.
+`label`, `route` and `active` pattern. Who sees a link is decided by its route's permission, never by a list in the menu.
 
-Sign-in (`UserService::signIn()`) checks the username against the sample users and returns a `SignInResult`; the
-page shows `SignInResult::message()`. A wrong username and a wrong password get the same words, so the page never
-confirms that a username exists. Any password works for now, and the top bar stays the demo owner whoever signs in.
-Phase 2 swaps the method body for `Auth::attempt()`, failed-attempt counting and the sign-in history; the messages stay.
+**Roles are enforced (phase 0).** The permissions are `RoleService::catalog()` (the Roles & Permissions screen); the
+owner sets each one to Allowed, Owner approval or No access for the Cashier and Inventory/Billing roles, and the change
+applies on each user's next click. The Owner passes every check; owner-only (locked) permissions are No access for
+everyone else, whatever is stored.
+
+- **Every module route names its permission**: `->middleware('can:inventory_view')` (on a route or a group in
+  `routes/modules/*.php`). A role without it gets the "You don't have access to this page" page (`errors/403.blade.php`,
+  status 403), for pages and for form posts alike. Each permission is a gate (`AppServiceProvider`): it passes at
+  Allowed or Owner approval. Two extra gates: `purchasing_view` (purchase orders, read by whoever orders or receives)
+  and `approve` (approving or rejecting a request, such as a sale cancellation: the owner only).
+- **Links and buttons**: wrap a link or button to another page or action in `@canopen('route.name') … @endcanopen`
+  (`App\Support\Access::route()` reads the route's `can:` middleware, so the button and the page always agree). A link in
+  running text keeps its words for others: `@canopen('x')<a …>words</a>@else<span>words</span>@endcanopen`.
+- **Cost and profit** (product cost, markup, margin, stock value at cost, a sale's cost and profit, count variance
+  values) sit in `@can('inventory_costs') … @endcan`; in Reports, columns, stats and chart lines marked `owner` are left
+  out by `ReportController` without `reports_profit`, so the CSV never has them either. Purchasing documents (order
+  and delivery costs, supplier prices, payables) are shown to whoever may open those pages.
+- **"Owner approval"** lets the role start the action; the module then asks `$user->needsApproval('sales_discount')`
+  and holds the action for the owner (built with each module's backend phase). `$user->permission($key)` gives the level.
+- Who may create purchase orders is still open with the client: `purchasing_orders` starts at No access for both roles,
+  so only the owner orders until the owner changes that one level.
+- A deactivated or locked account is signed out on its next click (`EnsureAccountActive`).
+- Test a rule as the sample users: `$this->actingAs($this->user('maricel'))` (cashier), `'ana.reyes'` (Inventory/Billing);
+  `RoleEnforcementTest` has the examples.
+
+**Sign-in is real.** Every route except `/login` needs a signed-in account (`routes/web.php`). `UserService::signIn()`
+looks the username up (any case, spaces trimmed), checks the hashed password, records the attempt in
+`sign_in_attempts` and returns a `SignInResult`; the page shows `SignInResult::message()`. A wrong username and a
+wrong password get the same words, so the page never confirms that a username exists. Wrong passwords in a row count
+up to Settings > Security's limit (5), then the account locks until the owner unlocks it or sets a temporary password.
+A temporary password must be replaced at `/account/password` before any other page opens (`RequirePasswordChange`).
+The views get the signed-in account as `$currentUser` (a `User` model: `name`, `username`, `role`).
 
 ## 8. Styling
 
@@ -418,3 +445,28 @@ Phase 2 swaps the method body for `Auth::attempt()`, failed-attempt counting and
 - **Print / PDF** prints the whole page with the store name on top (tabs, pickers and buttons are hidden). Every table
   has its own Export CSV, named `<category>-<report>-<dates>.csv`.
 - Cost, profit, stock value and margin are owner-only (`owner` columns and stats); hide them from other roles in phase 2.
+
+## 17. Backend pattern (phase 0, copy it in every module)
+
+- **Tables** are created by migrations in `database/migrations`; the sample records move into seeders in
+  `database/seeders` (called from `DatabaseSeeder`). Seed fixed ids, then call `DatabaseSeeder::syncIdSequence('table')`
+  so the next new row gets a new id. Money columns are `numeric(12,2)`, never floats.
+- **Services own the data.** A service reads with the query builder (or a model) and returns plain objects in the shape
+  the views already use (dates as `"Y-m-d H:i"` through `UserService::time()`, statuses as enums). Every change is a
+  service method that runs in `DB::transaction()`, locks the rows it changes (`lockForUpdate()`) and writes the audit
+  trail. Controllers validate, call the method, and redirect with the success message; no `pending()`.
+- **The audit trail** is written only through `AuditLogService::record($module, AuditEvent::Updated, $action,
+  $reference, $description, $changes, $reason)`: the signed-in user, time, IP address and device are added for you.
+  `$changes` is a list of `['field' => …, 'old' => …, 'new' => …]` in words people read ("Cashier / Sales", "Yes").
+  Record only real changes. A database trigger refuses any UPDATE or DELETE on `audit_logs`.
+- **Document numbers** for new records come from `DocumentNumber::next('SR')` inside the saving transaction:
+  never `MAX(id) + 1`. The counters (`document_sequences`) continue after the sample numbers, and a failed save gives
+  its number back.
+- **Settings** are read through `SettingService::value('security', 'max_failed_attempts')`. Saved values are copied into
+  the config at the start of every request (`App\Http\Middleware\ApplySettings`), so `config('okaynauto.low_stock_level')`,
+  `okaynauto.markup_rates`, `okaynauto.billing_due_days`, the store name and the sign-out time follow Settings.
+- **Tests** run on the `okaynauto_test` PostgreSQL database with the seeded sample records; each test is signed in as
+  the owner (`$this->actingAs($this->user('maricel'))` for another account, `$this->signOut()` for a guest) and its
+  changes are rolled back. Each wired form gets tests that it saves, refuses bad input and writes its audit entry.
+- **Dates:** the sample records are written around `SampleData::TODAY` (Dec 7, 2026) and screens still use it until
+  phase 5 replaces it with `today()`. New records (sign-ins, audit entries, saves) use the real time.

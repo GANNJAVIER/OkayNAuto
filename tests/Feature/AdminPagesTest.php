@@ -2,15 +2,19 @@
 
 namespace Tests\Feature;
 
+use App\Enums\PermissionLevel;
+use App\Enums\Role;
 use App\Services\Admin\AuditLogService;
 use App\Services\Admin\RoleService;
+use App\Services\Admin\SettingService;
 use Illuminate\Http\UploadedFile;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 /**
- * Administration (frontend-first): Roles & Permissions, Audit Trail,
- * Backup & Restore and Settings. Users has its own UserPagesTest.
+ * Administration: Roles & Permissions, Audit Trail, Backup & Restore and
+ * Settings. Roles and Settings save to the database (Phase 0); backups are
+ * still frontend-first. Users has its own UserPagesTest.
  */
 class AdminPagesTest extends TestCase
 {
@@ -81,10 +85,23 @@ class AdminPagesTest extends TestCase
 
         $this->put('/admin/roles/cashier', ['permissions' => $valid])
             ->assertRedirect(route('admin.roles.index'))
-            ->assertSessionHas('success', "Permissions for Cashier / Sales saved. They apply at each user's next sign-in.")
-            ->assertSessionHas('info');
+            ->assertSessionHas('success', 'Permissions for Cashier / Sales saved. They apply at once.')
+            ->assertSessionMissing('info');
 
-        $this->post('/admin/roles/inventory_billing/reset')->assertRedirect(route('admin.roles.index'))->assertSessionHas('success');
+        // Saved, and each change is in the audit trail.
+        $roles = app(RoleService::class);
+        $this->put('/admin/roles/cashier', ['permissions' => ['sales_discount' => 'allowed'] + $valid])->assertSessionHasNoErrors();
+        $this->assertSame(PermissionLevel::Allowed, $roles->level(Role::Cashier, 'sales_discount'));
+        $this->assertDatabaseHas('audit_logs', ['module' => 'Roles', 'action' => 'Changed role permissions', 'reference' => 'Cashier / Sales', 'user_id' => 1]);
+
+        $this->post('/admin/roles/cashier/reset')->assertRedirect(route('admin.roles.index'))->assertSessionHas('success');
+        $this->assertSame(PermissionLevel::Approval, $roles->level(Role::Cashier, 'sales_discount'));
+        $this->assertSame(PermissionLevel::Approval, $roles->level(Role::Cashier, 'sales_returns'), 'reset undoes the sample change too');
+        $this->assertDatabaseHas('audit_logs', ['module' => 'Roles', 'action' => 'Reset role permissions to defaults']);
+
+        // The owner can do everything; owner-only permissions stay "No access" for others.
+        $this->assertSame(PermissionLevel::Allowed, $roles->level(Role::Owner, 'admin_manage'));
+        $this->assertSame(PermissionLevel::None, $roles->level(Role::InventoryBilling, 'inventory_costs'));
         $this->put('/admin/roles/owner', ['permissions' => $valid])->assertNotFound();
     }
 
@@ -255,12 +272,27 @@ class AdminPagesTest extends TestCase
             ->assertSessionHasErrors(['min_password_length']);
     }
 
-    public function test_settings_save_is_pending_and_returns_to_its_section(): void
+    public function test_settings_are_saved_applied_and_audited(): void
     {
-        $this->put('/admin/settings/billing', ['billing_due_days' => 10, 'default_credit_limit' => 25000, 'auto_credit_hold' => '1'])
+        $this->put('/admin/settings/billing', ['billing_due_days' => 10, 'default_credit_limit' => 25000])
             ->assertRedirect(route('admin.settings.index').'#billing')
             ->assertSessionHas('success', 'Billing & credit settings saved.')
-            ->assertSessionHas('info');
+            ->assertSessionMissing('info');
+
+        // Saved (an unticked box is saved as off; unknown fields are ignored), shown, and used by the app.
+        $billing = app(SettingService::class)->values('billing');
+        $this->assertEquals(['billing_due_days' => 10, 'auto_credit_hold' => false], $billing);
+        $this->get('/admin/settings')->assertSee('name="billing_due_days" value="10"', false);
+        $this->assertSame(10, config('okaynauto.billing_due_days'));
+        $this->assertDatabaseHas('audit_logs', ['module' => 'Settings', 'action' => 'Changed billing & credit settings', 'user_id' => 1]);
+        $entry = app(AuditLogService::class)->entries(['module' => 'Settings'])->first();
+        $this->assertSame([['Days to pay', '7', '10'], ['Automatic credit hold', 'Yes', 'No']],
+            $entry->changes->map(fn ($c) => [$c->field, $c->old, $c->new])->all());
+
+        $this->put('/admin/settings/pricing', ['markup_rates' => ['30', '10', '20'], 'default_markup' => '20'])->assertSessionHasNoErrors();
+        $this->get('/inventory/products/create')->assertOk();
+        $this->assertSame([10, 20, 30], config('okaynauto.markup_rates'));
+        $this->assertSame(20, config('okaynauto.default_markup'));
 
         $this->put('/admin/settings/unknown', [])->assertNotFound();
     }

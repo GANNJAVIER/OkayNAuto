@@ -15,11 +15,12 @@
         <div class="col-sm-6 col-xl-3">
             <x-stat-card label="Net sales, this month" :value="Format::money($overview['net_sales'])" icon="cash-stack" variant="success" hint="After discounts and refunds" />
         </div>
+        @if ($showProfit)
         <div class="col-sm-6 col-xl-3">
-            {{-- owner only --}}
             <x-stat-card label="Gross profit, this month" :value="Format::money($overview['profit'])" icon="graph-up-arrow" variant="success"
                 :hint="$overview['margin'] === null ? 'No sales yet' : Format::number($overview['margin'], 1).'% of net sales'" />
         </div>
+        @endif
         <div class="col-sm-6 col-xl-3">
             <x-stat-card label="Customer receivables" :value="Format::money($overview['receivables'])" icon="people" variant="primary" hint="As of today" />
         </div>

@@ -2,12 +2,16 @@
 
 namespace Tests\Feature;
 
+use App\Enums\Role;
+use App\Services\Admin\AuditLogService;
+use Database\Seeders\DatabaseSeeder;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 use Tests\TestCase;
 
 /**
- * Administration > Users (frontend-first): screens render from sample data,
- * forms validate, account rules are checked, and write actions answer with
- * the "not connected" notice.
+ * Administration > Users: screens render from the database, forms validate,
+ * account rules are checked, and every change is saved and audited.
  */
 class UserPagesTest extends TestCase
 {
@@ -60,10 +64,9 @@ class UserPagesTest extends TestCase
             ->assertOk()
             ->assertSeeInOrder(['Maricel Dela Cruz', '@maricel', 'Cashier / Sales', 'Front counter PC'])
             ->assertSeeInOrder(['Activity', 'Sign-in history', 'Access'])
-            ->assertSee('SR-0166')
-            ->assertSee('Charged to account')
-            ->assertSee('Discount approved by owner')
-            ->assertSee('Rejected by owner')
+            // Activity is what the audit trail recorded for her.
+            ->assertSeeInOrder(['Cash sale with pending items', 'SR-0167', 'Credit sale', 'SR-0166', 'Exchange', 'RT-0013'])
+            ->assertSee('Requested sale cancellation')
             ->assertSee('Owner approval')
             ->assertSee('Set password');
     }
@@ -125,17 +128,29 @@ class UserPagesTest extends TestCase
             ->assertSessionHasErrors(['username']);
     }
 
-    public function test_user_saves_are_pending(): void
+    public function test_users_are_saved_and_audited(): void
     {
         $this->post('/admin/users', ['name' => 'Carlo Ramos', 'username' => 'carlo', 'role' => 'cashier', 'password' => 'secret123', 'password_confirmation' => 'secret123'])
             ->assertRedirect(route('admin.users.index'))
-            ->assertSessionHas('success')
-            ->assertSessionHas('info', 'This action is not connected to the database yet.');
+            ->assertSessionHas('success', 'Account "carlo" created for Carlo Ramos. Give them the temporary password in person.')
+            ->assertSessionMissing('info');
 
-        // Keeping your own username is fine.
+        $carlo = $this->user('carlo');
+        $this->assertSame(Role::Cashier, $carlo->role);
+        $this->assertTrue($carlo->must_change_password, 'a new account starts with a temporary password');
+        $this->assertTrue(Hash::check('secret123', $carlo->password));
+        $this->assertSame(1, DB::table('users')->where('username', 'carlo')->value('created_by'));
+        $this->get('/admin/users')->assertSee('Carlo Ramos')->assertSee('@carlo');
+        $this->assertDatabaseHas('audit_logs', ['module' => 'Users', 'action' => 'Created user account', 'reference' => 'carlo', 'user_id' => 1]);
+
+        // Keeping your own username is fine; only real changes are recorded.
         $this->put('/admin/users/2', ['name' => 'Maricel D. Cruz', 'username' => 'maricel', 'role' => 'inventory_billing'])
             ->assertRedirect(route('admin.users.show', 2))
             ->assertSessionHas('success');
+        $this->get('/admin/users/2')->assertSee('Maricel D. Cruz')->assertSee('Inventory / Billing');
+        $entry = app(AuditLogService::class)->entries(['q' => 'Changed user account'])->first();
+        $this->assertSame([['Full name', 'Maricel Dela Cruz', 'Maricel D. Cruz'], ['Role', 'Cashier / Sales', 'Inventory / Billing'], ['Phone', '0918-555-0121', null], ['Notes', 'Opening cashier, Mon–Sat.', null]],
+            $entry->changes->map(fn ($c) => [$c->field, $c->old, $c->new])->all());
     }
 
     public function test_own_role_and_last_owner_are_protected(): void
@@ -156,22 +171,39 @@ class UserPagesTest extends TestCase
         $this->patch('/admin/users/7/status', ['reason' => 'End of contract'])
             ->assertRedirect(route('admin.users.show', 7))
             ->assertSessionHas('success', 'Paolo Garcia deactivated. Their records are kept.');
+        $this->assertDatabaseHas('users', ['id' => 7, 'status' => 'inactive', 'deactivation_reason' => 'End of contract', 'deactivated_by' => 1]);
+        $this->assertDatabaseHas('audit_logs', ['action' => 'Deactivated user account', 'reference' => 'paolo', 'reason' => 'End of contract']);
+        $this->signOut()->post('/login', ['username' => 'paolo', 'password' => DatabaseSeeder::SAMPLE_PASSWORD])
+            ->assertSessionHasErrors(['username' => 'This account has been deactivated. Ask the owner to reactivate it.']);
+        $this->actingAs($this->user('owner'));
 
         $this->patch('/admin/users/6/status')
             ->assertRedirect(route('admin.users.show', 6))
             ->assertSessionHas('success', 'Liza Mendoza reactivated. They can sign in again.');
+        $this->assertDatabaseHas('users', ['id' => 6, 'status' => 'active', 'deactivation_reason' => null]);
     }
 
     public function test_unlock_and_reset_password(): void
     {
-        $this->post('/admin/users/3/unlock')->assertRedirect(route('admin.users.show', 3))->assertSessionHas('success');
-        $this->post('/admin/users/2/unlock')->assertSessionHas('error', "Maricel Dela Cruz's account is not locked.");
-
         $this->put('/admin/users/3/password', ['password' => 'short', 'password_confirmation' => 'short'])
             ->assertSessionHasErrors(['password']);
         $this->put('/admin/users/3/password', ['password' => 'Temp2026x', 'password_confirmation' => 'Temp2026x', 'must_change_password' => '1'])
             ->assertRedirect(route('admin.users.show', 3))
             ->assertSessionHas('success', 'Temporary password set for Joel Bautista. Their account is unlocked too. Give it to them in person.');
+        $this->assertDatabaseHas('users', ['id' => 3, 'status' => 'active', 'failed_attempts' => 0, 'must_change_password' => true]);
+        $this->assertTrue(Hash::check('Temp2026x', $this->user('joel')->password));
+
+        // Joel signs in with the temporary password and has to choose his own.
+        $this->signOut()->post('/login', ['username' => 'joel', 'password' => 'Temp2026x'])->assertRedirect(route('account.password.edit'));
+        $this->actingAs($this->user('owner'));
+
+        // Unlock: only a locked account, and then the old password works again.
+        $this->post('/admin/users/3/unlock')->assertSessionHas('error', "Joel Bautista's account is not locked.");
+        DB::table('users')->where('id', 2)->update(['status' => 'locked', 'failed_attempts' => 5, 'locked_at' => now()]);
+        $this->post('/admin/users/2/unlock')->assertRedirect(route('admin.users.show', 2))
+            ->assertSessionHas('success', "Maricel Dela Cruz's account unlocked. They can sign in with their current password.");
+        $this->assertDatabaseHas('users', ['id' => 2, 'status' => 'active', 'failed_attempts' => 0]);
+        $this->assertDatabaseHas('audit_logs', ['action' => 'Unlocked user account', 'reference' => 'maricel']);
 
         $this->put('/admin/users/6/password', ['password' => 'Temp2026x', 'password_confirmation' => 'Temp2026x'])
             ->assertSessionHas('error', 'Reactivate Liza Mendoza before resetting their password.');

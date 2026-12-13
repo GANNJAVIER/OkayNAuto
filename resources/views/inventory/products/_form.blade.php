@@ -86,7 +86,7 @@
         </x-card>
     </div>
 
-    {{-- owner only --}}
+    {{-- Cost and markup: this form is behind inventory_costs (owner only, routes/modules/inventory.php). --}}
     <div class="col-lg-5">
         <x-card title="Pricing" class="h-100">
             <div data-price-form>

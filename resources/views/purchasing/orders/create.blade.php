@@ -8,7 +8,6 @@
     <x-page-header :title="'New purchase order '.$number" subtitle="Order from one supplier. Costs start at that supplier's last cost or quote (else the product's current cost); change them if the supplier quotes differently."
         :breadcrumbs="['Purchasing' => null, 'Purchase orders' => route('purchasing.orders.index'), 'New' => null]" />
 
-    {{-- owner only --}}
     <form method="POST" action="{{ route('purchasing.orders.store') }}" data-po-form data-po-supplier-costs="{{ json_encode($supplierCosts) }}" novalidate>
         @csrf
         <div class="row g-3">
@@ -110,7 +109,7 @@
                     <x-form.input name="expected" type="date" label="Expected delivery" :min="\App\Support\SampleData::TODAY" />
                     <x-form.textarea name="notes" label="Notes for the supplier" rows="2" maxlength="500" />
                     <div class="small text-secondary">
-                        Compare suppliers' costs first in <a href="{{ route('suppliers.comparison.index') }}">Price Comparison</a>.
+                        Compare suppliers' costs first in @canopen('suppliers.comparison.index')<a href="{{ route('suppliers.comparison.index') }}">Price Comparison</a>@else<span>Price Comparison</span>@endcanopen.
                     </div>
                 </x-card>
                 <div class="d-grid gap-2">

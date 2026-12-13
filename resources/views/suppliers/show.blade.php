@@ -12,7 +12,9 @@
     <x-page-header :title="$supplier->name" :breadcrumbs="['Suppliers' => route('suppliers.index'), $supplier->name => null]">
         <a href="{{ route('suppliers.edit', $supplier->id) }}" class="btn btn-outline-secondary"><i class="bi bi-pencil"></i> Edit</a>
         @unless ($inactive)
+            @canopen('purchasing.orders.create')
             <a href="{{ route('purchasing.orders.create', ['supplier' => $supplier->id]) }}" class="btn btn-outline-secondary"><i class="bi bi-cart-plus"></i> New purchase order</a>
+            @endcanopen
         @endunless
         @if ($openPayables->isNotEmpty())
             <a href="{{ route('suppliers.payables.index', ['supplier' => $supplier->id, 'status' => 'open']) }}" class="btn btn-primary"><i class="bi bi-cash-coin"></i> Pay invoices</a>

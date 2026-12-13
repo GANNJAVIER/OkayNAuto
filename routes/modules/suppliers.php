@@ -7,10 +7,10 @@ use App\Http\Controllers\Suppliers\SupplierController;
 use App\Http\Controllers\Suppliers\SupplierProductController;
 use Illuminate\Support\Facades\Route;
 
-// 04 / Supplier Management
+// 04 / Supplier Management: suppliers, their prices and payments (purchasing_manage).
 // Frontend-first: screens use sample data from App\Services\Suppliers\SupplierService;
 // write actions validate, then answer with pending() (nothing is saved yet).
-Route::prefix('suppliers')->name('suppliers.')->group(function () {
+Route::prefix('suppliers')->name('suppliers.')->middleware('can:purchasing_manage')->group(function () {
     // Fixed paths first, before the {supplier} wildcard.
     Route::get('/price-comparison', PriceComparisonController::class)->name('comparison.index');
 

@@ -15,10 +15,10 @@
 @section('content')
     <x-page-header :title="'Receipt '.$sale->number" :subtitle="Format::date($sale->date, 'M d, Y g:i A').' · '.$sale->cashier"
         :breadcrumbs="['Sales' => null, 'Sales history' => route('sales.index'), $sale->number => null]">
-        @if ($canReturn)
+        @if ($canReturn && \App\Support\Access::route('sales.returns.create'))
             <a href="{{ route('sales.returns.create', ['receipt' => $sale->number]) }}" class="btn btn-outline-secondary"><i class="bi bi-arrow-return-left"></i> Return / exchange</a>
         @endif
-        @if ($cancellable)
+        @if ($cancellable && \App\Support\Access::route('sales.cancellation.store'))
             <button type="button" class="btn btn-outline-danger" data-bs-toggle="modal" data-bs-target="#cancel-sale"><i class="bi bi-x-circle"></i> Request cancellation</button>
         @endif
     </x-page-header>
@@ -39,7 +39,7 @@
                 <strong>Cancellation requested</strong> by {{ $sale->cancellation->requested_by }} on @date($sale->cancellation->requested_at, 'M d, Y g:i A').
                 <div class="small">Reason: {{ $sale->cancellation->reason }} The sale stands until the owner decides.</div>
             </div>
-            {{-- owner only --}}
+            @can('approve')
             <div class="d-flex gap-2">
                 <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#reject-cancel">Reject</button>
                 <form method="POST" action="{{ route('sales.cancellation.approve', $sale->id) }}"
@@ -48,6 +48,7 @@
                     <button class="btn btn-sm btn-danger">Approve cancellation</button>
                 </form>
             </div>
+            @endcan
         </div>
     @endif
 
@@ -157,18 +158,20 @@
                     <dt>Status</dt><dd><x-status-badge :status="$sale->status" /></dd>
                     <dt>Payment</dt><dd><x-status-badge :status="$sale->payment_type" /></dd>
                     @if ($sale->customer_id)
-                        <dt>Customer</dt><dd><a href="{{ route('billing.customers.show', $sale->customer_id) }}">{{ $sale->customer }}</a></dd>
+                        <dt>Customer</dt><dd>@canopen('billing.customers.show')<a href="{{ route('billing.customers.show', $sale->customer_id) }}">{{ $sale->customer }}</a>@else<span>{{ $sale->customer }}</span>@endcanopen</dd>
                     @endif
                     @if ($isCredit)
-                        <dt>Statement</dt><dd><a href="{{ route('billing.statements.show', ['customer' => $sale->customer_id, 'type' => 'final', 'month' => substr($sale->date, 0, 7)]) }}">{{ \Illuminate\Support\Carbon::parse($sale->date)->format('F Y') }} SOA</a></dd>
+                        <dt>Statement</dt><dd>@canopen('billing.statements.show')<a href="{{ route('billing.statements.show', ['customer' => $sale->customer_id, 'type' => 'final', 'month' => substr($sale->date, 0, 7)]) }}">{{ \Illuminate\Support\Carbon::parse($sale->date)->format('F Y') }} SOA</a>@else<span>{{ \Illuminate\Support\Carbon::parse($sale->date)->format('F Y') }} SOA</span>@endcanopen</dd>
                     @endif
                     @if ($sale->discount > 0)
                         <dt>Discount</dt><dd>@money($sale->discount), approved by {{ $sale->discount_approved_by }}</dd>
                     @endif
-                    {{-- owner only --}}
+                    @can('inventory_costs')
                     <dt>Cost</dt><dd>@money($sale->cost)</dd>
-                    {{-- owner only --}}
+                    @endcan
+                    @can('inventory_costs')
                     <dt>Gross profit</dt>
+                    @endcan
                     <dd class="fw-semibold {{ $sale->profit >= 0 ? 'text-success' : 'text-danger' }}">
                         @money($sale->profit)
                         @if ($sale->total > 0)<span class="text-secondary fw-normal">({{ number_format($sale->profit / $sale->total * 100, 1) }}%)</span>@endif

@@ -16,7 +16,7 @@ use Illuminate\View\View;
  * What each role may do. The Owner role always has full access, so only the
  * Cashier and Inventory/Billing roles are edited (the routes only accept those).
  *
- * Phase 1: the form validates, then answers with pending(); nothing is saved.
+ * Saved through RoleService, which writes each change to the audit trail.
  */
 class RoleController extends Controller
 {
@@ -70,15 +70,19 @@ class RoleController extends Controller
             }
         })->validate();
 
-        return $this->pending('admin.roles.index')
-            ->with('success', "Permissions for {$role->label()} saved. They apply at each user's next sign-in.");
+        $this->roles->save($role, (array) $request->input('permissions'));
+
+        return redirect()->route('admin.roles.index')
+            ->with('success', "Permissions for {$role->label()} saved. They apply at once.");
     }
 
     public function reset(string $role): RedirectResponse
     {
         $role = Role::from($role);
 
-        return $this->pending('admin.roles.index')
+        $this->roles->reset($role);
+
+        return redirect()->route('admin.roles.index')
             ->with('success', "Permissions for {$role->label()} reset to the defaults.");
     }
 }

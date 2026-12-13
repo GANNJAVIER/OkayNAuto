@@ -2,9 +2,14 @@
 
 namespace App\Providers;
 
-use App\Enums\Role;
+use App\Enums\PermissionLevel;
+use App\Models\User;
+use App\Services\Admin\RoleService;
+use App\Services\Admin\SettingService;
+use App\Support\Access;
 use App\Support\Format;
 use Illuminate\Support\Facades\Blade;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
@@ -16,7 +21,9 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        // Settings and role levels are read once per request, then kept until saved.
+        $this->app->scoped(SettingService::class);
+        $this->app->scoped(RoleService::class);
     }
 
     /**
@@ -30,11 +37,23 @@ class AppServiceProvider extends ServiceProvider
             '[0-9]+',
         ));
 
-        // Placeholder signed-in user until authentication is implemented.
-        View::share('currentUser', (object) [
-            'name' => config('okaynauto.demo_user.name'),
-            'role' => Role::from(config('okaynauto.demo_user.role')),
-        ]);
+        // Roles & Permissions, enforced (CONVENTIONS section 7). Each permission in
+        // RoleService::catalog() is a gate: allowed at "Allowed" or "Owner approval"
+        // (the role may start the action; the module then asks for the owner's
+        // approval, see User::needsApproval()). The owner passes every gate.
+        Gate::before(fn (User $user) => $user->isOwner() ? true : null);
+        foreach (array_keys(RoleService::catalog()) as $permission) {
+            Gate::define($permission, fn (User $user) => $user->permission($permission) !== PermissionLevel::None);
+        }
+        // Purchase orders are read by whoever orders and by whoever receives the deliveries.
+        Gate::define('purchasing_view', fn (User $user) => $user->can('purchasing_orders') || $user->can('inventory_stock'));
+        // Approving or rejecting a request (a sale cancellation, …) is the owner's.
+        Gate::define('approve', fn (User $user) => false);
+        // @canopen('route.name') … @endcanopen: the link or button only for those who may open it.
+        Blade::if('canopen', fn (string $route) => Access::route($route));
+
+        // The signed-in account, for the top bar, the sidebar and the New Sale screen.
+        View::composer('*', fn (\Illuminate\View\View $view) => $view->with('currentUser', auth()->user()));
 
         // @money($amount) => ₱1,234.00
         Blade::directive('money', fn (string $expression) => '<?php echo e(\\'.Format::class."::money($expression)); ?>");

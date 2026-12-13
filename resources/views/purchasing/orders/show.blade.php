@@ -11,11 +11,14 @@
     <x-page-header :title="'Purchase order '.$order->number" :subtitle="$order->supplier.' · ordered '.Format::date($order->date).' by '.$order->ordered_by"
         :breadcrumbs="['Purchasing' => null, 'Purchase orders' => route('purchasing.orders.index'), $order->number => null]">
         @if ($order->status->isOpen())
-            {{-- owner only --}}
+            @canopen('purchasing.orders.cancel')
             <button type="button" class="btn btn-outline-danger" data-bs-toggle="modal" data-bs-target="#cancel-order">
                 <i class="bi bi-x-circle"></i> {{ $isOrdered ? 'Cancel order' : 'Close the rest' }}
             </button>
+            @endcanopen
+            @canopen('purchasing.deliveries.create')
             <a href="{{ route('purchasing.deliveries.create', ['order' => $order->id]) }}" class="btn btn-primary"><i class="bi bi-box-arrow-in-down"></i> Receive delivery</a>
+            @endcanopen
         @endif
     </x-page-header>
 
@@ -121,7 +124,7 @@
                         <tr><td colspan="6">
                             <x-empty-state icon="truck" title="Nothing delivered yet">
                                 @if ($order->status->isOpen())
-                                    When the supplier arrives, <a href="{{ route('purchasing.deliveries.create', ['order' => $order->id]) }}">receive the delivery</a>.
+                                    When the supplier arrives, @canopen('purchasing.deliveries.create')<a href="{{ route('purchasing.deliveries.create', ['order' => $order->id]) }}">receive the delivery</a>@else<span>receive the delivery</span>@endcanopen.
                                 @else
                                     This order was cancelled before anything arrived.
                                 @endif

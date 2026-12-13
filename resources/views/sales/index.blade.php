@@ -22,7 +22,9 @@
     <x-page-header title="Sales history" subtitle="Every receipt, newest first. Sales are never deleted; cancellations need the owner's approval."
         :breadcrumbs="['Sales' => null, 'Sales history' => null]">
         @include('partials.preview-states')
+        @canopen('sales.returns.create')
         <a href="{{ route('sales.returns.create') }}" class="btn btn-outline-secondary"><i class="bi bi-arrow-return-left"></i> Return / exchange</a>
+        @endcanopen
         <a href="{{ route('sales.create') }}" class="btn btn-primary"><i class="bi bi-plus-lg"></i> New sale</a>
     </x-page-header>
 
@@ -86,7 +88,7 @@
                             <div class="small text-secondary">@date($sale->date, 'M d, Y g:i A')</div>
                         </td>
                         <td>
-                            @if ($sale->customer_id)
+                            @if ($sale->customer_id && \App\Support\Access::route('billing.customers.show'))
                                 <a href="{{ route('billing.customers.show', $sale->customer_id) }}" class="text-body">{{ $sale->customer }}</a>
                             @else
                                 {{ $sale->customer }}

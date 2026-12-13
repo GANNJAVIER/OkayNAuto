@@ -15,8 +15,8 @@ use Illuminate\Support\Collection;
  * Types: text, code (a reference or SKU such as INV-D-0552: never split across
  * lines), int, money, percent, date (Y-m-d), datetime (Y-m-d H:i).
  * An enum value shows its label(). A row may carry '_link' => url for its first
- * column. Columns marked owner are cost and profit: hidden from other roles in
- * phase 2 (Owner only, CONVENTIONS section 6).
+ * column. Columns marked owner are cost and profit: shown only with the
+ * reports_profit permission (ReportController uses withoutOwnerColumns()).
  */
 final class Report
 {
@@ -41,6 +41,17 @@ final class Report
     public static function column(string $label, string $type = 'text', bool $owner = false): array
     {
         return ['label' => $label, 'type' => $type, 'owner' => $owner];
+    }
+
+    /**
+     * The same table without its cost and profit columns, on screen and in the CSV.
+     */
+    public function withoutOwnerColumns(): self
+    {
+        $columns = array_filter($this->columns, fn (array $column) => ! $column['owner']);
+        $totals = $this->totals === null ? null : array_intersect_key($this->totals, $columns);
+
+        return new self($this->key, $this->title, $columns, $this->rows, $totals, $this->note, $this->empty);
     }
 
     public function isNumeric(string $key): bool

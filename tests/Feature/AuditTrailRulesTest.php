@@ -10,7 +10,6 @@ use App\Services\Inventory\StockCountService;
 use App\Services\Inventory\StockMovementService;
 use App\Services\Purchasing\PurchaseService;
 use App\Services\Purchasing\SupplierReturnService;
-use App\Services\Sales\SaleService;
 use Tests\TestCase;
 
 /**
@@ -115,30 +114,22 @@ class AuditTrailRulesTest extends TestCase
             ->each(fn ($name) => $this->assertContains($name, $names, "$name is named in Inventory but has no user account."));
     }
 
-    public function test_user_activity_matches_the_audit_trail_or_the_sale(): void
+    public function test_user_activity_is_what_the_audit_trail_recorded_for_them(): void
     {
         $users = app(UserService::class);
         $audit = app(AuditLogService::class)->entries();
-        $sales = app(SaleService::class);
 
         foreach ($users->users() as $user) {
-            foreach ($users->find($user->id)->activity as $row) {
-                // Logged: the same person, reference and minute in the audit trail.
-                $logged = $audit->contains(fn ($e) => $e->reference === $row->reference && $e->user === $user->name && substr($e->at, 0, 16) === $row->at);
-                if ($logged) {
-                    continue;
-                }
+            $mine = $audit->where('user_id', $user->id)->values();
+            $activity = $users->find($user->id)->activity;
 
-                // Not logged (an ordinary sale, a cancellation request): it must match the sale itself.
-                $sale = $sales->findByNumber($row->reference);
-                $this->assertNotNull($sale, "{$user->name}'s activity {$row->reference} at {$row->at} is in neither the audit trail nor Sales.");
-                if (str_starts_with($row->action, 'Cancellation request')) {
-                    $this->assertSame([$sale->cancellation->requested_at, $sale->cancellation->requested_by], [$row->at, $user->name], "{$row->reference}: cancellation request");
-                } else {
-                    $this->assertSame([$sale->date, $sale->cashier], [$row->at, $user->name], "{$row->reference}: time or cashier");
-                    $this->assertEquals($sale->total, $row->amount, "{$row->reference}: amount");
-                }
-            }
+            $this->assertSame(
+                $mine->map(fn ($e) => [$e->at, $e->action, $e->reference, $e->module])->all(),
+                $activity->map(fn ($row) => [$row->at, $row->action, $row->reference, $row->module])->all(),
+                "{$user->name}'s activity is their audit trail, newest first",
+            );
         }
+        $this->assertCount(6, $users->find(2)->activity, 'Maricel recorded 6 entries');
+        $this->assertCount(0, $users->find(5)->activity, 'Ramil has not signed in yet');
     }
 }

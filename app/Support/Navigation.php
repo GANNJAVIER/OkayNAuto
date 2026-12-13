@@ -2,15 +2,15 @@
 
 namespace App\Support;
 
-use App\Enums\Role;
 use App\Services\Reports\ReportService;
 
 /**
  * Single source of truth for the sidebar menu.
  *
  * Each module has a label, a Bootstrap Icons name, a tint (the colour of its
- * icon tile, .ona-tile--<tint> in components/_tiles.scss), the roles allowed to
- * see it, and either a route (single link) or a list of child links.
+ * icon tile, .ona-tile--<tint> in components/_tiles.scss),
+ * and either a route (single link) or a list of child links. Who sees a link
+ * is the permission on its route (visible()), never a list here.
  * "active" is a route-name pattern passed to request()->routeIs(). A child
  * may add "params" for its route (the Reports categories): it is then active
  * only when the current URL has those route parameters too.
@@ -22,8 +22,6 @@ class Navigation
      */
     public static function modules(): array
     {
-        $all = Role::cases();
-
         return [
             [
                 'label' => 'Dashboard',
@@ -31,14 +29,12 @@ class Navigation
                 'tint' => 'blue',
                 'route' => 'dashboard',
                 'active' => 'dashboard',
-                'roles' => $all,
             ],
             [
                 'label' => 'Inventory',
                 'icon' => 'box-seam',
                 'tint' => 'orange',
                 'active' => 'inventory.*',
-                'roles' => $all,
                 'children' => [
                     ['label' => 'Products', 'route' => 'inventory.products.index', 'active' => 'inventory.products.*'],
                     ['label' => 'Categories', 'route' => 'inventory.categories.index', 'active' => 'inventory.categories.*'],
@@ -51,7 +47,6 @@ class Navigation
                 'icon' => 'cart-plus',
                 'tint' => 'teal',
                 'active' => 'purchasing.*',
-                'roles' => [Role::Owner, Role::InventoryBilling],
                 'children' => [
                     ['label' => 'Purchase Orders', 'route' => 'purchasing.orders.index', 'active' => 'purchasing.orders.*'],
                     ['label' => 'Deliveries', 'route' => 'purchasing.deliveries.index', 'active' => 'purchasing.deliveries.*'],
@@ -63,7 +58,6 @@ class Navigation
                 'icon' => 'truck',
                 'tint' => 'green',
                 'active' => 'suppliers.*',
-                'roles' => [Role::Owner, Role::InventoryBilling],
                 'children' => [
                     ['label' => 'Supplier List', 'route' => 'suppliers.index', 'active' => ['suppliers.index', 'suppliers.create', 'suppliers.show', 'suppliers.edit']],
                     ['label' => 'Price Comparison', 'route' => 'suppliers.comparison.index', 'active' => 'suppliers.comparison.*'],
@@ -75,7 +69,6 @@ class Navigation
                 'icon' => 'receipt',
                 'tint' => 'indigo',
                 'active' => 'sales.*',
-                'roles' => [Role::Owner, Role::Cashier],
                 'children' => [
                     ['label' => 'New Sale', 'route' => 'sales.create', 'active' => 'sales.create'],
                     ['label' => 'Sales History', 'route' => 'sales.index', 'active' => ['sales.index', 'sales.show']],
@@ -87,7 +80,6 @@ class Navigation
                 'icon' => 'people',
                 'tint' => 'pink',
                 'active' => 'billing.*',
-                'roles' => [Role::Owner, Role::InventoryBilling],
                 'children' => [
                     ['label' => 'Customers', 'route' => 'billing.customers.index', 'active' => 'billing.customers.*'],
                     ['label' => 'Statements of Account', 'route' => 'billing.statements.index', 'active' => 'billing.statements.*'],
@@ -99,7 +91,6 @@ class Navigation
                 'icon' => 'bar-chart-line',
                 'tint' => 'purple',
                 'active' => 'reports.*',
-                'roles' => [Role::Owner, Role::InventoryBilling],
                 'children' => [
                     ['label' => 'Overview', 'route' => 'reports.index', 'active' => 'reports.index'],
                     ...array_map(
@@ -115,7 +106,6 @@ class Navigation
                 'icon' => 'shield-lock',
                 'tint' => 'gray',
                 'active' => 'admin.*',
-                'roles' => [Role::Owner],
                 'children' => [
                     ['label' => 'Users', 'route' => 'admin.users.index', 'active' => 'admin.users.*'],
                     ['label' => 'Roles & Permissions', 'route' => 'admin.roles.index', 'active' => 'admin.roles.*'],
@@ -128,15 +118,27 @@ class Navigation
     }
 
     /**
-     * Modules visible to the given role.
+     * The menu for the signed-in account: each link only if its route's
+     * permission allows it (App\Support\Access), and each module only if it
+     * still has a link.
      *
      * @return array<int, array<string, mixed>>
      */
-    public static function for(Role $role): array
+    public static function visible(): array
     {
-        return array_values(array_filter(
-            self::modules(),
-            fn (array $module) => in_array($role, $module['roles'], true),
-        ));
+        $menu = [];
+        foreach (self::modules() as $module) {
+            if (isset($module['children'])) {
+                $module['children'] = array_values(array_filter($module['children'], fn (array $child) => Access::route($child['route'])));
+                if ($module['children'] === []) {
+                    continue;
+                }
+            } elseif (! Access::route($module['route'])) {
+                continue;
+            }
+            $menu[] = $module;
+        }
+
+        return $menu;
     }
 }

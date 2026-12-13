@@ -19,10 +19,11 @@
         <div class="col-sm-6 col-xl-3">
             <x-stat-card label="With variance" :value="$count->variance_items" icon="exclamation-diamond" variant="danger" hint="Counted differs from recorded" />
         </div>
-        {{-- owner only --}}
+        @can('inventory_costs')
         <div class="col-sm-6 col-xl-3">
             <x-stat-card label="Net variance value" :value="\App\Support\Format::money($count->variance_value)" icon="cash-stack" variant="secondary" hint="At cost" />
         </div>
+        @endcan
     </div>
 
     @if ($count->status === \App\Enums\CountStatus::Completed && $count->variance_items)
@@ -41,7 +42,7 @@
                 <th class="ona-num">Recorded</th>
                 <th class="ona-num">Counted</th>
                 <th class="ona-num">Variance</th>
-                <th class="ona-num">Variance value</th>{{-- owner only --}}
+                @can('inventory_costs')<th class="ona-num">Variance value</th>@endcan
             </x-slot:head>
             @foreach ($count->lines as $line)
                 <tr>
@@ -62,7 +63,7 @@
                             {{ $line->variance > 0 ? '+' : '' }}{{ $line->variance }}
                         @endif
                     </td>
-                    <td class="ona-num">@money($line->variance_value)</td>{{-- owner only --}}
+                    @can('inventory_costs')<td class="ona-num">@money($line->variance_value)</td>@endcan
                 </tr>
             @endforeach
         </x-data-table>

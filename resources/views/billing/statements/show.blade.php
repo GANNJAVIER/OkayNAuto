@@ -11,9 +11,11 @@
             <a href="{{ route('billing.customers.show', $customer->id) }}" class="btn btn-outline-secondary">View customer</a>
             @if ($statement->type === 'final')
                 {{-- BR-14: only the owner corrects an issued statement. --}}
+                @canopen('billing.statements.correct')
                 <button type="button" class="btn btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#correct-statement">
                     <i class="bi bi-pencil-square"></i> Correct <span class="badge text-bg-light">Owner only</span>
                 </button>
+                @endcanopen
             @endif
             <button type="button" class="btn btn-primary" onclick="window.print()"><i class="bi bi-printer"></i> Print</button>
         </x-page-header>

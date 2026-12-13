@@ -5,9 +5,11 @@
 @section('content')
     <x-page-header title="Categories" subtitle="How products are grouped, and how much stock each group holds"
         :breadcrumbs="['Inventory' => null, 'Categories' => null]">
+        @canopen('inventory.categories.store')
         <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#add-category">
             <i class="bi bi-plus-lg"></i> Add category
         </button>
+        @endcanopen
     </x-page-header>
 
     <div class="row g-3 mb-4">
@@ -35,7 +37,7 @@
                 <th>Category</th>
                 <th class="ona-num">Products</th>
                 <th class="ona-num">On hand</th>
-                <th class="ona-num">Stock value</th>{{-- owner only --}}
+                @can('inventory_costs')<th class="ona-num">Stock value</th>@endcan
                 <th>Restock</th>
                 <th></th>
             </x-slot:head>
@@ -44,7 +46,7 @@
                     <td class="fw-semibold">{{ $category->name }}</td>
                     <td class="ona-num">{{ $category->products }}</td>
                     <td class="ona-num">{{ number_format($category->on_hand) }}</td>
-                    <td class="ona-num">@money($category->stock_value)</td>{{-- owner only --}}
+                    @can('inventory_costs')<td class="ona-num">@money($category->stock_value)</td>@endcan
                     <td>
                         @if ($category->needs_restock)
                             <x-status-badge :label="$category->needs_restock.' '.Str::plural('item', $category->needs_restock)" variant="warning" />

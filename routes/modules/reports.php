@@ -4,8 +4,9 @@ use App\Http\Controllers\Reports\ReportController;
 use App\Services\Reports\ReportService;
 use Illuminate\Support\Facades\Route;
 
-// 07 / Reports Management
-Route::prefix('reports')->name('reports.')->controller(ReportController::class)->group(function () {
+// 07 / Reports Management (reports_view). Cost and profit figures in them need
+// reports_profit (owner only); ReportController leaves them out for others.
+Route::prefix('reports')->name('reports.')->controller(ReportController::class)->middleware('can:reports_view')->group(function () {
     $categories = array_keys(ReportService::CATEGORIES);
 
     Route::get('/', 'index')->name('index');

@@ -17,12 +17,13 @@
                 <strong>Credit hold.</strong> @money($customer->overdue) is overdue (oldest {{ $customer->days_overdue }} days).
                 New credit sales are blocked until it is paid, unless the owner allows an exception.
             </div>
-            {{-- owner only --}}
+            @canopen('billing.customers.credit-exception')
             <form method="POST" action="{{ route('billing.customers.credit-exception', $customer->id) }}"
                 data-confirm="Allow {{ $customer->name }} one more credit sale while overdue?" data-confirm-title="Allow one credit sale?" data-confirm-variant="warning">
                 @csrf
                 <button class="btn btn-sm btn-warning">Allow one credit sale</button>
             </form>
+            @endcanopen
         </div>
     @endif
 
@@ -43,9 +44,11 @@
             <x-stat-card label="Advance" :value="\App\Support\Format::money($customer->advance)" icon="wallet2" variant="secondary" hint="Paid ahead, for future purchases" />
             @if ($customer->advance > 0)
                 {{-- Excess payments may be kept as credit or refunded (owner or senior staff). --}}
+                @canopen('billing.customers.refund')
                 <button type="button" class="btn btn-sm btn-link px-0 mt-1" data-bs-toggle="modal" data-bs-target="#refund-advance">
                     <i class="bi bi-arrow-return-left"></i> Refund the advance
                 </button>
+                @endcanopen
             @endif
         </div>
     </div>

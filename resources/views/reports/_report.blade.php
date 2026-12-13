@@ -15,7 +15,6 @@
     <x-data-table>
         <x-slot:head>
             @foreach ($report->columns as $key => $column)
-                {{-- owner only: columns marked owner (cost, profit) are hidden from other roles in phase 2 --}}
                 <th @class(['ona-num' => $report->isNumeric($key)])>{{ $column['label'] }}</th>
             @endforeach
         </x-slot:head>

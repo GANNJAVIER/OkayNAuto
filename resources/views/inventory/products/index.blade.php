@@ -5,17 +5,20 @@
 @section('content')
     <x-page-header title="Products" subtitle="Every item the store carries and how much is on hand"
         :breadcrumbs="['Inventory' => null, 'Products' => null]">
+        @canopen('inventory.products.create')
         <a href="{{ route('inventory.products.create') }}" class="btn btn-primary"><i class="bi bi-plus-lg"></i> Add product</a>
+        @endcanopen
     </x-page-header>
 
     <div class="row g-3 mb-4">
         <div class="col-sm-6 col-xl-3">
             <x-stat-card label="Products" :value="$summary['total']" icon="box-seam" variant="primary" hint="Items in the catalog" />
         </div>
-        {{-- owner only --}}
+        @can('inventory_costs')
         <div class="col-sm-6 col-xl-3">
             <x-stat-card label="Stock value" :value="\App\Support\Format::money($summary['stock_value'])" icon="cash-stack" variant="success" hint="At cost" />
         </div>
+        @endcan
         <div class="col-sm-6 col-xl-3">
             <x-stat-card label="Low stock" :value="$summary['low']" icon="exclamation-triangle" variant="warning" :hint="config('okaynauto.low_stock_level').' or fewer on hand'" />
         </div>
@@ -47,7 +50,7 @@
                 <th>SKU</th>
                 <th>Product</th>
                 <th>Category</th>
-                <th class="ona-num">Cost</th>{{-- owner only --}}
+                @can('inventory_costs')<th class="ona-num">Cost</th>@endcan
                 <th class="ona-num">Price</th>
                 <th class="ona-num">On hand</th>
                 <th>Status</th>
@@ -60,10 +63,10 @@
                         <div class="small text-secondary">{{ $product->brand }}</div>
                     </td>
                     <td>{{ $product->category }}</td>
-                    <td class="ona-num">@money($product->cost)</td>{{-- owner only --}}
+                    @can('inventory_costs')<td class="ona-num">@money($product->cost)</td>@endcan
                     <td class="ona-num">
                         @money($product->price)
-                        <div class="small text-secondary">+{{ $product->markup }}%</div>{{-- owner only --}}
+                        @can('inventory_costs')<div class="small text-secondary">+{{ $product->markup }}%</div>@endcan
                     </td>
                     <td class="ona-num">{{ $product->stock }} <span class="small text-secondary">{{ $product->unit }}</span></td>
                     <td><x-status-badge :status="$product->status" /></td>

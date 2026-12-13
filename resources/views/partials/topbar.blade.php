@@ -4,17 +4,21 @@
         <i class="bi bi-list"></i>
     </button>
 
+    @canopen('inventory.products.index')
     <form class="d-none d-md-block flex-grow-1" style="max-width: 420px" role="search" action="{{ route('inventory.products.index') }}">
         <div class="input-group">
             <span class="input-group-text bg-white"><i class="bi bi-search"></i></span>
             <input type="search" name="q" class="form-control border-start-0" placeholder="Search products, part numbers…" aria-label="Search products">
         </div>
     </form>
+    @endcanopen
 
     <div class="ms-auto d-flex align-items-center gap-2">
-        <a href="{{ route('sales.create') }}" class="btn btn-primary btn-sm d-none d-sm-inline-flex align-items-center gap-1">
-            <i class="bi bi-plus-lg"></i> New Sale
-        </a>
+        @canopen('sales.create')
+            <a href="{{ route('sales.create') }}" class="btn btn-primary btn-sm d-none d-sm-inline-flex align-items-center gap-1">
+                <i class="bi bi-plus-lg"></i> New Sale
+            </a>
+        @endcanopen
 
         <div class="dropdown">
             <button class="btn btn-link text-decoration-none text-body d-flex align-items-center gap-2" data-bs-toggle="dropdown" aria-expanded="false">
@@ -25,7 +29,10 @@
                 </span>
             </button>
             <ul class="dropdown-menu dropdown-menu-end">
-                <li><a class="dropdown-item" href="{{ route('admin.settings.index') }}"><i class="bi bi-gear me-2"></i>Settings</a></li>
+                @canopen('admin.settings.index')
+                    <li><a class="dropdown-item" href="{{ route('admin.settings.index') }}"><i class="bi bi-gear me-2"></i>Settings</a></li>
+                @endcanopen
+                <li><a class="dropdown-item" href="{{ route('account.password.edit') }}"><i class="bi bi-key me-2"></i>Change password</a></li>
                 <li><hr class="dropdown-divider"></li>
                 <li>
                     <form method="POST" action="{{ route('logout') }}">

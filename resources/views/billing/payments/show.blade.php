@@ -7,9 +7,12 @@
         :breadcrumbs="['Customers & Billing' => null, 'Customer payments' => route('billing.payments.index'), $payment->reference => null]">
         <a href="{{ route('billing.customers.show', $payment->customer_id) }}" class="btn btn-outline-secondary">View customer</a>
         {{-- Payment corrections: owner or senior staff (Roles & Permissions), always with a reason. --}}
+        @canopen('billing.payments.update')
         <button type="button" class="btn btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#correct-payment">
             <i class="bi bi-pencil-square"></i> Correct
         </button>
+        @endcanopen
+        @canopen('billing.payments.void')
         <button type="button" class="btn btn-outline-danger"
             data-confirm-action="{{ route('billing.payments.void', $payment->id) }}"
             data-confirm-title="Void payment {{ $payment->reference }}?"
@@ -17,6 +20,7 @@
             data-confirm-button="Void payment" data-confirm-variant="danger" data-confirm-reason>
             Void
         </button>
+        @endcanopen
     </x-page-header>
 
     <div class="row g-3 mb-4">

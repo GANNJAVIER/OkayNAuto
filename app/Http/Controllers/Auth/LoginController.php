@@ -2,13 +2,20 @@
 
 namespace App\Http\Controllers\Auth;
 
+use App\Enums\AuditEvent;
 use App\Enums\SignInResult;
 use App\Http\Controllers\Controller;
+use App\Services\Admin\AuditLogService;
 use App\Services\Admin\UserService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\View\View;
 
+/**
+ * Signing in and out. Every attempt is recorded (UserService::signIn), and an
+ * account locks after too many wrong passwords in a row.
+ */
 class LoginController extends Controller
 {
     public function create(): View
@@ -16,10 +23,6 @@ class LoginController extends Controller
         return view('auth.login');
     }
 
-    /**
-     * Frontend-first: checks the username against the sample users (any password
-     * works for an active one), then goes to the dashboard. See UserService::signIn().
-     */
     public function store(Request $request, UserService $users): RedirectResponse
     {
         $data = $request->validate([
@@ -27,16 +30,30 @@ class LoginController extends Controller
             'password' => ['required', 'string', 'max:255'],
         ]);
 
-        $result = $users->signIn($data['username'], $data['password']);
+        [$result, $user] = $users->signIn($data['username'], $data['password'], $request->ip(), AuditLogService::device($request->userAgent()));
+
         if ($result !== SignInResult::Success) {
             return back()->withInput($request->only('username'))->withErrors(['username' => $result->message()]);
         }
 
-        return redirect()->route('dashboard');
+        Auth::login($user);
+        $request->session()->regenerate();
+
+        return $user->must_change_password
+            ? redirect()->route('account.password.edit')
+            : redirect()->intended(route('dashboard'));
     }
 
-    public function destroy(): RedirectResponse
+    public function destroy(Request $request, AuditLogService $audit): RedirectResponse
     {
+        if ($user = $request->user()) {
+            $audit->record('Users', AuditEvent::Security, 'Signed out', $user->username);
+        }
+
+        Auth::logout();
+        $request->session()->invalidate();
+        $request->session()->regenerateToken();
+
         return redirect()->route('login');
     }
 }

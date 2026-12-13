@@ -66,7 +66,7 @@
     <div class="row g-3 mb-4">
         @foreach ($stats as $stat)
             <div class="col-sm-6 col-xl-3">
-                {{-- owner only when $stat['owner'] (cost and profit) --}}
+                {{-- Cost and profit stats are left out by ReportController for roles without reports_profit. --}}
                 <x-stat-card :label="$stat['label']" :icon="$stat['icon']" :variant="$stat['variant']" :hint="$stat['hint']"
                     :value="$stat['type'] === 'money' ? Format::money($stat['value']) : Format::number($stat['value'])" />
             </div>

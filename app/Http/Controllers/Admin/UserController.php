@@ -15,9 +15,9 @@ use Illuminate\View\View;
 /**
  * Staff user accounts (owner only).
  *
- * Phase 1: write actions validate the form and check the account rules
- * (no changing your own role, always keep one active owner), then answer
- * with pending(); nothing is saved. The list accepts ?preview=empty|error.
+ * Write actions validate the form, check the account rules (no changing your
+ * own role, always keep one active owner), then save through UserService,
+ * which writes the audit trail. The list accepts ?preview=empty|error.
  * Users are never deleted: their sales and audit trail entries must stay.
  */
 class UserController extends Controller
@@ -54,11 +54,13 @@ class UserController extends Controller
     public function store(Request $request): RedirectResponse
     {
         $data = $request->validate($this->rules() + [
-            'password' => ['required', 'string', 'min:'.UserService::MIN_PASSWORD_LENGTH, 'confirmed'],
+            'password' => ['required', 'string', 'min:'.$this->users->minPasswordLength(), 'confirmed'],
             'must_change_password' => ['boolean'],
         ], [], $this->attributes());
 
-        return $this->pending('admin.users.index')
+        $this->users->create($data + ['must_change_password' => $request->boolean('must_change_password', true)]);
+
+        return redirect()->route('admin.users.index')
             ->with('success', "Account \"{$data['username']}\" created for {$data['name']}. Give them the temporary password in person.");
     }
 
@@ -98,7 +100,9 @@ class UserController extends Controller
             }
         }
 
-        return $this->pending('admin.users.show', [$user])
+        $this->users->update($user, $data);
+
+        return redirect()->route('admin.users.show', [$user])
             ->with('success', "Changes to {$data['name']}'s account saved.");
     }
 
@@ -110,7 +114,9 @@ class UserController extends Controller
         $record = $this->findOrFail($user);
 
         if ($record->status === UserStatus::Inactive) {
-            return $this->pending('admin.users.show', [$user])
+            $this->users->reactivate($user);
+
+            return redirect()->route('admin.users.show', [$user])
                 ->with('success', "{$record->name} reactivated. They can sign in again.");
         }
 
@@ -121,9 +127,10 @@ class UserController extends Controller
             return back()->with('error', "{$record->name} is the only active owner and cannot be deactivated.");
         }
 
-        $request->validate(['reason' => ['required', 'string', 'max:255']]);
+        $data = $request->validate(['reason' => ['required', 'string', 'max:255']]);
+        $this->users->deactivate($user, $data['reason']);
 
-        return $this->pending('admin.users.show', [$user])
+        return redirect()->route('admin.users.show', [$user])
             ->with('success', "{$record->name} deactivated. Their records are kept.");
     }
 
@@ -135,7 +142,9 @@ class UserController extends Controller
             return back()->with('error', "{$record->name}'s account is not locked.");
         }
 
-        return $this->pending('admin.users.show', [$user])
+        $this->users->unlock($user);
+
+        return redirect()->route('admin.users.show', [$user])
             ->with('success', "{$record->name}'s account unlocked. They can sign in with their current password.");
     }
 

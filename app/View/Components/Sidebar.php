@@ -2,22 +2,21 @@
 
 namespace App\View\Components;
 
-use App\Enums\Role;
 use App\Support\Navigation;
 use Illuminate\View\Component;
 use Illuminate\View\View;
 
 /**
- * Sidebar menu filtered by the current user's role.
+ * Sidebar menu: only the links the signed-in account may open.
  */
 class Sidebar extends Component
 {
     /** @var array<int, array<string, mixed>> */
     public array $modules;
 
-    public function __construct(Role $role)
+    public function __construct()
     {
-        $this->modules = Navigation::for($role);
+        $this->modules = Navigation::visible();
     }
 
     /**

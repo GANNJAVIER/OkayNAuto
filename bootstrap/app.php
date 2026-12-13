@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\ApplySettings;
 use App\Http\Middleware\PlainQueryValues;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -13,8 +14,12 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        // Saved Settings apply to the whole request, including the sign-out time.
+        $middleware->web(prepend: [ApplySettings::class]);
         // List filters in the URL are plain text; see the class.
         $middleware->web(append: [PlainQueryValues::class]);
+        $middleware->redirectGuestsTo(fn () => route('login'));
+        $middleware->redirectUsersTo(fn () => route('dashboard'));
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(

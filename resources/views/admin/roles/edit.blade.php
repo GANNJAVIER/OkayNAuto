@@ -67,7 +67,7 @@
                     @empty
                         <p class="small text-secondary mb-0">No active users have this role yet.</p>
                     @endforelse
-                    <p class="small text-secondary mt-2 mb-0">Changes apply at each user's next sign-in.</p>
+                    <p class="small text-secondary mt-2 mb-0">Changes apply at once, on each user's next click.</p>
                 </x-card>
 
                 <x-card class="mb-3">

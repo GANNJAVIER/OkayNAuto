@@ -11,7 +11,7 @@
     $customerData = $customers->map(fn ($c) => [
         'id' => $c->id, 'name' => $c->name, 'hold' => $c->credit_hold,
         'balance' => $c->balance, 'overdue' => $c->overdue, 'advance' => $c->advance,
-        'url' => route('billing.customers.show', $c->id),
+        'url' => \App\Support\Access::route('billing.customers.show') ? route('billing.customers.show', $c->id) : null,
     ])->values();
     $initialCart = collect(old('items', []))->map(fn ($i) => ['id' => (int) ($i['product_id'] ?? 0), 'qty' => (int) ($i['quantity'] ?? 1)])->values();
     $type = old('payment_type', 'cash');
@@ -154,8 +154,10 @@
                             <dt class="ona-pos__grand">Total</dt><dd class="ona-pos__grand" data-pos-total="total">@money(0)</dd>
                         </dl>
 
+                        {{-- Discounts: only for roles with "Give discounts" (Roles & Permissions). --}}
+                        @can('sales_discount')
                         <details class="mb-3" @if (old('discount')) open @endif data-pos-discount-box>
-                            <summary class="small fw-semibold text-primary">Give a discount (owner approval)</summary>
+                            <summary class="small fw-semibold text-primary">Give a discount{{ $currentUser->needsApproval('sales_discount') ? ' (owner approval)' : '' }}</summary>
                             <div class="row g-2 mt-1">
                                 <div class="col-sm-5">
                                     <x-form.input name="discount" label="Amount" type="number" min="0" step="0.01" :prepend="config('okaynauto.currency.symbol')" data-pos-discount />
@@ -164,8 +166,12 @@
                                     <x-form.input name="discount_reason" label="Reason" maxlength="120" placeholder="e.g. Fleet order" data-pos-discount-reason />
                                 </div>
                             </div>
-                            <div class="form-text mt-n2">Cashiers need the owner's approval for a discount. It is kept in the audit trail.</div>
+                            <div class="form-text mt-n2">{{ $currentUser->needsApproval('sales_discount') ? 'A discount needs the owner\'s approval.' : 'Give the reason.' }} It is kept in the audit trail.</div>
                         </details>
+                        @else
+                            <input type="hidden" name="discount" value="" data-pos-discount>
+                            <input type="hidden" name="discount_reason" value="" data-pos-discount-reason>
+                        @endcan
 
                         <div data-pos-cash-box>
                             <x-form.input name="tendered" label="Amount received" type="number" min="0" step="0.01" :prepend="config('okaynauto.currency.symbol')" data-pos-tendered />

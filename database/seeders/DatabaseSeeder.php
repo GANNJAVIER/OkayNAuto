@@ -2,24 +2,39 @@
 
 namespace Database\Seeders;
 
-use App\Models\User;
-use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Facades\DB;
 
+/**
+ * The sample records the screens were built with (Dec 2026), for development
+ * and the tests (`php artisan migrate:fresh --seed`). Phase 0 seeds the
+ * Foundation tables; each later phase adds its module's seeder here.
+ *
+ * Not for the store install: there, the owner account is created on install
+ * and the store starts from its own records.
+ */
 class DatabaseSeeder extends Seeder
 {
-    use WithoutModelEvents;
+    /** Password of every sample account (owner, maricel, ana.reyes…). Development only. */
+    public const SAMPLE_PASSWORD = 'okaynauto2026';
 
-    /**
-     * Seed the application's database.
-     */
     public function run(): void
     {
-        // User::factory(10)->create();
-
-        User::factory()->create([
-            'name' => 'Test User',
-            'email' => 'test@example.com',
+        $this->call([
+            UserSeeder::class,
+            RolePermissionSeeder::class,
+            SettingSeeder::class,
+            AuditLogSeeder::class,
+            DocumentSequenceSeeder::class,
         ]);
+    }
+
+    /**
+     * After inserting rows with fixed ids, move the table's id sequence past them
+     * so the next row the app adds gets a new id.
+     */
+    public static function syncIdSequence(string $table): void
+    {
+        DB::statement("SELECT setval(pg_get_serial_sequence('{$table}', 'id'), (SELECT MAX(id) FROM {$table}))");
     }
 }

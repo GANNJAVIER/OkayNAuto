@@ -8,7 +8,9 @@
     <x-page-header :title="'Delivery '.$delivery->number" :subtitle="$delivery->supplier.' · received '.Format::date($delivery->date, 'M d, Y g:i A').' by '.$delivery->received_by"
         :breadcrumbs="['Purchasing' => null, 'Deliveries' => route('purchasing.deliveries.index'), $delivery->number => null]">
         @if ($canReturn)
+            @canopen('purchasing.returns.create')
             <a href="{{ route('purchasing.returns.create', ['delivery' => $delivery->number]) }}" class="btn btn-outline-secondary"><i class="bi bi-arrow-return-left"></i> Return to supplier</a>
+            @endcanopen
         @endif
     </x-page-header>
 

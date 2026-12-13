@@ -2,11 +2,12 @@
 
 namespace App\Services\Admin;
 
+use App\Enums\AuditEvent;
 use App\Enums\PermissionLevel;
 use App\Enums\Role;
 use App\Enums\UserStatus;
-use App\Support\SampleData;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 
 /**
  * System Administration > Roles & Permissions.
@@ -15,91 +16,42 @@ use Illuminate\Support\Collection;
  * Cashier and Inventory/Billing roles may do. The Owner role always has every
  * permission, and "locked" permissions are owner-only by client requirement.
  *
- * Frontend-first: sample data shaped like future Eloquent results
- * (a role_permissions table: role, permission key, level).
+ * The permissions themselves (name, area, owner-only, default level) are
+ * catalog() below; each editable role's level is a row of role_permissions.
  */
 class RoleService
 {
-    public function __construct(private UserService $users) {}
+    /** The roles the owner can edit; the Owner role always has full access. */
+    public const EDITABLE_ROLES = ['cashier', 'inventory_billing'];
+
+    /** @var array<string, array<string, string>> role => permission => level, read once per request */
+    private array $levels = [];
+
+    public function __construct(private UserService $users, private AuditLogService $audit) {}
 
     /**
-     * Every permission with each role's level, grouped later by "area".
-     */
-    public function permissions(): Collection
-    {
-        return SampleData::collect(array_map(fn (array $row) => [
-            'key' => $row[0],
-            'area' => $row[1],
-            'action' => $row[2],
-            'locked' => $row[3],
-            'levels' => ['owner' => PermissionLevel::Allowed, 'cashier' => $row[4], 'inventory_billing' => $row[5]],
-            'defaults' => ['owner' => PermissionLevel::Allowed, 'cashier' => $row[6] ?? $row[4], 'inventory_billing' => $row[7] ?? $row[5]],
-        ], $this->permissionRows()));
-    }
-
-    /**
-     * The roles with their users and permission counts.
-     */
-    public function roles(): Collection
-    {
-        $permissions = $this->permissions();
-        $users = $this->users->users();
-
-        return collect(Role::cases())->map(function (Role $role) use ($permissions, $users) {
-            $levels = $permissions->map(fn ($permission) => $permission->levels->{$role->value});
-            $members = $users->where('role', $role);
-
-            return SampleData::object([
-                'role' => $role,
-                'editable' => $role !== Role::Owner,
-                'users' => $members->where('status', '!=', UserStatus::Inactive)->values()->all(),
-                'inactive_users' => $members->where('status', UserStatus::Inactive)->count(),
-                'allowed' => $levels->filter(fn ($level) => $level === PermissionLevel::Allowed)->count(),
-                'approval' => $levels->filter(fn ($level) => $level === PermissionLevel::Approval)->count(),
-                'changed' => $permissions->filter(fn ($p) => $p->levels->{$role->value} !== $p->defaults->{$role->value})->count(),
-                'updated_at' => $this->updatedRows()[$role->value][0] ?? null,
-                'updated_by' => $this->updatedRows()[$role->value][1] ?? null,
-            ]);
-        });
-    }
-
-    public function role(Role $role): object
-    {
-        return $this->roles()->first(fn ($row) => $row->role === $role);
-    }
-
-    /**
-     * When each editable role's permissions last changed.
+     * Every permission: key => area, action, locked (owner-only), and the default
+     * level for each role.
      *
-     * @return array<string, array{0: string, 1: string}>
+     * @return array<string, array{area: string, action: string, locked: bool, defaults: array<string, PermissionLevel>}>
      */
-    private function updatedRows(): array
-    {
-        return [
-            'cashier' => ['2026-11-20 17:15', 'Store Owner'],
-            'inventory_billing' => ['2026-09-01 08:30', 'Store Owner'],
-        ];
-    }
-
-    /**
-     * [key, area, action, locked, cashier, inventory/billing, default cashier, default inventory/billing]
-     * Defaults are only given where the current level differs from the default.
-     *
-     * @return array<int, array<int, mixed>>
-     */
-    private function permissionRows(): array
+    public static function catalog(): array
     {
         [$yes, $approval, $no] = [PermissionLevel::Allowed, PermissionLevel::Approval, PermissionLevel::None];
 
-        return [
+        // [key, area, action, locked, cashier default, inventory/billing default]
+        $rows = [
             ['sales_record', 'Sales', 'Record sales and print receipts', false, $yes, $no],
             ['sales_discount', 'Sales', 'Give discounts', false, $approval, $no],
-            ['sales_returns', 'Sales', 'Process returns and exchanges', false, $yes, $no, $approval],
+            ['sales_returns', 'Sales', 'Process returns and exchanges', false, $approval, $no],
             ['sales_void', 'Sales', 'Cancel a completed sale', false, $approval, $no],
             ['inventory_view', 'Inventory', 'View products, selling prices and stock', false, $yes, $yes],
             ['inventory_costs', 'Inventory', 'View costs and profit', true, $no, $no],
-            ['inventory_stock', 'Inventory', 'Record deliveries, stock counts and adjustments', false, $no, $yes],
-            ['purchasing_manage', 'Purchasing & Suppliers', 'Purchase orders and supplier payments', false, $no, $yes],
+            ['inventory_stock', 'Inventory', 'Record deliveries, supplier returns, stock counts and adjustments', false, $no, $yes],
+            // Who may create purchase orders is still open with the client: owner-only
+            // until they decide, then the owner changes this one level.
+            ['purchasing_orders', 'Purchasing & Suppliers', 'Create and cancel purchase orders', false, $no, $no],
+            ['purchasing_manage', 'Purchasing & Suppliers', 'Suppliers, supplier prices and supplier payments', false, $no, $yes],
             ['billing_payments', 'Billing', 'Record customer payments, prepare SOAs', false, $no, $yes],
             // Payment corrections: owner or senior staff (client interview); the owner
             // decides who counts as senior by setting this level.
@@ -111,5 +63,130 @@ class RoleService
             ['reports_profit', 'Reports', 'Profit reports', true, $no, $no],
             ['admin_manage', 'Administration', 'Users, roles, audit trail, backups and settings', true, $no, $no],
         ];
+
+        $catalog = [];
+        foreach ($rows as [$key, $area, $action, $locked, $cashier, $inventory]) {
+            $catalog[$key] = [
+                'area' => $area, 'action' => $action, 'locked' => $locked,
+                'defaults' => ['owner' => $yes, 'cashier' => $cashier, 'inventory_billing' => $inventory],
+            ];
+        }
+
+        return $catalog;
+    }
+
+    /**
+     * Every permission with each role's level and default, in catalog order.
+     */
+    public function permissions(): Collection
+    {
+        $levels = DB::table('role_permissions')->get()
+            ->groupBy('role')->map(fn ($rows) => $rows->pluck('level', 'permission'));
+
+        return collect(self::catalog())->map(function (array $permission, string $key) use ($levels) {
+            $level = fn (string $role) => PermissionLevel::tryFrom($levels[$role][$key] ?? '') ?? $permission['defaults'][$role];
+
+            return (object) [
+                'key' => $key,
+                'area' => $permission['area'],
+                'action' => $permission['action'],
+                'locked' => $permission['locked'],
+                'levels' => (object) ['owner' => PermissionLevel::Allowed, 'cashier' => $level('cashier'), 'inventory_billing' => $level('inventory_billing')],
+                'defaults' => (object) $permission['defaults'],
+            ];
+        })->values();
+    }
+
+    /**
+     * What a role may do for one permission. The owner may do everything; an
+     * owner-only (locked) permission is never more than "No access" for others.
+     */
+    public function level(Role $role, string $permission): PermissionLevel
+    {
+        if ($role === Role::Owner) {
+            return PermissionLevel::Allowed;
+        }
+        $catalog = self::catalog()[$permission] ?? null;
+        if (! $catalog || $catalog['locked']) {
+            return PermissionLevel::None;
+        }
+
+        // One query per role per request: the menu and every button ask.
+        $this->levels[$role->value] ??= DB::table('role_permissions')->where('role', $role->value)->pluck('level', 'permission')->all();
+
+        return PermissionLevel::tryFrom((string) ($this->levels[$role->value][$permission] ?? '')) ?? $catalog['defaults'][$role->value];
+    }
+
+    /**
+     * The roles with their users and permission counts.
+     */
+    public function roles(): Collection
+    {
+        $permissions = $this->permissions();
+        $users = $this->users->users();
+        $updated = DB::table('role_permissions')
+            ->leftJoin('users', 'users.id', '=', 'role_permissions.updated_by')
+            ->orderByDesc('role_permissions.updated_at')
+            ->get(['role_permissions.role', 'role_permissions.updated_at', 'users.name'])
+            ->unique('role')->keyBy('role');
+
+        return collect(Role::cases())->map(function (Role $role) use ($permissions, $users, $updated) {
+            $levels = $permissions->map(fn ($permission) => $permission->levels->{$role->value});
+            $members = $users->where('role', $role);
+
+            return (object) [
+                'role' => $role,
+                'editable' => $role !== Role::Owner,
+                'users' => $members->where('status', '!=', UserStatus::Inactive)->values()->all(),
+                'inactive_users' => $members->where('status', UserStatus::Inactive)->count(),
+                'allowed' => $levels->filter(fn ($level) => $level === PermissionLevel::Allowed)->count(),
+                'approval' => $levels->filter(fn ($level) => $level === PermissionLevel::Approval)->count(),
+                'changed' => $permissions->filter(fn ($p) => $p->levels->{$role->value} !== $p->defaults->{$role->value})->count(),
+                'updated_at' => UserService::time($updated[$role->value]->updated_at ?? null),
+                'updated_by' => $updated[$role->value]->name ?? null,
+            ];
+        });
+    }
+
+    public function role(Role $role): object
+    {
+        return $this->roles()->first(fn ($row) => $row->role === $role);
+    }
+
+    /**
+     * Saves an editable role's levels and records each change.
+     *
+     * @param  array<string, string>  $levels  permission key => PermissionLevel value
+     */
+    public function save(Role $role, array $levels, string $action = 'Changed role permissions'): void
+    {
+        DB::transaction(function () use ($role, $levels, $action) {
+            $current = $this->permissions()->keyBy('key');
+            $changes = [];
+
+            foreach (self::catalog() as $key => $permission) {
+                $new = PermissionLevel::from($levels[$key]);
+                $old = $current[$key]->levels->{$role->value};
+                if ($new === $old) {
+                    continue;
+                }
+                DB::table('role_permissions')->updateOrInsert(
+                    ['role' => $role->value, 'permission' => $key],
+                    ['level' => $new->value, 'updated_by' => auth()->id(), 'updated_at' => now()],
+                );
+                $changes[] = ['field' => $permission['action'], 'old' => $old->label(), 'new' => $new->label()];
+            }
+
+            if ($changes) {
+                $this->audit->record('Roles', AuditEvent::Updated, $action, $role->label(), changes: $changes);
+            }
+        });
+
+        unset($this->levels[$role->value]);
+    }
+
+    public function reset(Role $role): void
+    {
+        $this->save($role, collect(self::catalog())->map(fn ($p) => $p['defaults'][$role->value]->value)->all(), 'Reset role permissions to defaults');
     }
 }

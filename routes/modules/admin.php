@@ -8,10 +8,9 @@ use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\Admin\UserPasswordController;
 use Illuminate\Support\Facades\Route;
 
-// 08 / System Administration (owner only)
-// Frontend-first: screens use sample data from App\Services\Admin\*;
-// write actions validate, then answer with pending() (nothing is saved yet).
-Route::prefix('admin')->name('admin.')->group(function () {
+// 08 / System Administration: owner only (admin_manage is an owner-only permission).
+// Users, roles, settings and the audit trail are on the database; backups come in phase 5.
+Route::prefix('admin')->name('admin.')->middleware('can:admin_manage')->group(function () {
     // Users
     Route::resource('users', UserController::class)->only(['index', 'create', 'store', 'show', 'edit', 'update']);
     Route::patch('/users/{user}/status', [UserController::class, 'updateStatus'])->name('users.status');

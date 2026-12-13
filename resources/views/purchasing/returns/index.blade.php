@@ -10,7 +10,9 @@
     <x-page-header title="Supplier returns" subtitle="Stocked items sent back to the supplier because a fault was found after delivery."
         :breadcrumbs="['Purchasing' => null, 'Supplier returns' => null]">
         @include('partials.preview-states')
+        @canopen('purchasing.returns.create')
         <a href="{{ route('purchasing.returns.create') }}" class="btn btn-primary"><i class="bi bi-arrow-return-left"></i> Return to supplier</a>
+        @endcanopen
     </x-page-header>
 
     <div class="row g-3 mb-4">

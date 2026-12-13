@@ -32,7 +32,7 @@
                 @empty
                     <tr><td colspan="5">
                         <x-empty-state icon="cart-check" title="No orders are waiting for delivery">
-                            A delivery is always received against a <a href="{{ route('purchasing.orders.create') }}">purchase order</a>.
+                            A delivery is always received against a @canopen('purchasing.orders.create')<a href="{{ route('purchasing.orders.create') }}">purchase order</a>@else<span>purchase order</span>@endcanopen.
                         </x-empty-state>
                     </td></tr>
                 @endforelse

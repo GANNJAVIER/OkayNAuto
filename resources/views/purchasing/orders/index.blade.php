@@ -21,9 +21,12 @@
     <x-page-header title="Purchase orders" subtitle="What was ordered from each supplier and how much of it has arrived. Orders are never deleted."
         :breadcrumbs="['Purchasing' => null, 'Purchase orders' => null]">
         @include('partials.preview-states')
+        @canopen('purchasing.deliveries.create')
         <a href="{{ route('purchasing.deliveries.create') }}" class="btn btn-outline-secondary"><i class="bi bi-box-arrow-in-down"></i> Receive delivery</a>
-        {{-- owner only --}}
+        @endcanopen
+        @canopen('purchasing.orders.create')
         <a href="{{ route('purchasing.orders.create') }}" class="btn btn-primary"><i class="bi bi-plus-lg"></i> New purchase order</a>
+        @endcanopen
     </x-page-header>
 
     <div class="row g-3 mb-4">
@@ -113,7 +116,9 @@
                         <td><x-status-badge :status="$order->status" /></td>
                         <td class="text-end text-nowrap">
                             @if ($order->status->isOpen())
+                                @canopen('purchasing.deliveries.create')
                                 <a href="{{ route('purchasing.deliveries.create', ['order' => $order->id]) }}" class="btn btn-sm btn-outline-primary">Receive</a>
+                                @endcanopen
                             @endif
                             <a href="{{ route('purchasing.orders.show', $order->id) }}" class="btn btn-sm btn-light" aria-label="View {{ $order->number }}"><i class="bi bi-chevron-right"></i></a>
                         </td>
@@ -127,7 +132,7 @@
                                 </x-empty-state>
                             @else
                                 <x-empty-state icon="cart" title="No purchase orders yet">
-                                    <a href="{{ route('purchasing.orders.create') }}">Create the first order</a>. Deliveries are received against it.
+                                    @canopen('purchasing.orders.create')<a href="{{ route('purchasing.orders.create') }}">Create the first order</a>@else<span>Create the first order</span>@endcanopen. Deliveries are received against it.
                                 </x-empty-state>
                             @endif
                         </td>

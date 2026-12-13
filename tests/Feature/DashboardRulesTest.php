@@ -87,18 +87,23 @@ class DashboardRulesTest extends TestCase
 
     public function test_low_stock_level_and_return_period_have_one_source(): void
     {
-        config(['okaynauto.low_stock_level' => 10, 'okaynauto.return_days' => 14]);
+        // The owner saves the level in Settings; every request then uses it (ApplySettings).
+        app(SettingService::class)->save('inventory', ['low_stock_default' => 10]);
+        config(['okaynauto.return_days' => 14]);
+        $this->get('/dashboard')->assertOk();
+        $this->assertSame(10, config('okaynauto.low_stock_level'));
 
         $products = app(ProductService::class)->list();
         $low = $products->filter(fn ($p) => $p->stock <= 10);
 
-        // Dashboard, product badges and Settings all follow the config value.
+        // Dashboard, product badges and Settings all follow it.
         $this->assertEqualsCanonicalizing($low->pluck('name')->all(), $this->overview()['low_stock']->pluck('name')->all());
         $low->each(fn ($p) => $this->assertNotSame(StockStatus::InStock, StockStatus::for($p->stock)));
 
         $settings = app(SettingService::class)->sections();
         $this->assertSame(10, $settings['inventory']->values->low_stock_default);
-        $this->assertStringContainsString('within 14 days', $settings['receipts']->values->receipt_footer);
+        // The receipt message starts from the return period; once saved, it is the owner's own words.
+        $this->assertStringContainsString('within 14 days', SettingService::defaults()['receipts']['receipt_footer']);
     }
 
     public function test_dashboard_date_is_the_sample_today(): void

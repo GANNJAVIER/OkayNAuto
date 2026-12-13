@@ -155,7 +155,7 @@ class ReportService
                 'labels' => $parts->pluck('short')->all(),
                 'datasets' => [
                     ['label' => 'Net sales', 'data' => $parts->pluck('net')->all()],
-                    ['label' => 'Gross profit', 'data' => $parts->pluck('profit')->all()],
+                    ['label' => 'Gross profit', 'data' => $parts->pluck('profit')->all(), 'owner' => true],
                 ],
             ],
             'options' => ['by' => $by],

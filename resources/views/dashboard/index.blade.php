@@ -47,7 +47,7 @@
             </div>
         </div>
         <nav class="ona-shortcuts d-print-none" aria-label="Shortcuts">
-            @foreach ($shortcuts as [$name, $route, $icon, $tint])
+            @foreach (array_filter($shortcuts, fn ($s) => \App\Support\Access::route($s[1])) as [$name, $route, $icon, $tint])
                 <a href="{{ route($route) }}" class="ona-shortcut">
                     <span class="ona-tile ona-tile--{{ $tint }}" aria-hidden="true"><i class="bi bi-{{ $icon }}"></i></span>
                     <span>{{ $name }}</span>
@@ -56,20 +56,35 @@
         </nav>
     </section>
 
-    <div class="row g-3 mb-4">
-        <div class="col-md-4">
-            <x-stat-card label="Customer receivables" :value="\App\Support\Format::money($stats['receivables'])" icon="people" variant="primary" :hint="\App\Support\Format::money($stats['overdue_receivables']).' overdue'" />
+    {{-- Each panel only for the roles that work with it (Roles & Permissions). --}}
+    @php
+        $seeBilling = auth()->user()->can('billing_payments');
+        $seePayables = auth()->user()->can('purchasing_manage');
+        $seeStock = auth()->user()->can('inventory_view');
+    @endphp
+
+    @if ($seeBilling || $seePayables || $seeStock)
+        <div class="row g-3 mb-4">
+            @if ($seeBilling)
+                <div class="col-md">
+                    <x-stat-card label="Customer receivables" :value="\App\Support\Format::money($stats['receivables'])" icon="people" variant="primary" :hint="\App\Support\Format::money($stats['overdue_receivables']).' overdue'" />
+                </div>
+            @endif
+            @if ($seePayables)
+                <div class="col-md">
+                    <x-stat-card label="Supplier payables" :value="\App\Support\Format::money($stats['payables_due'])" icon="truck" variant="warning" hint="Unpaid supplier invoices" />
+                </div>
+            @endif
+            @if ($seeStock)
+                <div class="col-md">
+                    <x-stat-card label="Low-stock items" :value="$stats['low_stock_count']" icon="exclamation-triangle" variant="danger" :hint="config('okaynauto.low_stock_level').' or fewer on hand'" />
+                </div>
+            @endif
         </div>
-        <div class="col-md-4">
-            <x-stat-card label="Supplier payables" :value="\App\Support\Format::money($stats['payables_due'])" icon="truck" variant="warning" hint="Unpaid supplier invoices" />
-        </div>
-        <div class="col-md-4">
-            <x-stat-card label="Low-stock items" :value="$stats['low_stock_count']" icon="exclamation-triangle" variant="danger" :hint="config('okaynauto.low_stock_level').' or fewer on hand'" />
-        </div>
-    </div>
+    @endif
 
     <div class="row g-3 mb-4">
-        <div class="col-xl-8">
+        <div @class(['col-xl-8' => $seeBilling, 'col-12' => ! $seeBilling])>
             @php($salesTitle = 'Net sales, '.Period::describe($daily_sales['from'], $daily_sales['to']))
             <x-card :title="$salesTitle" class="h-100">
                 <x-chart :label="$salesTitle" type="line" currency :labels="$daily_sales['labels']"
@@ -77,19 +92,21 @@
                     :options="['plugins' => ['legend' => ['display' => false]]]" />
             </x-card>
         </div>
-        <div class="col-xl-4">
-            <x-card title="Receivables aging" class="h-100">
-                <x-chart label="Receivables aging" type="doughnut" currency :labels="$aging['labels']" :datasets="[['data' => $aging['values']]]"
-                    :options="['plugins' => ['legend' => ['position' => 'bottom']]]" />
-            </x-card>
-        </div>
+        @if ($seeBilling)
+            <div class="col-xl-4">
+                <x-card title="Receivables aging" class="h-100">
+                    <x-chart label="Receivables aging" type="doughnut" currency :labels="$aging['labels']" :datasets="[['data' => $aging['values']]]"
+                        :options="['plugins' => ['legend' => ['position' => 'bottom']]]" />
+                </x-card>
+            </div>
+        @endif
     </div>
 
     <div class="row g-3 mb-4">
         <div class="col-lg-6">
             <x-card :title="'Best sellers, '.mb_strtolower($period->name())" flush class="h-100">
                 <x-slot:actions>
-                    <a href="{{ route('reports.show', ['sales', 'period' => $period->key] + ($period->key === 'custom' ? ['from' => $period->from, 'to' => $period->to] : [])) }}#report-products" class="small">Sales report</a>
+                    @canopen('reports.show')<a href="{{ route('reports.show', ['sales', 'period' => $period->key] + ($period->key === 'custom' ? ['from' => $period->from, 'to' => $period->to] : [])) }}#report-products" class="small">Sales report</a>@endcanopen
                 </x-slot:actions>
                 <x-data-table>
                     <x-slot:head><th>Product</th><th class="ona-num">Qty sold</th><th class="ona-num">Sales</th></x-slot:head>
@@ -105,9 +122,10 @@
                 </x-data-table>
             </x-card>
         </div>
+        @if ($seeStock)
         <div class="col-lg-6">
             <x-card title="Low-stock items" flush class="h-100">
-                <x-slot:actions><a href="{{ route('purchasing.orders.create', ['product' => $low_stock->pluck('id')->all()]) }}" class="small">Create purchase order</a></x-slot:actions>
+                <x-slot:actions>@canopen('purchasing.orders.create')<a href="{{ route('purchasing.orders.create', ['product' => $low_stock->pluck('id')->all()]) }}" class="small">Create purchase order</a>@endcanopen</x-slot:actions>
                 <x-data-table>
                     <x-slot:head><th>Product</th><th>Category</th><th class="ona-num">On hand</th></x-slot:head>
                     @forelse ($low_stock as $product)
@@ -122,10 +140,12 @@
                 </x-data-table>
             </x-card>
         </div>
+        @endif
     </div>
 
     <div class="row g-3">
-        <div class="col-xl-5">
+        @canopen('sales.index')
+        <div class="col-xl">
             <x-card title="Recent transactions" flush class="h-100">
                 <x-slot:actions><a href="{{ route('sales.index') }}" class="small">View all</a></x-slot:actions>
                 <x-data-table>
@@ -141,7 +161,9 @@
                 </x-data-table>
             </x-card>
         </div>
-        <div class="col-md-6 col-xl-4">
+        @endcanopen
+        @if ($seePayables)
+        <div class="col-md col-xl-4">
             <x-card title="Supplier payments due" flush class="h-100">
                 <x-slot:actions><a href="{{ route('suppliers.payables.index') }}" class="small">Payables</a></x-slot:actions>
                 <ul class="list-group list-group-flush">
@@ -160,7 +182,9 @@
                 </ul>
             </x-card>
         </div>
-        <div class="col-md-6 col-xl-3">
+        @endif
+        @canopen('purchasing.deliveries.show')
+        <div class="col-md col-xl-3">
             <x-card title="Recent deliveries" flush class="h-100">
                 <ul class="list-group list-group-flush">
                     @foreach ($recent_deliveries as $delivery)
@@ -175,5 +199,6 @@
                 </ul>
             </x-card>
         </div>
+        @endcanopen
     </div>
 @endsection

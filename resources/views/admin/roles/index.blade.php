@@ -93,7 +93,7 @@
             <x-slot:footer>
                 <span class="small text-secondary">
                     <strong>Owner approval</strong>: the user can start the action, but it waits until the owner approves it.
-                    Changes apply at each user's next sign-in.
+                    Changes apply at once, on each user's next click.
                 </span>
             </x-slot:footer>
         </x-card>

@@ -10,7 +10,7 @@ use Illuminate\Http\Request;
 
 /**
  * The owner sets a temporary password for a user who forgot theirs.
- * Phase 1: validates, then answers with pending().
+ * A locked account is unlocked too; the change is written to the audit trail.
  */
 class UserPasswordController extends Controller
 {
@@ -24,14 +24,16 @@ class UserPasswordController extends Controller
             return back()->with('error', "Reactivate {$record->name} before resetting their password.");
         }
 
-        $request->validate([
-            'password' => ['required', 'string', 'min:'.UserService::MIN_PASSWORD_LENGTH, 'confirmed'],
+        $data = $request->validate([
+            'password' => ['required', 'string', 'min:'.$this->users->minPasswordLength(), 'confirmed'],
             'must_change_password' => ['boolean'],
         ], [], ['password' => 'temporary password']);
 
         $unlocked = $record->status === UserStatus::Locked ? ' Their account is unlocked too.' : '';
 
-        return $this->pending('admin.users.show', [$user])
+        $this->users->setTemporaryPassword($user, $data['password'], $request->boolean('must_change_password', true));
+
+        return redirect()->route('admin.users.show', [$user])
             ->with('success', "Temporary password set for {$record->name}.{$unlocked} Give it to them in person.");
     }
 }

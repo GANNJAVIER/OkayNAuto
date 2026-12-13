@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Reports;
 
 use App\Http\Controllers\Controller;
+use App\Services\Reports\Report;
 use App\Services\Reports\ReportService;
 use App\Support\Csv;
 use App\Support\Period;
@@ -21,11 +22,12 @@ class ReportController extends Controller
 {
     public function __construct(private ReportService $reports) {}
 
-    public function index(): View
+    public function index(Request $request): View
     {
         return view('reports.index', [
             'categories' => ReportService::CATEGORIES,
             'overview' => $this->reports->overview(),
+            'showProfit' => $request->user()->can('reports_profit'),
             'month' => Period::preset('month'),
         ]);
     }
@@ -39,7 +41,7 @@ class ReportController extends Controller
             'info' => ReportService::CATEGORIES[$category],
             'categories' => ReportService::CATEGORIES,
             'period' => $period,
-        ] + $this->reports->page($category, $period, $this->options($request)));
+        ] + $this->forUser($request, $this->reports->page($category, $period, $this->options($request))));
     }
 
     /**
@@ -48,7 +50,7 @@ class ReportController extends Controller
     public function export(Request $request, string $category): StreamedResponse
     {
         $period = Period::fromRequest($request, 'month');
-        $page = $this->reports->page($category, $period, $this->options($request));
+        $page = $this->forUser($request, $this->reports->page($category, $period, $this->options($request)));
         $report = $page['reports'][(string) $request->query('report')] ?? abort(404, 'Report not found.');
 
         $dates = match (ReportService::CATEGORIES[$category]['period']) {
@@ -58,6 +60,32 @@ class ReportController extends Controller
         };
 
         return Csv::download("{$category}-{$report->key}{$dates}", $report->headings(), $report->csvRows(), dated: false);
+    }
+
+    /**
+     * Cost and profit (stats, columns and chart lines marked owner) only with
+     * reports_profit, so they are neither shown nor downloaded by other roles.
+     *
+     * @param  array<string, mixed>  $page  ReportService::page()
+     * @return array<string, mixed>
+     */
+    private function forUser(Request $request, array $page): array
+    {
+        $profit = $request->user()->can('reports_profit');
+        $keep = fn (array $item) => $profit || ! ($item['owner'] ?? false);
+
+        $page['stats'] = array_values(array_filter($page['stats'], $keep));
+        if ($page['chart']) {
+            $page['chart']['datasets'] = array_map(
+                fn (array $dataset) => array_diff_key($dataset, ['owner' => true]),
+                array_values(array_filter($page['chart']['datasets'], $keep)),
+            );
+        }
+        if (! $profit) {
+            $page['reports'] = array_map(fn (Report $report) => $report->withoutOwnerColumns(), $page['reports']);
+        }
+
+        return $page;
     }
 
     /**
