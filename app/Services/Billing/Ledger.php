@@ -59,11 +59,11 @@ class Ledger
     public function customers(): Collection
     {
         return SampleData::collect([
-            ['id' => 1, 'name' => 'ABC Company', 'contact_person' => 'Carlos Mendoza', 'phone' => '0917 555 0101', 'address' => 'Purok 2, Brgy. Poblacion', 'credit_limit' => 30000.00, 'approved_by' => 'Store Owner', 'approved_on' => '2026-03-14', 'notes' => 'Fleet of delivery vans; pays by check.'],
-            ['id' => 2, 'name' => 'Rizal Trucking', 'contact_person' => 'Lito Rizal', 'phone' => '0918 555 0144', 'address' => 'National Highway, Brgy. San Roque', 'credit_limit' => 25000.00, 'approved_by' => 'Store Owner', 'approved_on' => '2026-05-02', 'notes' => null],
-            ['id' => 3, 'name' => 'Garcia Hardware', 'contact_person' => 'Elena Garcia', 'phone' => '0927 555 0178', 'address' => 'Rizal St., Brgy. Centro', 'credit_limit' => 15000.00, 'approved_by' => 'Store Owner', 'approved_on' => '2026-06-20', 'notes' => null],
-            ['id' => 4, 'name' => 'Santos Auto Repair', 'contact_person' => 'Ramon Santos', 'phone' => '0935 555 0112', 'address' => 'Mabini St., Brgy. Malinis', 'credit_limit' => 10000.00, 'approved_by' => 'Store Owner', 'approved_on' => '2026-08-09', 'notes' => 'Sometimes pays ahead.'],
-            ['id' => 5, 'name' => 'Lopez Transport', 'contact_person' => 'Grace Lopez', 'phone' => '0945 555 0190', 'address' => 'Bonifacio Ave., Brgy. Bagong Silang', 'credit_limit' => 20000.00, 'approved_by' => 'Store Owner', 'approved_on' => '2026-11-30', 'notes' => 'New account.'],
+            ['id' => 1, 'name' => 'ABC Company', 'contact_person' => 'Carlos Mendoza', 'phone' => '0917 555 0101', 'address' => 'Purok 2, Brgy. Poblacion', 'approved_by' => 'Store Owner', 'approved_on' => '2026-03-14', 'notes' => 'Fleet of delivery vans; pays by check.'],
+            ['id' => 2, 'name' => 'Rizal Trucking', 'contact_person' => 'Lito Rizal', 'phone' => '0918 555 0144', 'address' => 'National Highway, Brgy. San Roque', 'approved_by' => 'Store Owner', 'approved_on' => '2026-05-02', 'notes' => null],
+            ['id' => 3, 'name' => 'Garcia Hardware', 'contact_person' => 'Elena Garcia', 'phone' => '0927 555 0178', 'address' => 'Rizal St., Brgy. Centro', 'approved_by' => 'Store Owner', 'approved_on' => '2026-06-20', 'notes' => null],
+            ['id' => 4, 'name' => 'Santos Auto Repair', 'contact_person' => 'Ramon Santos', 'phone' => '0935 555 0112', 'address' => 'Mabini St., Brgy. Malinis', 'approved_by' => 'Store Owner', 'approved_on' => '2026-08-09', 'notes' => 'Sometimes pays ahead.'],
+            ['id' => 5, 'name' => 'Lopez Transport', 'contact_person' => 'Grace Lopez', 'phone' => '0945 555 0190', 'address' => 'Bonifacio Ave., Brgy. Bagong Silang', 'approved_by' => 'Store Owner', 'approved_on' => '2026-11-30', 'notes' => 'New account.'],
         ]);
     }
 
@@ -134,7 +134,7 @@ class Ledger
         $payments = SampleData::collect([
             ['id' => 30, 'reference' => 'OR-0030', 'customer_id' => 2, 'date' => '2026-09-05', 'amount' => 2400.00, 'method' => PaymentMethod::Cash, 'reference_no' => null, 'received_by' => 'Ana Reyes', 'notes' => null],
             ['id' => 40, 'reference' => 'OR-0040', 'customer_id' => 1, 'date' => '2026-11-10', 'amount' => 5200.00, 'method' => PaymentMethod::Check, 'reference_no' => 'BPI 0041823', 'received_by' => 'Store Owner', 'notes' => null],
-            ['id' => 48, 'reference' => 'OR-0048', 'customer_id' => 1, 'date' => '2026-12-01', 'amount' => 4000.00, 'method' => PaymentMethod::BankTransfer, 'reference_no' => 'BDO TRF 77120', 'received_by' => 'Store Owner', 'notes' => 'Partial payment'],
+            ['id' => 48, 'reference' => 'OR-0048', 'customer_id' => 1, 'date' => '2026-12-01', 'amount' => 4000.00, 'method' => PaymentMethod::Check, 'reference_no' => 'BDO 0077120', 'received_by' => 'Store Owner', 'notes' => 'Partial payment'],
             ['id' => 52, 'reference' => 'OR-0052', 'customer_id' => 4, 'date' => '2026-12-05', 'amount' => 5000.00, 'method' => PaymentMethod::Cash, 'reference_no' => null, 'received_by' => 'Ana Reyes', 'notes' => 'Paid ahead for next orders'],
         ])->filter(fn ($p) => $p->date <= $cutoff)->sortBy([['date', 'asc'], ['id', 'asc']])->values();
 

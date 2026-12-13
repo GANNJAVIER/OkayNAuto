@@ -20,7 +20,6 @@
             <button class="btn btn-light" type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="More actions"><i class="bi bi-three-dots-vertical"></i></button>
             <ul class="dropdown-menu dropdown-menu-end">
                 <li><a class="dropdown-item" href="{{ route('admin.audit-logs.index', ['user' => $user->id]) }}"><i class="bi bi-journal-text me-2"></i>Full audit trail</a></li>
-                <li><button type="button" class="dropdown-item" onclick="window.print()"><i class="bi bi-printer me-2"></i>Print</button></li>
                 <li><hr class="dropdown-divider"></li>
                 <li>@include('admin.users._status-action', ['user' => $user, 'class' => 'dropdown-item'])</li>
             </ul>

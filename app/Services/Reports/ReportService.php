@@ -495,15 +495,13 @@ class ReportService
             'reports' => $this->keyed([
                 new Report('balances', 'Customer balances (as of today)', [
                     'name' => Report::column('Customer'),
-                    'credit_limit' => Report::column('Credit limit', 'money'),
                     'balance' => Report::column('Balance', 'money'),
                     'overdue' => Report::column('Overdue', 'money'),
                     'days_overdue' => Report::column('Days overdue', 'int'),
                     'advance' => Report::column('Paid ahead', 'money'),
-                    'available_credit' => Report::column('Available credit', 'money'),
                     'status' => Report::column('Status'),
-                ], $customers->map(fn ($c) => ['name' => $c->name, 'credit_limit' => $c->credit_limit, 'balance' => $c->balance, 'overdue' => $c->overdue,
-                    'days_overdue' => $c->days_overdue, 'advance' => $c->advance, 'available_credit' => $c->available_credit,
+                ], $customers->map(fn ($c) => ['name' => $c->name, 'balance' => $c->balance, 'overdue' => $c->overdue,
+                    'days_overdue' => $c->days_overdue, 'advance' => $c->advance,
                     'status' => $c->credit_hold ? 'Credit hold' : $c->status, '_link' => route('billing.customers.show', $c->id)]),
                     ['balance' => round($customers->sum('balance'), 2), 'overdue' => round($customers->sum('overdue'), 2), 'advance' => round($customers->sum('advance'), 2)]),
 

@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers\Suppliers;
 
-use App\Enums\PaymentMethod;
 use App\Http\Controllers\Controller;
 use App\Services\Purchasing\PurchaseService;
 use App\Services\Suppliers\SupplierService;
@@ -30,7 +29,6 @@ class PayableController extends Controller
             'allPayables' => $payables, // the totals row counts every page
             'summary' => $this->suppliers->payableSummary(),
             'supplierOptions' => $this->suppliers->supplierOptions(),
-            'methods' => $this->methodOptions(),
             'filtered' => array_filter($filters) !== [],
             'loadError' => $preview === 'error',
         ]);
@@ -44,15 +42,6 @@ class PayableController extends Controller
 
         return view('suppliers.payables.show', [
             'payable' => $record,
-            'methods' => $this->methodOptions(),
         ]);
-    }
-
-    /**
-     * @return array<string, string> value => label, for <x-form.select>
-     */
-    private function methodOptions(): array
-    {
-        return collect(PaymentMethod::cases())->mapWithKeys(fn (PaymentMethod $method) => [$method->value => $method->label()])->all();
     }
 }

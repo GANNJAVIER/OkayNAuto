@@ -15,7 +15,6 @@
 @section('content')
     <x-page-header :title="'Receipt '.$sale->number" :subtitle="Format::date($sale->date, 'M d, Y g:i A').' · '.$sale->cashier"
         :breadcrumbs="['Sales' => null, 'Sales history' => route('sales.index'), $sale->number => null]">
-        <button type="button" class="btn btn-outline-secondary" onclick="window.print()"><i class="bi bi-printer"></i> Print receipt</button>
         @if ($canReturn)
             <a href="{{ route('sales.returns.create', ['receipt' => $sale->number]) }}" class="btn btn-outline-secondary"><i class="bi bi-arrow-return-left"></i> Return / exchange</a>
         @endif

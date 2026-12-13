@@ -7,7 +7,7 @@
  *  - [data-pos-cart]      cart rows with quantity and remove; builds items[i][product_id|quantity]
  *  - pending items        a quantity above stock on hand is shown as "N now, M pending"
  *  - [data-pos-type]      cash shows amount received and change; credit needs a trusted customer
- *  - [data-pos-customer]  shows credit limit, available credit and credit hold, and blocks credit when needed
+ *  - [data-pos-customer]  shows the balance owed and credit hold, and blocks credit for a customer on hold (no credit limit)
  *
  * The server checks everything again (SaleController::store): this only helps the cashier.
  */
@@ -158,10 +158,10 @@ function initPos(form) {
       return;
     }
 
+    // Trusted customers have no credit limit: show what they owe, not a ceiling.
     const rows = [
-      ['Credit limit', formatPeso(c.limit)],
       ['Balance owed', formatPeso(c.balance)],
-      ['Available credit', formatPeso(c.available)],
+      ['Overdue', formatPeso(c.overdue)],
     ];
     if (c.advance > 0) rows.push(['Advance (paid ahead)', formatPeso(c.advance)]);
 
@@ -201,7 +201,6 @@ function initPos(form) {
     if (!isCash) {
       if (!c) problem = 'A credit sale needs a trusted customer.';
       else if (c.hold) problem = `${c.name} is on credit hold. Take cash, or ask the owner to allow one credit sale.`;
-      else if (due > c.available) problem = `This sale is more than ${c.name}'s available credit of ${formatPeso(c.available)}.`;
     } else if (!Number.isNaN(received) && cart.size && received < due) {
       problem = `The amount received is ${formatPeso(due - received)} short.`;
     }

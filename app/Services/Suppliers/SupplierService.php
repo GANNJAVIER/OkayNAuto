@@ -230,10 +230,10 @@ class SupplierService
         return [
             [
                 'id' => 1, 'code' => 'SUP-A', 'name' => 'Northstar Lubricants Trading',
-                'payment_term' => PaymentTerm::Immediate, 'status' => SupplierStatus::Active,
+                'payment_term' => PaymentTerm::Net120, 'status' => SupplierStatus::Active,
                 'phone' => '0917-555-0142', 'email' => 'orders@northstar-lube.example',
                 'address' => '112 Rizal Ave., Brgy. San Roque, Antipolo City', 'tin' => '008-214-556-000',
-                'since' => '2019-03-01', 'notes' => 'Pays on delivery. Agent visits every Tuesday.',
+                'since' => '2019-03-01', 'notes' => 'Agent visits every Tuesday and collects the checks that are due.',
                 'agents' => [
                     ['name' => 'Ramon Dizon', 'role' => 'Sales agent', 'phone' => '0917-555-0188', 'messenger' => 'Ramon Dizon NLT', 'primary' => true],
                     ['name' => 'Liza Cortez', 'role' => 'Billing', 'phone' => '0918-555-0103', 'messenger' => null, 'primary' => false],
@@ -299,25 +299,25 @@ class SupplierService
         return [
             ['id' => 1, 'delivery_ref' => 'DR-0024', 'payments' => []],
             ['id' => 2, 'delivery_ref' => 'DR-0018', 'payments' => [
-                $payment('PAY-0031', '2026-10-15', 20000.00, PaymentMethod::BankTransfer, 'BDO-77120394'),
+                $payment('PAY-0031', '2026-10-15', 20000.00, PaymentMethod::Check, 'MBTC 0045702'),
             ]],
             ['id' => 3, 'delivery_ref' => 'DR-0031', 'payments' => []],
             ['id' => 4, 'delivery_ref' => 'DR-0029', 'payments' => [
                 $payment('PAY-0040', '2026-12-03', 5000.00, PaymentMethod::Check, 'MBTC 0045821'),
             ]],
             ['id' => 5, 'delivery_ref' => 'DR-0027', 'payments' => [
-                $payment('PAY-0039', '2026-12-02', 5000.00, PaymentMethod::BankTransfer, 'BDO-77120655', 'voided', 'Recorded against the wrong invoice.'),
+                $payment('PAY-0039', '2026-12-02', 5000.00, PaymentMethod::Check, 'MBTC 0045815', 'voided', 'Recorded against the wrong invoice.'),
             ]],
             ['id' => 6, 'delivery_ref' => 'DR-0030', 'payments' => [
-                $payment('PAY-0041', '2026-12-05', 6000.00, PaymentMethod::Cash, null),
+                $payment('PAY-0041', '2026-12-05', 6000.00, PaymentMethod::Check, 'MBTC 0045822'),
             ]],
             ['id' => 7, 'delivery_ref' => 'DR-0021', 'payments' => [
                 $payment('PAY-0033', '2026-10-30', 10000.00, PaymentMethod::Check, 'MBTC 0045790'),
-                $payment('PAY-0037', '2026-11-25', 14800.00, PaymentMethod::BankTransfer, 'BDO-77120871'),
+                $payment('PAY-0037', '2026-11-25', 14800.00, PaymentMethod::Check, 'MBTC 0045811'),
             ]],
             ['id' => 8, 'delivery_ref' => 'DR-0028', 'payments' => []],
             ['id' => 9, 'delivery_ref' => 'DR-0026', 'payments' => [
-                $payment('PAY-0035', '2026-11-12', 4250.00, PaymentMethod::Cash, null),
+                $payment('PAY-0035', '2026-11-12', 4250.00, PaymentMethod::Check, 'MBTC 0045801'),
             ]],
         ];
     }

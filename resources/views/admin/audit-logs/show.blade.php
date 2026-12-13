@@ -17,7 +17,6 @@
                 <button type="button" class="btn btn-outline-secondary" disabled>Newer <i class="bi bi-chevron-right"></i></button>
             @endif
         </div>
-        <button type="button" class="btn btn-outline-secondary" onclick="window.print()"><i class="bi bi-printer"></i> Print</button>
     </x-page-header>
 
     <div class="row g-3">

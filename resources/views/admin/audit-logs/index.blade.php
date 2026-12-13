@@ -6,8 +6,6 @@
     <x-page-header title="Audit trail" subtitle="Who did what and when, across every module. Entries cannot be edited or deleted."
         :breadcrumbs="['Administration' => null, 'Audit trail' => null]">
         @include('partials.preview-states')
-        {{-- Print opens every row (?print=1), not just this page --}}
-        <a href="{{ \App\Support\Pages::printUrl() }}" class="btn btn-outline-secondary" title="Print every row, or choose Save as PDF in the print dialog"><i class="bi bi-printer"></i> Print / PDF</a>
         <a href="{{ route('admin.audit-logs.export', request()->only(['q', 'user', 'module', 'event', 'from', 'to'])) }}" class="btn btn-outline-secondary">
             <i class="bi bi-filetype-csv"></i> Export CSV
         </a>

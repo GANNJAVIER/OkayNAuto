@@ -9,6 +9,12 @@
         <x-page-header :title="'Statement of account: '.$customer->name" :subtitle="$statement->covers.' · '.$statement->label"
             :breadcrumbs="['Customers & Billing' => null, 'Statements of account' => route('billing.statements.index', ['type' => $period['type'], 'month' => $period['month'], 'date' => $period['date']]), $customer->name => null]">
             <a href="{{ route('billing.customers.show', $customer->id) }}" class="btn btn-outline-secondary">View customer</a>
+            @if ($statement->type === 'final')
+                {{-- BR-14: only the owner corrects an issued statement. --}}
+                <button type="button" class="btn btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#correct-statement">
+                    <i class="bi bi-pencil-square"></i> Correct <span class="badge text-bg-light">Owner only</span>
+                </button>
+            @endif
             <button type="button" class="btn btn-primary" onclick="window.print()"><i class="bi bi-printer"></i> Print</button>
         </x-page-header>
 
@@ -29,6 +35,7 @@
                 <div class="fw-semibold">{{ $statement->covers }}</div>
                 <div class="small">{{ $statement->type === 'final' ? 'Final (month-end)' : 'As of date' }}</div>
                 <div class="small text-secondary">No. {{ $statement->number }}</div>
+                <div class="small text-secondary">Issued @date($statement->issued_on)</div>
                 <div class="small text-secondary">Period @date($statement->start) to @date($statement->end)</div>
             </div>
         </div>
@@ -134,5 +141,31 @@
             Accounts still owing after the due date are put on credit hold.
             Questions about this statement: {{ config('okaynauto.store.contact') }}.
         </p>
+        <p class="small mt-2 mb-0">
+            <strong>How to pay:</strong>
+            {{ collect(\App\Enums\PaymentMethod::cases())->map->label()->join(', ', ' or ') }}
+            at the store. Payments are applied to the oldest unpaid receipts first; anything extra is kept as an advance or refunded on request.
+        </p>
     </x-card>
+
+    @if ($statement->type === 'final')
+        <div hidden data-reopen-modal="{{ old('_modal') }}"></div>
+        <form method="POST" action="{{ route('billing.statements.correct', $customer->id) }}">
+            @csrf
+            <input type="hidden" name="_modal" value="correct-statement">
+            <input type="hidden" name="month" value="{{ $period['month'] }}">
+            <x-modal id="correct-statement" :title="'Correct the '.$months[$period['month']].' statement'">
+                <p class="small text-secondary">
+                    Only the owner can correct an issued statement. The correction and its reason are kept in the audit trail,
+                    and a corrected copy is printed for {{ $customer->name }}. To fix a wrong payment or sale, correct that record instead.
+                </p>
+                <x-form.textarea name="correction" label="What is wrong and what it should say" rows="3" maxlength="500" required />
+                <x-form.input name="reason" label="Reason" maxlength="255" required placeholder="e.g. Receipt SR-0142 was charged twice" />
+                <x-slot:footer>
+                    <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
+                    <button class="btn btn-primary">Save correction</button>
+                </x-slot:footer>
+            </x-modal>
+        </form>
+    @endif
 @endsection

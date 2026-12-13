@@ -144,7 +144,7 @@ class SupplierPagesTest extends TestCase
             ->assertSessionHas('success')
             ->assertSessionHas('info', 'This action is not connected to the database yet.');
 
-        $this->put('/suppliers/1', ['name' => 'Northstar', 'payment_term' => 'immediate', 'phone' => '0917'])
+        $this->put('/suppliers/1', ['name' => 'Northstar', 'payment_term' => 'net120', 'phone' => '0917'])
             ->assertRedirect(route('suppliers.show', 1));
 
         $this->patch('/suppliers/1/status')->assertRedirect(route('suppliers.show', 1))->assertSessionHas('success');
@@ -205,11 +205,11 @@ class SupplierPagesTest extends TestCase
         $this->post('/suppliers/payables/1/payments', ['amount' => 99999, 'paid_on' => '2099-01-01', 'method' => 'check'])
             ->assertSessionHasErrors(['amount', 'paid_on', 'reference']);
 
-        $this->post('/suppliers/payables/1/payments', ['amount' => 4000, 'paid_on' => '2026-12-07', 'method' => 'cash'])
+        $this->post('/suppliers/payables/1/payments', ['amount' => 4000, 'paid_on' => '2026-12-07', 'method' => 'check', 'reference' => 'MBTC 0045900'])
             ->assertRedirect(route('suppliers.payables.show', 1))
             ->assertSessionHas('success', 'Payment of ₱4,000.00 recorded for INV-B-8701.');
 
-        $this->post('/suppliers/payables/6/payments', ['amount' => 1, 'paid_on' => '2026-12-07', 'method' => 'cash'])
+        $this->post('/suppliers/payables/6/payments', ['amount' => 1, 'paid_on' => '2026-12-07', 'method' => 'check', 'reference' => 'MBTC 0045901'])
             ->assertSessionHas('error');
     }
 

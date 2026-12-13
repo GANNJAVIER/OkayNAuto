@@ -123,6 +123,10 @@ class StatementService
         $statement->customer = $customer;
         $statement->number = DocumentNumber::make('SOA', $customerId, 3).'-'.Carbon::parse($period['end'])->format('Ymd');
         $statement->due_date = Ledger::dueDate($period['end']);
+        // A month-end statement is issued the day after the cutoff; an as-of one the day it is printed.
+        $statement->issued_on = $period['type'] === self::FINAL
+            ? Carbon::parse($period['end'])->addDay()->toDateString()
+            : $this->ledger->today()->toDateString();
         $statement->lines = $this->activity($customerId, $period)->each(function ($line) use (&$balance) {
             $balance = round($balance + $line->charge - $line->payment, 2);
             $line->balance = $balance;

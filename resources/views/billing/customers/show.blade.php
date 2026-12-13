@@ -36,11 +36,17 @@
                 :variant="$customer->overdue > 0 ? 'danger' : 'secondary'" :hint="$customer->terms" />
         </div>
         <div class="col-sm-6 col-xl-3">
-            <x-stat-card label="Available credit" :value="\App\Support\Format::money($customer->available_credit)" icon="credit-card" variant="success"
-                :hint="'Limit '.\App\Support\Format::money($customer->credit_limit)" />
+            <x-stat-card label="Credit" :value="$customer->credit_hold ? 'On hold' : 'Allowed'" icon="credit-card" :variant="$customer->credit_hold ? 'warning' : 'success'"
+                :hint="$customer->credit_hold ? 'Until the overdue balance is paid' : 'No credit limit (trusted customer)'" />
         </div>
         <div class="col-sm-6 col-xl-3">
             <x-stat-card label="Advance" :value="\App\Support\Format::money($customer->advance)" icon="wallet2" variant="secondary" hint="Paid ahead, for future purchases" />
+            @if ($customer->advance > 0)
+                {{-- Excess payments may be kept as credit or refunded (owner or senior staff). --}}
+                <button type="button" class="btn btn-sm btn-link px-0 mt-1" data-bs-toggle="modal" data-bs-target="#refund-advance">
+                    <i class="bi bi-arrow-return-left"></i> Refund the advance
+                </button>
+            @endif
         </div>
     </div>
 
@@ -118,4 +124,26 @@
             </x-card>
         </div>
     </div>
+
+    @if ($customer->advance > 0)
+        <div hidden data-reopen-modal="{{ old('_modal') }}"></div>
+        <form method="POST" action="{{ route('billing.customers.refund', $customer->id) }}">
+            @csrf
+            <input type="hidden" name="_modal" value="refund-advance">
+            <x-modal id="refund-advance" title="Refund the advance">
+                <p class="small text-secondary">
+                    {{ $customer->name }} has paid @money($customer->advance) more than they owed. Refund part or all of it;
+                    whatever is not refunded stays as credit for their next purchases.
+                </p>
+                <x-form.input name="amount" type="number" label="Amount to refund" :value="$customer->advance" min="0.01" :max="$customer->advance" step="0.01" required :prepend="config('okaynauto.currency.symbol')" />
+                <x-form.select name="method" label="Refunded by" :options="collect(\App\Enums\PaymentMethod::cases())->mapWithKeys(fn ($m) => [$m->value => $m->label()])->all()" selected="cash" required />
+                <x-form.input name="reference_no" label="Check number" maxlength="40" help="Not needed for cash." />
+                <x-form.input name="reason" label="Reason" maxlength="255" required placeholder="e.g. Customer asked for the overpayment back" />
+                <x-slot:footer>
+                    <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
+                    <button class="btn btn-primary">Record refund</button>
+                </x-slot:footer>
+            </x-modal>
+        </form>
+    @endif
 @endsection

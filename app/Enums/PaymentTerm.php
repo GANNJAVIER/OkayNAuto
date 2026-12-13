@@ -3,22 +3,21 @@
 namespace App\Enums;
 
 /**
- * Supplier payment terms, counted from the delivery date.
- * The client's suppliers use immediate payment or 30, 60 or 90 days.
+ * Supplier payment terms: how many days after the delivery the owner pays the
+ * supplier's agent (by check or cash). Each supplier has one, and every
+ * invoice from that supplier is due that many days after it was delivered.
+ * The client's suppliers give 30, 60, 90 or 120 days; none is paid on delivery.
  */
 enum PaymentTerm: string
 {
-    case Immediate = 'immediate';
     case Net30 = 'net30';
     case Net60 = 'net60';
     case Net90 = 'net90';
+    case Net120 = 'net120';
 
     public function label(): string
     {
-        return match ($this) {
-            self::Immediate => 'Immediate',
-            default => $this->days().' days',
-        };
+        return $this->days().' days';
     }
 
     /**
@@ -27,16 +26,16 @@ enum PaymentTerm: string
     public function days(): int
     {
         return match ($this) {
-            self::Immediate => 0,
             self::Net30 => 30,
             self::Net60 => 60,
             self::Net90 => 90,
+            self::Net120 => 120,
         };
     }
 
     public function color(): string
     {
-        return $this === self::Immediate ? 'info' : 'light';
+        return 'light';
     }
 
     /**

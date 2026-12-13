@@ -19,8 +19,9 @@
     </div>
     <div class="col-lg-5">
         <x-card title="Credit" class="h-100">
-            <x-form.input name="credit_limit" type="number" label="Credit limit" :value="$customer?->credit_limit ?? config('okaynauto.default_credit_limit')" required min="0" step="100"
-                :prepend="config('okaynauto.currency.symbol')" help="Most this customer can owe at one time." />
+            <p class="small text-secondary">
+                A trusted customer may buy on credit with no credit limit. Walk-in customers are not added here: they pay the full amount at the counter.
+            </p>
 
             <label class="form-label" for="payment-terms">Payment terms</label>
             <input type="text" id="payment-terms" class="form-control mb-1" value="{{ \App\Services\Billing\Ledger::termsLabel() }}" disabled>

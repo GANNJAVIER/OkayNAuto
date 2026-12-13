@@ -56,7 +56,7 @@
                     <dt class="col-5 text-secondary fw-normal">Payment terms</dt>
                     <dd class="col-7">
                         <x-status-badge :status="$supplier->payment_term" class="border" />
-                        <div class="text-secondary mt-1">{{ $supplier->payment_term->days() ? $supplier->payment_term->days().' days after delivery' : 'Paid upon delivery' }}</div>
+                        <div class="text-secondary mt-1">Paid {{ $supplier->payment_term->days() }} days after delivery, by check</div>
                     </dd>
                     <dt class="col-5 text-secondary fw-normal">Phone</dt>
                     <dd class="col-7"><a href="tel:{{ preg_replace('/[^0-9+]/', '', $supplier->phone) }}">{{ $supplier->phone }}</a></dd>

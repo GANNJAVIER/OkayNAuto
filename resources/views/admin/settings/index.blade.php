@@ -114,10 +114,6 @@
                                                 <x-form.input name="billing_due_days" label="Days to pay after the month ends" type="number" min="1" max="30" :value="$v->billing_due_days" required
                                                     :help="'With '.$v->billing_due_days.', November\'s statement is due Dec '.$v->billing_due_days.'.'" />
                                             </div>
-                                            <div class="col-md-6">
-                                                <x-form.input name="default_credit_limit" label="Default credit limit" type="number" min="0" step="0.01" :prepend="$symbol" :value="$v->default_credit_limit" required
-                                                    help="Suggested when approving a new credit customer." />
-                                            </div>
                                         </div>
                                         <div class="form-check form-switch">
                                             <input type="hidden" name="auto_credit_hold" value="0">

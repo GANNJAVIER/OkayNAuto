@@ -12,15 +12,17 @@ class FormValidationTest extends TestCase
 {
     public function test_customer_form_rules(): void
     {
+        // Trusted customers have no credit limit (BR-08): the form never asks for one.
         $this->post('/billing/customers', [])
-            ->assertSessionHasErrors(['name', 'phone', 'credit_limit', 'owner_approved']);
+            ->assertSessionHasErrors(['name', 'phone', 'owner_approved'])
+            ->assertSessionDoesntHaveErrors('credit_limit');
 
-        $this->post('/billing/customers', ['name' => 'abc company', 'phone' => '0917', 'credit_limit' => 1000, 'owner_approved' => '1'])
+        $this->post('/billing/customers', ['name' => 'abc company', 'phone' => '0917', 'owner_approved' => '1'])
             ->assertSessionHasErrors(['name' => 'A customer with this name already exists.']);
 
         // Keeping its own name while editing is fine.
-        $this->put('/billing/customers/1', ['name' => 'ABC Company', 'phone' => '0917', 'credit_limit' => -1, 'owner_approved' => '1'])
-            ->assertSessionHasErrors('credit_limit')->assertSessionDoesntHaveErrors('name');
+        $this->put('/billing/customers/1', ['name' => 'ABC Company', 'phone' => '0917', 'owner_approved' => '1'])
+            ->assertSessionHasNoErrors();
 
         $this->put('/billing/customers/99', [])->assertNotFound();
     }

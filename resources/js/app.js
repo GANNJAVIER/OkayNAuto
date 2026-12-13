@@ -10,7 +10,6 @@ import { initCharts } from './components/charts';
 import { initConfirmDialog } from './components/confirm-dialog';
 import { initHashTabs } from './components/hash-tabs';
 import { initPasswordToggles } from './components/password-toggle';
-import { initPrintOnLoad } from './components/print-on-load';
 import { initReopenModal } from './components/reopen-modal';
 
 window.bootstrap = bootstrap;
@@ -23,5 +22,4 @@ document.addEventListener('DOMContentLoaded', () => {
   initPasswordToggles();
   initCharts();
   initReopenModal();
-  initPrintOnLoad();
 });

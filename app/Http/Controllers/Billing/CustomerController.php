@@ -2,10 +2,13 @@
 
 namespace App\Http\Controllers\Billing;
 
+use App\Enums\PaymentMethod;
 use App\Http\Controllers\Controller;
 use App\Services\Billing\CustomerService;
+use App\Support\Format;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
@@ -72,6 +75,33 @@ class CustomerController extends Controller
     }
 
     /**
+     * Refund part or all of a customer's advance (money paid beyond what they
+     * owed). Leaving it unrefunded keeps it as credit for later purchases.
+     * Owner or senior staff (Roles: billing_payment_correct).
+     */
+    public function refund(Request $request, int $customer): RedirectResponse
+    {
+        $found = $this->customers->find($customer);
+
+        if ($found->advance <= 0) {
+            return back()->with('error', "{$found->name} has no advance to refund.");
+        }
+
+        $data = $request->validate([
+            'amount' => ['required', 'numeric', 'min:0.01', 'max:'.$found->advance],
+            'method' => ['required', Rule::enum(PaymentMethod::class)],
+            'reference_no' => ['nullable', 'required_unless:method,cash', 'string', 'max:40'],
+            'reason' => ['required', 'string', 'max:255'],
+        ], [
+            'amount.max' => 'The refund cannot be more than the advance of '.Format::money($found->advance).'.',
+            'reference_no.required_unless' => 'Enter the check number.',
+        ], ['reference_no' => 'check number', 'reason' => 'reason for the refund']);
+
+        return $this->pending('billing.customers.show', ['customer' => $customer])
+            ->with('success', 'Refund of '.Format::money($data['amount'])." to {$found->name} recorded.");
+    }
+
+    /**
      * @return array<string, mixed>
      */
     private function validated(Request $request, ?int $except = null): array
@@ -82,7 +112,6 @@ class CustomerController extends Controller
             'phone' => ['required', 'string', 'max:30'],
             'address' => ['nullable', 'string', 'max:255'],
             'notes' => ['nullable', 'string', 'max:500'],
-            'credit_limit' => ['required', 'numeric', 'min:0', 'max:10000000'],
             'owner_approved' => ['accepted'],
         ], [
             'owner_approved.accepted' => 'Only customers the owner has approved can buy on credit.',

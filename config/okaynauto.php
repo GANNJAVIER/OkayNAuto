@@ -55,8 +55,9 @@ return [
     'per_page' => 15,
 
     // Starting values for new records (Settings shows them; the forms use them).
+    // Trusted customers have no credit limit (client decision, BR-08); walk-in
+    // customers pay the full amount at the counter.
     'default_markup' => 25,           // percent, for a new product
-    'default_credit_limit' => 20000,  // pesos, for a new trusted customer
 
     // Placeholder signed-in user for frontend-first development (no auth yet).
     'demo_user' => [

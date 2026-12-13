@@ -43,7 +43,6 @@
             <x-slot:head>
                 <th>Customer</th>
                 <th>Contact</th>
-                <th class="ona-num">Credit limit</th>
                 <th class="ona-num">Balance</th>
                 <th class="ona-num">Overdue</th>
                 <th>Oldest due</th>
@@ -61,7 +60,6 @@
                         {{ $customer->contact_person }}
                         <div class="small text-secondary">{{ $customer->phone }}</div>
                     </td>
-                    <td class="ona-num">@money($customer->credit_limit)</td>
                     <td class="ona-num">
                         @money($customer->balance)
                         @if ($customer->advance > 0)

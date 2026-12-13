@@ -3,7 +3,7 @@
  * Loaded per view with @vite('resources/js/pages/suppliers.js').
  *
  *  - [data-payment]         fills the shared #record-payment modal from a payables row
- *  - [data-payment-form]    "pay full balance", balance-after preview, reference hint
+ *  - [data-payment-form]    "pay full balance", balance-after preview (always a check)
  *  - [data-edit-cost]       fills the #edit-cost modal on the supplier page
  *  - [data-agent-list]      add / remove agent rows in the supplier form
  *
@@ -20,7 +20,6 @@ function initPaymentModal() {
   const modalEl = form.closest('.modal');
   const field = (name) => form.querySelector(`[data-payment-field="${name}"]`);
   const amount = form.querySelector('[data-payment-amount]');
-  const method = form.querySelector('[data-payment-method]');
   const reference = form.querySelector('[data-payment-reference]');
 
   const updatePreview = () => {
@@ -31,12 +30,6 @@ function initPaymentModal() {
     const after = balance - (Number.isNaN(value) ? 0 : value);
     field('after').textContent = formatPeso(Math.max(after, 0));
     field('warning').hidden = !(after < 0);
-  };
-
-  const updateReference = () => {
-    const isCash = method.value === 'cash';
-    reference.required = !isCash;
-    reference.placeholder = isCash ? 'Not needed for cash' : 'Check / transfer no.';
   };
 
   const fill = (data, { keepValues = false } = {}) => {
@@ -70,8 +63,6 @@ function initPaymentModal() {
   });
 
   amount.addEventListener('input', updatePreview);
-  method.addEventListener('change', updateReference);
-  updateReference();
   updatePreview();
 
   // Payables list: after a failed submit, restore the invoice the payment was for.

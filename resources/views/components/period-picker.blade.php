@@ -6,7 +6,7 @@
 @props(['period'])
 
 @php
-    $keep = collect(request()->query())->except(['period', 'from', 'to', 'page', 'print'])->filter(fn ($value) => is_scalar($value));
+    $keep = collect(request()->query())->except(['period', 'from', 'to', 'page'])->filter(fn ($value) => is_scalar($value));
 @endphp
 
 <div {{ $attributes->class('d-flex flex-wrap align-items-center gap-2 d-print-none') }}>

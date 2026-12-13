@@ -322,7 +322,8 @@ class PageRenderTest extends TestCase
     {
         $this->withoutVite()->get('/billing/customers/2')
             ->assertOk()
-            ->assertSeeInOrder(['Rizal Trucking', 'Credit hold', 'Allow one credit sale', 'Balance', '₱22,350.00', 'Available credit', '₱2,650.00'])
+            ->assertSeeInOrder(['Rizal Trucking', 'Credit hold', 'Allow one credit sale', 'Balance', '₱22,350.00', 'Credit', 'On hold'])
+            ->assertDontSee('Available credit')
             ->assertSeeInOrder(['Aging', 'Current', '1–30 days', '₱20,700.00', '31–60 days', '₱0.00', '60+ days', '₱1,650.00'])
             ->assertSeeInOrder(['Unpaid receipts', 'SR-0118', '30 days overdue', 'SR-0098', 'SR-0071', '61 days overdue'])
             ->assertSeeInOrder(['Payments', 'OR-0030', 'Paid receipts', 'SR-0050']);
@@ -338,9 +339,8 @@ class PageRenderTest extends TestCase
     {
         $this->withoutVite()->get('/billing/customers/create')
             ->assertOk()
-            ->assertSeeInOrder(['Add customer', 'Customer or business name', 'Credit limit', 'Payment terms', 'Billed monthly, due 7 days after month-end', 'Approved by the owner'])
-            // A new customer starts at the default credit limit from Settings.
-            ->assertSee('value="'.config('okaynauto.default_credit_limit').'"', false);
+            ->assertSeeInOrder(['Add customer', 'Customer or business name', 'no credit limit', 'Payment terms', 'Billed monthly, due 7 days after month-end', 'Approved by the owner'])
+            ->assertDontSee('name="credit_limit"', false);
 
         $this->withoutVite()->get('/billing/customers/1/edit')
             ->assertOk()

@@ -12,7 +12,7 @@ use Illuminate\Support\Collection;
  * Sales (SaleService) works out lines, totals, pending items and status.
  * Billing (Ledger) reads creditSales() for its receipts, so a credit sale and
  * its receipt can never disagree. This class depends only on Inventory, so
- * Billing can read it although SaleService reads Billing (credit limits).
+ * Billing can read it although SaleService reads Billing (credit holds).
  *
  * Frontend-first: in the backend phase this becomes the sales and sale_items
  * tables; keep the method names and returned shapes.

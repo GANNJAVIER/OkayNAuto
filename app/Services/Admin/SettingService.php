@@ -54,7 +54,7 @@ class SettingService
                 'title' => 'Billing & credit', 'icon' => 'people',
                 'description' => 'Monthly statements of account and customer credit.',
                 'updated_at' => '2026-06-01 09:00', 'updated_by' => 'System setup',
-                'values' => ['billing_due_days' => config('okaynauto.billing_due_days'), 'default_credit_limit' => config('okaynauto.default_credit_limit'), 'auto_credit_hold' => true],
+                'values' => ['billing_due_days' => config('okaynauto.billing_due_days'), 'auto_credit_hold' => true],
             ],
             'inventory' => [
                 'title' => 'Inventory', 'icon' => 'box-seam',

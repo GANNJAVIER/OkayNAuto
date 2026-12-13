@@ -8,7 +8,6 @@
 @section('content')
     <x-page-header :title="'Supplier return '.$return->number" :subtitle="$return->supplier.' · '.Format::date($return->date, 'M d, Y g:i A').' · '.$return->returned_by"
         :breadcrumbs="['Purchasing' => null, 'Supplier returns' => route('purchasing.returns.index'), $return->number => null]">
-        <button type="button" class="btn btn-outline-secondary" onclick="window.print()"><i class="bi bi-printer"></i> Print return slip</button>
         @if ($return->status === SupplierReturnStatus::AwaitingReplacement)
             <form method="POST" action="{{ route('purchasing.returns.replaced', $return->id) }}" class="d-inline"
                 data-confirm="The replacement goes into stock." data-confirm-title="Did the replacement arrive?" data-confirm-variant="success">

@@ -152,7 +152,8 @@ class SaleService
 
     /**
      * Trusted customers for the sale screen, with what decides if they can
-     * buy on credit: credit hold, credit limit and available credit.
+     * buy on credit: only the credit hold. There is no credit limit (client
+     * decision); walk-in customers are not listed and always pay in full.
      */
     public function creditCustomers(): Collection
     {
@@ -160,10 +161,8 @@ class SaleService
             'id' => $c->id,
             'name' => $c->name,
             'credit_hold' => $c->credit_hold,
-            'credit_limit' => $c->credit_limit,
             'balance' => $c->balance,
             'overdue' => $c->overdue,
-            'available_credit' => $c->available_credit,
             'advance' => $c->advance,
         ]);
     }

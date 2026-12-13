@@ -119,33 +119,21 @@ class AccessibilityAndInputTest extends TestCase
         }
     }
 
-    public function test_paged_lists_print_every_row(): void
+    public function test_only_statements_and_reports_have_print_buttons(): void
     {
-        // Print keeps the filters, asks for every row and drops the page number.
-        foreach (['/admin/audit-logs?user=4&page=2' => ['user' => '4']] as $uri => $kept) {
-            $html = $this->withoutVite()->get($uri)->assertOk()->getContent();
-            preg_match('#<a href="([^"]+)"[^>]*Save as PDF[^>]*><i class="bi bi-printer"></i> Print / PDF</a>#', $html, $m);
-            $this->assertNotEmpty($m, "{$uri} has a Print link");
-            parse_str((string) parse_url(html_entity_decode($m[1]), PHP_URL_QUERY), $query);
-            ksort($query);
-            $expected = ['print' => '1'] + $kept;
-            ksort($expected);
-            $this->assertSame($expected, $query, "{$uri}: Print keeps the filters and drops the page");
+        // The client's rule: printable SOAs and reports only.
+        $this->withoutVite()->get('/billing/statements/1')->assertOk()->assertSee('window.print()', false);
+        $this->withoutVite()->get('/reports/sales')->assertOk()->assertSee('window.print()', false);
+
+        foreach (['/sales/167', '/sales/returns/12', '/billing/payments/52', '/purchasing/purchase-orders/62', '/purchasing/deliveries/29',
+            '/purchasing/supplier-returns/4', '/suppliers/payables', '/admin/users/1', '/admin/audit-logs', '/admin/audit-logs/11'] as $uri) {
+            $this->withoutVite()->get($uri)->assertOk()->assertDontSee('bi-printer', false)->assertDontSee('window.print()', false);
         }
+        $this->assertFileDoesNotExist(resource_path('js/components/print-on-load.js'));
+        $this->withoutVite()->get('/admin/audit-logs?print=1')->assertSee('Showing 1–15 of 36 entries');
 
-        $this->withoutVite()->get('/admin/audit-logs?print=1')->assertOk()
-            ->assertSee('Showing all 36 entries')
-            ->assertDontSee('aria-label="Pages"', false);
-        $this->withoutVite()->get('/admin/audit-logs')->assertSee('Showing 1–15 of 36 entries');
-
-        // Suppliers has no Print buttons, but Ctrl+P still prints its pages: their tabs and
-        // Actions column stay off paper like everywhere else.
-        $payables = $this->withoutVite()->get('/suppliers/payables')->assertOk()->assertDontSee('bi-printer', false);
-        $payables->assertSee('nav nav-pills mb-3 d-print-none', false)
-            ->assertSee('text-end d-print-none position-relative', false);
-
-        // The page opens the print dialog itself, and paper shows no buttons, page links or filters.
-        $this->assertStringContainsString('initPrintOnLoad()', file_get_contents(resource_path('js/app.js')));
+        // Ctrl+P still works anywhere: paper shows no buttons, page links, filters or tabs.
+        $this->withoutVite()->get('/suppliers/payables')->assertSee('nav nav-pills mb-3 d-print-none', false);
         $print = file_get_contents(resource_path('scss/_print.scss'));
         $this->assertStringContainsString('.ona-content .btn,', $print);
         $this->assertStringContainsString('.pagination,', $print);

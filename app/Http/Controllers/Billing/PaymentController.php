@@ -52,8 +52,8 @@ class PaymentController extends Controller
         ], [
             'customer_id.required' => 'Choose the customer who paid.',
             'date.before_or_equal' => 'The payment date cannot be in the future.',
-            'reference_no.required_unless' => 'Enter the check or transfer number.',
-        ], ['reference_no' => 'check or transfer number']);
+            'reference_no.required_unless' => 'Enter the check number.',
+        ], ['reference_no' => 'check number']);
 
         return $this->pending('billing.payments.index')
             ->with('success', 'Payment of '.Format::money($data['amount']).' recorded for '.$customers->options()[$data['customer_id']].'.');
@@ -64,5 +64,42 @@ class PaymentController extends Controller
         return view('billing.payments.show', [
             'payment' => $this->payments->find($payment),
         ]);
+    }
+
+    /**
+     * Correct a payment entered wrongly (amount, method or reference). The
+     * original stays in the history; the corrected payment is applied again,
+     * oldest receipts first. Owner or senior staff (Roles: billing_payment_correct).
+     */
+    public function update(Request $request, int $payment): RedirectResponse
+    {
+        $record = $this->payments->find($payment);
+
+        $data = $request->validate([
+            'amount' => ['required', 'numeric', 'min:0.01', 'max:10000000'],
+            'method' => ['required', Rule::enum(PaymentMethod::class)],
+            'reference_no' => ['nullable', 'required_unless:method,cash', 'string', 'max:40'],
+            'reason' => ['required', 'string', 'max:255'],
+        ], [
+            'reference_no.required_unless' => 'Enter the check number.',
+            'reason.required' => 'Say why the payment is being corrected. It is kept in the audit trail.',
+        ], ['reference_no' => 'check number', 'reason' => 'reason for the correction']);
+
+        return $this->pending('billing.payments.show', [$record->id])
+            ->with('success', "Payment {$record->reference} corrected to ".Format::money($data['amount']).'.');
+    }
+
+    /**
+     * Void a payment recorded by mistake: it stays in the history marked as
+     * voided, and the receipts it paid are unpaid again.
+     */
+    public function void(Request $request, int $payment): RedirectResponse
+    {
+        $record = $this->payments->find($payment);
+
+        $request->validate(['reason' => ['required', 'string', 'max:255']], [], ['reason' => 'reason for voiding']);
+
+        return $this->pending('billing.payments.show', [$record->id])
+            ->with('success', "Payment {$record->reference} voided.");
     }
 }

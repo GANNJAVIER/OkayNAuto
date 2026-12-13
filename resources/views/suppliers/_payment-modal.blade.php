@@ -32,10 +32,12 @@
                 <x-form.input name="paid_on" id="payment-date" label="Payment date" type="date" :value="\App\Support\SampleData::TODAY" :max="\App\Support\SampleData::TODAY" required />
             </div>
             <div class="col-sm-6">
-                <x-form.select name="method" id="payment-method" label="Payment method" :options="$methods" selected="cash" required data-payment-method />
+                {{-- Suppliers are paid by check only, handed to their agent. --}}
+                <input type="hidden" name="method" value="check">
+                <x-form.input name="method_label" id="payment-method" label="Payment method" value="Check" readonly disabled />
             </div>
             <div class="col-sm-6">
-                <x-form.input name="reference" id="payment-reference" label="Reference no." placeholder="Check / transfer no." help="Not needed for cash." data-payment-reference />
+                <x-form.input name="reference" id="payment-reference" label="Check no." placeholder="e.g. MBTC 0045900" required maxlength="40" data-payment-reference />
             </div>
         </div>
         <x-form.textarea name="note" id="payment-note" label="Note" rows="2" placeholder="Optional" />

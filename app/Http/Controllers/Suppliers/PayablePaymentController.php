@@ -30,12 +30,13 @@ class PayablePaymentController extends Controller
         $data = $request->validate([
             'amount' => ['required', 'numeric', 'min:0.01', 'max:'.$invoice->balance],
             'paid_on' => ['required', 'date', 'before_or_equal:'.SampleData::TODAY],
-            'method' => ['required', Rule::enum(PaymentMethod::class)],
-            'reference' => ['nullable', 'required_unless:method,cash', 'string', 'max:40'],
+            'method' => ['required', Rule::enum(PaymentMethod::class)->only(PaymentMethod::forSuppliers())],
+            'reference' => ['required', 'string', 'max:40'],
             'note' => ['nullable', 'string', 'max:255'],
         ], [
             'amount.max' => 'The amount cannot be more than the balance of '.Format::money($invoice->balance).'.',
-            'reference.required_unless' => 'Enter the check or transfer reference number.',
+            'reference.required' => 'Enter the check number.',
+            'method.enum' => 'Suppliers are paid by check only.',
         ], ['paid_on' => 'payment date', 'method' => 'payment method']);
 
         return $this->pending('suppliers.payables.show', [$payable])

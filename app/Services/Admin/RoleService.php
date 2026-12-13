@@ -101,7 +101,11 @@ class RoleService
             ['inventory_stock', 'Inventory', 'Record deliveries, stock counts and adjustments', false, $no, $yes],
             ['purchasing_manage', 'Purchasing & Suppliers', 'Purchase orders and supplier payments', false, $no, $yes],
             ['billing_payments', 'Billing', 'Record customer payments, prepare SOAs', false, $no, $yes],
-            ['billing_correct', 'Billing', 'Correct an issued SOA', false, $no, $approval],
+            // Payment corrections: owner or senior staff (client interview); the owner
+            // decides who counts as senior by setting this level.
+            ['billing_payment_correct', 'Billing', 'Correct or void a customer payment, refund an advance', false, $no, $approval],
+            // BR-14: only the owner may correct an issued Statement of Account.
+            ['billing_correct', 'Billing', 'Correct an issued SOA', true, $no, $no],
             ['billing_credit_hold', 'Billing', 'Allow credit sales for customers on hold', true, $no, $no],
             ['reports_view', 'Reports', 'Sales, inventory and billing reports', false, $no, $yes],
             ['reports_profit', 'Reports', 'Profit reports', true, $no, $no],

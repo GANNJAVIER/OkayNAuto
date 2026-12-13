@@ -77,9 +77,8 @@ class SettingController extends Controller
 
             'billing' => [[
                 'billing_due_days' => ['required', 'integer', 'between:1,30'],
-                'default_credit_limit' => ['required', 'numeric', 'between:0,1000000'],
                 'auto_credit_hold' => ['boolean'],
-            ], [], ['billing_due_days' => 'days to pay', 'default_credit_limit' => 'default credit limit']],
+            ], [], ['billing_due_days' => 'days to pay']],
 
             'inventory' => [[
                 'low_stock_default' => ['required', 'integer', 'between:0,1000'],

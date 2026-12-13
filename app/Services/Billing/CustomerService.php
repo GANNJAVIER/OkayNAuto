@@ -128,7 +128,8 @@ class CustomerService
     /**
      * Every customer with their totals as of today:
      * balance (unpaid receipts), overdue amount, advance (paid ahead),
-     * available credit, status, and credit hold (any receipt overdue).
+     * status, and credit hold (any receipt overdue). Trusted customers have
+     * no credit limit (client decision, BR-08).
      */
     private function all(): Collection
     {
@@ -144,7 +145,6 @@ class CustomerService
             $c->days_overdue = $open->max('days_overdue') ?? 0;
             $c->oldest_due = $open->min('due_date');
             $c->advance = $payments->get($c->id, collect())->sum('advance');
-            $c->available_credit = max($c->credit_limit - $c->balance, 0);
             $c->credit_hold = $c->overdue > 0;
             $c->terms = Ledger::termsLabel();
             $c->status = match (true) {

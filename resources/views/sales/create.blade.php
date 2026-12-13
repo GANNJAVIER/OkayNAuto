@@ -9,8 +9,8 @@
     // failed submit, the cart that was sent.
     $productData = $products->map(fn ($p) => ['id' => $p->id, 'sku' => $p->sku, 'name' => $p->name, 'unit' => $p->unit, 'price' => $p->price, 'stock' => $p->stock])->values();
     $customerData = $customers->map(fn ($c) => [
-        'id' => $c->id, 'name' => $c->name, 'hold' => $c->credit_hold, 'limit' => $c->credit_limit,
-        'balance' => $c->balance, 'overdue' => $c->overdue, 'available' => $c->available_credit, 'advance' => $c->advance,
+        'id' => $c->id, 'name' => $c->name, 'hold' => $c->credit_hold,
+        'balance' => $c->balance, 'overdue' => $c->overdue, 'advance' => $c->advance,
         'url' => route('billing.customers.show', $c->id),
     ])->values();
     $initialCart = collect(old('items', []))->map(fn ($i) => ['id' => (int) ($i['product_id'] ?? 0), 'qty' => (int) ($i['quantity'] ?? 1)])->values();

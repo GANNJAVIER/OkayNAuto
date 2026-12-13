@@ -80,13 +80,13 @@ class SaleController extends Controller
             throw ValidationException::withMessages(['discount' => 'The discount must be less than the subtotal of '.Format::money($subtotal).'.']);
         }
 
+        // Trusted customers may owe any amount (no credit limit, client decision);
+        // only an overdue balance stops credit, until the owner allows an exception.
+        // Everyone else, including walk-in customers, pays the full total now.
         if ($data['payment_type'] === PaymentType::Credit->value) {
             $customer = $customers[$data['customer_id']];
             if ($customer->credit_hold) {
                 throw ValidationException::withMessages(['customer_id' => "{$customer->name} is on credit hold (".Format::money($customer->overdue).' overdue). Take cash, or ask the owner to allow one credit sale.']);
-            }
-            if ($total > $customer->available_credit) {
-                throw ValidationException::withMessages(['customer_id' => "This sale is more than {$customer->name}'s available credit of ".Format::money($customer->available_credit).'.']);
             }
         } elseif ((float) $data['tendered'] < $total) {
             throw ValidationException::withMessages(['tendered' => 'The amount received is less than the total of '.Format::money($total).'.']);

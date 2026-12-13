@@ -43,7 +43,7 @@
                             :prepend="config('okaynauto.currency.symbol')" data-payment-amount />
                         <x-form.select name="method" label="Method" required
                             :options="collect(\App\Enums\PaymentMethod::cases())->mapWithKeys(fn ($m) => [$m->value => $m->label()])" />
-                        <x-form.input name="reference_no" label="Check or transfer no." placeholder="Leave blank for cash" maxlength="40" />
+                        <x-form.input name="reference_no" label="Check no." placeholder="Leave blank for cash" maxlength="40" />
                         <x-form.textarea name="notes" label="Notes" rows="2" />
                     </x-card>
                 </div>

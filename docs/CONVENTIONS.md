@@ -11,11 +11,11 @@ When in doubt, copy the pattern of the Dashboard module (route → controller �
 | Login | Built (sample data: any active sample user, any password; refusals per `SignInResult::message()`) |
 | Reusable components, layouts, sidebar | Built |
 | Inventory | Built (sample data): Products (list, details, add, edit; unit conversions such as 1 box = 12 bottles; price = cost + markup from `okaynauto.markup_rates`, rounded to the nearest ₱5), Categories (the 22 categories are in `CategoryService::NAMES`), Stock Movements (read from Sales and Purchasing; section 15), Physical Counts. Forms validate (unique category and SKU, pack units other than the product's unit, no stock below zero, a finished count needs every product), then answer with `pending()` |
-| Customers & Billing | Built (sample data): Customers, Statements of Account, Customer Payments. Records in `Services/Billing/Ledger` (customers, payments; receipts are the credit sales in `Services/Sales/SaleRecords`); rules in section 12. Forms validate (unique customer name, owner approval, check or transfer number), then answer with `pending()` |
+| Customers & Billing | Built (sample data): Customers, Statements of Account, Customer Payments. Records in `Services/Billing/Ledger` (customers, payments; receipts are the credit sales in `Services/Sales/SaleRecords`); rules in section 12. Forms validate (unique customer name, owner approval, check number), then answer with `pending()` |
 | Suppliers | Built (sample data): Supplier List, Price Comparison, Accounts Payable. Records in `Services/Suppliers/SupplierService` (profiles, payables) and `SupplierCostService` (what each supplier sells, at what cost); products are Inventory's and costs come from Purchasing deliveries and quotes (section 15); forms validate, then answer with `pending()` |
 | Administration | Built (sample data): Users, Roles & Permissions, Audit Trail, Backup & Restore, Settings. Records in `Services/Admin/*Service`; forms validate, then answer with `pending()`. Shared: `js/pages/admin.js`; restores and deletes use the shared confirmation dialog with a reason and a typed word. Rules: users are never deleted; you cannot change your own role or deactivate yourself; the last active owner keeps the Owner role; the Owner role is not editable and owner-only permissions stay owner-only; audit entries have no edit or delete routes; a restore needs the word RESTORE and a reason; the newest good backup cannot be deleted |
-| Sales | Built (sample data): New Sale (POS), Sales History, Receipt (printable, release pending items, cancellation request and owner approval), Returns & Exchanges (list, new return from a receipt, printable return slip). Records in `Services/Sales/SaleService` and `ReturnService`; forms validate, then answer with `pending()`; rules in section 13 |
-| Purchasing | Built (sample data): Purchase Orders (list with status and supplier filters, new order with line items, details with ordered/received/rejected/outstanding, cancel), Receive Delivery (partial, rejected with reason, cost changes, invoice difference with reason; printable receiving report), Supplier Returns (list, new return from a delivery, replacement received). Records in `Services/Purchasing/PurchaseService` and `SupplierReturnService`; forms validate, then answer with `pending()`; rules in section 14 |
+| Sales | Built (sample data): New Sale (POS), Sales History, Receipt (release pending items, cancellation request and owner approval), Returns & Exchanges (list, new return from a receipt). Records in `Services/Sales/SaleService` and `ReturnService`; forms validate, then answer with `pending()`; rules in section 13 |
+| Purchasing | Built (sample data): Purchase Orders (list with status and supplier filters, new order with line items, details with ordered/received/rejected/outstanding, cancel), Receive Delivery (partial, rejected with reason, cost changes, invoice difference with reason), Supplier Returns (list, new return from a delivery, replacement received). Records in `Services/Purchasing/PurchaseService` and `SupplierReturnService`; forms validate, then answer with `pending()`; rules in section 14 |
 | Reports | Built (sample data): Overview and six report pages (Sales & Profit, Inventory, Purchasing, Suppliers, Receivables, Billing). Owns no records: `Services/Reports/ReportService` reads the owning modules' services; rules in section 16 |
 
 Every module is built; there are no placeholder pages left. A new screen gets a controller route in
@@ -146,7 +146,6 @@ public/images/logo.png
   end shows the last page. Stat cards and totals rows count **every** page, so pass the full list too (`$allSales`)
   and add ", all pages" to the totals label when there is more than one page. Paged today: Sales History, Audit
   Trail, Stock Movements, Customer Payments, Accounts Payable. In phase 2, use `->paginate(...)->withQueryString()`.
-  A paged list that can be printed prints every row (section 8).
 - **Document numbers** (SR-0154, RT-0012, PO-0062, DR-0031, SRN-0004, ADJ-0009, SOA-004-…) are built with
   `App\Support\DocumentNumber::make('DR', 31)` and read back with `DocumentNumber::id('DR-0031')`; never pad numbers
   by hand (`ComponentRenderTest` checks).
@@ -160,8 +159,8 @@ public/images/logo.png
   BOM so ₱ shows, quotes and line breaks handled, the file named `<name>-<date>.csv`, and a cell starting with
   `= + - @` saved as text, never as a formula. Give amounts as plain numbers (1234.5) and dates as `Y-m-d H:i`. The
   export link keeps the list's filters and exports every row, not just the page. Audit Trail is the example.
-- **PDF** is the browser's own "Save as PDF" in the print dialog; there is no PDF package. Label a paged list's
-  print link "Print / PDF" (section 8 explains printing every row).
+- **PDF** is the browser's own "Save as PDF" in the print dialog; there is no PDF package. Label the print button
+  "Print / PDF".
 - **One confirmation dialog.** Destructive or important actions are confirmed in `partials/confirm-modal.blade.php`
   (in the layout of every page; script `js/components/confirm-dialog.js`). Never use the browser's own
   `window.confirm` and never add a page's own copy of the dialog (`ComponentRenderTest` checks both). Three ways in:
@@ -210,12 +209,10 @@ Phase 2 swaps the method body for `Auth::attempt()`, failed-attempt counting and
     purple, pink, gray. Each sidebar module has one (`'tint'` in `App\Support\Navigation`).
   - Line charts with `'fill' => true` get a soft gradient under the line (`js/components/charts.js`).
   - Don't add card shadows or borders, uppercase table headers or new accent colours.
-- Print styles (receipts, SOA, reports) are in `resources/scss/_print.scss`. Use `d-print-none` to hide extras.
-  Paper never shows buttons, page links or filter bars (all hidden in print). A page without a Print button (the
-  Suppliers screens) can still be printed with Ctrl+P, so its tabs and Actions column keep `d-print-none` too.
-  A paged list's Print button is a link to
-  `App\Support\Pages::printUrl()`: the same filters with `?print=1`, which puts every row on one page, and
-  `js/components/print-on-load.js` then opens the print dialog (and drops `print=1` from the address).
+- **Only Statements of Account and reports have a Print button** (the client's rule: "printable SOAs and reports
+  only"). Don't add one to receipts, orders, deliveries, returns, payments, users or the audit trail. Print styles
+  are in `resources/scss/_print.scss`; use `d-print-none` to hide extras. Paper never shows buttons, page links or
+  filter bars, and any page can still be printed with Ctrl+P, so tabs and Actions columns keep `d-print-none`.
   **Tables fit the paper** (A4 or letter, portrait): in print, tables never scroll or clip; type is 8.5pt, cells are
   tighter, and headings and words wrap. Amounts (`ona-num`) and anything marked `text-nowrap` (dates, times,
   references such as INV-D-0552) stay on one line, so mark such cells `text-nowrap`. Avatars are hidden on paper.
@@ -277,7 +274,8 @@ Phase 2 swaps the method body for `Auth::attempt()`, failed-attempt counting and
 
 ## 12. Customer credit and billing
 
-- Only owner-approved (trusted) customers can buy on credit. Each has a credit limit.
+- Only owner-approved (trusted) customers can buy on credit, with **no credit limit** (the client's rule). Walk-in
+  customers are not added as customers: they pay the full amount at the time of sale.
 - **Billing is monthly.** Every credit sale a customer makes in a month goes on that month's Statement of Account,
   which is printed and handed to the customer in person after the month ends. Payment is due
   `okaynauto.billing_due_days` (7) days after the month ends (November's SOA is due Dec 7), the same for every
@@ -286,6 +284,14 @@ Phase 2 swaps the method body for `Auth::attempt()`, failed-attempt counting and
   unless the owner allows an exception (`POST billing/customers/{customer}/credit-exception`).
 - A payment is applied to the customer's **oldest unpaid receipts first** (`Ledger::allocate()`). A partial payment
   leaves the rest of that receipt unpaid. Whatever is left after every receipt is paid is an **advance**, kept as credit.
+- **Corrections keep a trail.** A customer payment can be corrected or voided (`PUT billing/payments/{payment}`,
+  `POST billing/payments/{payment}/void`) and an advance refunded (`POST billing/customers/{customer}/refunds`),
+  each with a reason; cashiers need the owner's approval. Only the owner corrects an issued final SOA
+  (`POST billing/statements/{customer}/corrections`); to fix a wrong sale or payment, correct that record instead.
+  A final SOA shows its issue date (the day after the month ends) and how to pay (cash or check).
+- **How money moves (`PaymentMethod`): cash and checks only, no bank transfer.** A walk-in customer pays a sale in
+  cash at the counter. A trusted customer pays their balance, or pays ahead (an advance), by cash or check. The owner
+  pays suppliers by **check only** (`PaymentMethod::forSuppliers()`). A check always needs its number.
 - Aging buckets by days past due: Current, 1–30, 31–60, 60+ (`CustomerService::AGING_BUCKETS`).
 - Statements of Account: **final** is the monthly bill: one completed calendar month, with a "Please pay by" date.
   **As-of** runs from the start of a month to a chosen day, as a balance check only (not a bill). Both show previous
@@ -300,11 +306,11 @@ Phase 2 swaps the method body for `Auth::attempt()`, failed-attempt counting and
 
 - **Cash or credit.** A cash sale needs the amount received (at least the total) and shows the change. A credit sale
   needs a trusted customer, is refused for a customer on credit hold (until the owner allows an exception) and
-  cannot go over their available credit. Walk-in customers pay cash.
+  has no credit limit. Walk-in customers pay the full total at the counter.
 - **Every credit sale is a Billing receipt.** The stored sales are in `SaleRecords`; `SaleService` and Billing's `Ledger`
   (`SaleRecords::creditSales()`) both read them, so a receipt always has the sale's number, customer, date, total and
   products, and goes on that month's SOA. Never type receipts in Billing. A sale whose cancellation was approved is
-  not a receipt. `SaleRecords` depends only on Inventory, because Sales reads Billing for credit limits and holds.
+  not a receipt. `SaleRecords` depends only on Inventory, because Sales reads Billing for credit holds.
 - **Discounts** are an amount off the whole sale with a reason; cashiers need the owner's approval
   (Roles & Permissions: "Give discounts").
 - **Pending items.** When stock is short the sale still goes through: the customer pays for everything, what is on hand
@@ -348,6 +354,10 @@ Phase 2 swaps the method body for `Auth::attempt()`, failed-attempt counting and
   number, PO, delivery, date, amount) and works out the due date from the supplier's payment term. `SupplierService`
   keeps only the payments on each invoice; never type an invoice there. The invoice total may differ from the accepted goods (delivery charge, rounding,
   discount) only with a reason in `adjustment_note`. An invoice number already in Accounts Payable is refused.
+- **Supplier terms are 30, 60, 90 or 120 days** (`PaymentTerm`), set once on each supplier. Every purchase from that
+  supplier takes its term, and each invoice is due that many days after the delivery. Nothing is paid on delivery:
+  the supplier's agent comes to the store and the owner hands over a **check** (never cash or a transfer), recorded in Accounts Payable
+  with its check number (`PaymentMethod::forSuppliers()`).
 - **A changed unit cost on delivery** updates the product's cost (and price, by its markup) from that delivery on.
   DR-0031 (Dec 6, 11:30) brought Bayview's new price list; earlier deliveries are at the old costs.
 - **Supplier returns** start from a delivery: only accepted items not yet returned and still in stock can go back
@@ -381,8 +391,8 @@ Phase 2 swaps the method body for `Auth::attempt()`, failed-attempt counting and
 - **One setting, one place.** The low-stock level is `config('okaynauto.low_stock_level')`, read only through
   `StockStatus::isLow()` (dashboard, product badges, the purchase order's low-stock shortcut, Settings' default). The
   return period is `config('okaynauto.return_days')` (return rules, receipts, Settings' receipt message).
-  Starting values for new records are `config('okaynauto.default_credit_limit')` (the new-customer form) and
-  `config('okaynauto.default_markup')` (the Add product form); Settings shows the same values.
+  The starting markup for new products is `config('okaynauto.default_markup')` (the Add product form); Settings shows
+  the same value.
 
 ## 16. Reports
 

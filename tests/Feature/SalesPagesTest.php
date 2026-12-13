@@ -55,7 +55,7 @@ class SalesPagesTest extends TestCase
             ->assertSeeInOrder(['Receipt SR-0167', 'Sales receipt', 'Wiper Blade 22"', '0 released, 2 pending', 'Total', '₱1,315.00', 'Change', '₱185.00'])
             ->assertSeeInOrder(['Release pending items', 'waiting for stock'])
             ->assertSee('Request cancellation')
-            ->assertSee('window.print()', false);
+            ->assertDontSee('window.print()', false);
 
         $this->withoutVite()->get('/sales/999')->assertNotFound();
     }

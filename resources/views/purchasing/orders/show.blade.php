@@ -10,7 +10,6 @@
 @section('content')
     <x-page-header :title="'Purchase order '.$order->number" :subtitle="$order->supplier.' · ordered '.Format::date($order->date).' by '.$order->ordered_by"
         :breadcrumbs="['Purchasing' => null, 'Purchase orders' => route('purchasing.orders.index'), $order->number => null]">
-        <button type="button" class="btn btn-outline-secondary" onclick="window.print()"><i class="bi bi-printer"></i> Print order</button>
         @if ($order->status->isOpen())
             {{-- owner only --}}
             <button type="button" class="btn btn-outline-danger" data-bs-toggle="modal" data-bs-target="#cancel-order">

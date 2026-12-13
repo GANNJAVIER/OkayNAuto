@@ -8,7 +8,6 @@
     <x-page-header :title="'Return '.$return->number" :subtitle="\App\Support\Format::date($return->date, 'M d, Y g:i A').' · '.$return->processed_by"
         :breadcrumbs="['Sales' => null, 'Returns & exchanges' => route('sales.returns.index'), $return->number => null]">
         <a href="{{ route('sales.show', $return->sale_id) }}" class="btn btn-outline-secondary"><i class="bi bi-receipt"></i> Receipt {{ $return->sale_number }}</a>
-        <button type="button" class="btn btn-primary" onclick="window.print()"><i class="bi bi-printer"></i> Print return slip</button>
     </x-page-header>
 
     <div class="row">

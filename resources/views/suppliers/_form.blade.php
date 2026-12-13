@@ -67,17 +67,13 @@
                     <li class="d-flex justify-content-between py-1 border-bottom">
                         <span class="fw-semibold">{{ $term->label() }}</span>
                         <span class="text-secondary">
-                            @if ($term->days())
-                                @php($delivered = \Illuminate\Support\Carbon::parse(\App\Support\SampleData::TODAY))
-                                Delivered {{ $delivered->format('M j') }} → due {{ $delivered->copy()->addDays($term->days())->format('M j') }}
-                            @else
-                                Paid upon delivery
-                            @endif
+                            @php($delivered = \Illuminate\Support\Carbon::parse(\App\Support\SampleData::TODAY))
+                            Delivered {{ $delivered->format('M j') }} → due {{ $delivered->copy()->addDays($term->days())->format('M j') }}
                         </span>
                     </li>
                 @endforeach
             </ul>
-            <p class="small text-secondary mt-2 mb-0">Each accepted delivery creates a payable with its due date set from these terms.</p>
+            <p class="small text-secondary mt-2 mb-0">Each accepted delivery creates a payable, due this many days after delivery. The owner pays the supplier's agent by check.</p>
         </x-card>
 
         <div class="d-grid gap-2">
