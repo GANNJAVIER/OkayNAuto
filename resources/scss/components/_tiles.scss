@@ -3,14 +3,14 @@
 // Tints are deep enough for a white icon (3:1 or better). Used by the sidebar
 // (App\Support\Navigation 'tint') and the dashboard shortcuts.
 $ona-tints: (
-  blue: #0a58ca,
-  green: #047857,
-  orange: #c2410c,
-  indigo: #4338ca,
-  teal: #0e7490,
-  purple: #7e22ce,
-  pink: #be185d,
-  gray: #4b5563,
+  "blue": #0a58ca,
+  "green": #047857,
+  "orange": #c2410c,
+  "indigo": #4338ca,
+  "teal": #0e7490,
+  "purple": #7e22ce,
+  "pink": #be185d,
+  "gray": #4b5563,
 );
 
 .ona-tile {

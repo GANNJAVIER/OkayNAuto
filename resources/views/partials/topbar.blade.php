@@ -22,7 +22,7 @@
 
         <div class="dropdown">
             <button class="btn btn-link text-decoration-none text-body d-flex align-items-center gap-2" data-bs-toggle="dropdown" aria-expanded="false">
-                <span class="ona-avatar">{{ \Illuminate\Support\Str::of($currentUser->name)->explode(' ')->map(fn ($p) => $p[0])->take(2)->implode('') }}</span>
+                <span class="ona-avatar">{{ \Illuminate\Support\Str::of($currentUser->name)->explode(' ')->filter()->map(fn ($p) => mb_substr($p, 0, 1))->take(2)->implode('') }}</span>
                 <span class="d-none d-md-block text-start lh-sm">
                     <span class="d-block fw-semibold small">{{ $currentUser->name }}</span>
                     <span class="d-block text-secondary" style="font-size: .75rem">{{ $currentUser->role->label() }}</span>

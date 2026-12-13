@@ -7,7 +7,6 @@ use App\Enums\Role;
 use App\Enums\SignInResult;
 use App\Enums\UserStatus;
 use App\Models\User;
-use App\Support\SampleData;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -70,7 +69,7 @@ class UserService
             return null;
         }
 
-        $today = Carbon::parse(SampleData::TODAY);
+        $today = today();
         $user->activity = DB::table('audit_logs')->where('user_id', $id)->orderByDesc('at')->orderByDesc('id')->get()
             ->map(function (object $row) {
                 $event = AuditEvent::from($row->event);
