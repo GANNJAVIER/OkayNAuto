@@ -7,6 +7,7 @@ use App\Models\User;
 use App\Services\Admin\RoleService;
 use App\Services\Admin\SettingService;
 use App\Services\Inventory\ProductService;
+use App\Services\Purchasing\PurchaseRecords;
 use App\Services\Suppliers\SupplierService;
 use App\Support\Access;
 use App\Support\Format;
@@ -29,6 +30,7 @@ class AppServiceProvider extends ServiceProvider
         // Products and suppliers too: many services read them on one page.
         $this->app->scoped(ProductService::class);
         $this->app->scoped(SupplierService::class);
+        $this->app->scoped(PurchaseRecords::class);
     }
 
     /**

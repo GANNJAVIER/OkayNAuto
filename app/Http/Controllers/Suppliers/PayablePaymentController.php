@@ -6,7 +6,6 @@ use App\Enums\PaymentMethod;
 use App\Http\Controllers\Controller;
 use App\Services\Suppliers\SupplierService;
 use App\Support\Format;
-use App\Support\SampleData;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -29,7 +28,7 @@ class PayablePaymentController extends Controller
 
         $data = $request->validate([
             'amount' => ['required', 'numeric', 'min:0.01', 'max:'.$invoice->balance],
-            'paid_on' => ['required', 'date', 'before_or_equal:'.SampleData::TODAY],
+            'paid_on' => ['required', 'date', 'before_or_equal:today'],
             'method' => ['required', Rule::enum(PaymentMethod::class)->only(PaymentMethod::forSuppliers())],
             'reference' => ['required', 'string', 'max:40'],
             'note' => ['nullable', 'string', 'max:255'],
@@ -39,8 +38,10 @@ class PayablePaymentController extends Controller
             'method.enum' => 'Suppliers are paid by check only.',
         ], ['paid_on' => 'payment date', 'method' => 'payment method']);
 
-        return $this->pending('suppliers.payables.show', [$payable])
-            ->with('success', 'Payment of '.Format::money($data['amount'])." recorded for {$invoice->invoice}.");
+        $number = $this->suppliers->recordPayment($payable, $data);
+
+        return redirect()->route('suppliers.payables.show', [$payable])
+            ->with('success', "{$number}: payment of ".Format::money($data['amount'])." recorded for {$invoice->invoice}.");
     }
 
     /**
@@ -56,9 +57,10 @@ class PayablePaymentController extends Controller
             return back()->with('error', "Payment {$number} is already voided.");
         }
 
-        $request->validate(['reason' => ['required', 'string', 'max:255']], [], ['reason' => 'reason for voiding']);
+        $data = $request->validate(['reason' => ['required', 'string', 'max:255']], [], ['reason' => 'reason for voiding']);
+        $this->suppliers->voidPayment($payable, $number, $data['reason']);
 
-        return $this->pending('suppliers.payables.show', [$payable])
+        return redirect()->route('suppliers.payables.show', [$payable])
             ->with('success', "Payment {$number} voided.");
     }
 }

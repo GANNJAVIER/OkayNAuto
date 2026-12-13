@@ -2,11 +2,19 @@
 
 namespace App\Services\Purchasing;
 
+use App\Enums\AuditEvent;
+use App\Enums\MovementType;
 use App\Enums\SupplierReturnStatus;
+use App\Services\Admin\AuditLogService;
 use App\Services\Inventory\ProductService;
+use App\Services\Inventory\StockLedger;
+use App\Services\Suppliers\SupplierService;
 use App\Support\DocumentNumber;
+use App\Support\Format;
 use App\Support\SampleData;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 /**
  * Supplier returns: stocked items sent back to the supplier after they were
@@ -18,11 +26,17 @@ use Illuminate\Support\Collection;
  *   and no more than is in stock, can go back. A reason is required.
  * - The items leave stock now (stock-out, source "Supplier return").
  * - The supplier either replaces them (stock-in when they arrive) or credits
- *   them against its invoice (lowers the payable in phase 2).
+ *   them against its invoice: the credit lowers that invoice's balance in
+ *   Accounts Payable, and cannot be more than is still owed on it.
  */
 class SupplierReturnService
 {
-    public function __construct(private PurchaseService $purchasing, private ProductService $products) {}
+    public function __construct(
+        private PurchaseService $purchasing,
+        private ProductService $products,
+        private SupplierService $suppliers,
+        private AuditLogService $audit,
+    ) {}
 
     /**
      * @param  array{q?: ?string, status?: ?string}  $filters
@@ -86,7 +100,98 @@ class SupplierReturnService
 
     public function nextNumber(): string
     {
-        return self::number($this->all()->max('id') + 1);
+        return DocumentNumber::peek('SRN');
+    }
+
+    /**
+     * Sends stocked items of a delivery back to the supplier. The products are
+     * locked, so what can go back is checked against the stock at that moment.
+     *
+     * @param  array<int|string, int|string|null>  $items  product id => quantity
+     */
+    public function create(int $deliveryId, array $items, string $resolution, string $reason): object
+    {
+        $id = DB::transaction(function () use ($deliveryId, $items, $resolution, $reason) {
+            $items = collect($items)->map(fn ($q) => (int) $q)->filter(fn ($q) => $q > 0);
+            StockLedger::lock($items->keys()->map(fn ($k) => (int) $k)->all());
+            $this->products->refresh();
+            $delivery = $this->purchasing->findDelivery($deliveryId) ?? abort(404);
+            $lines = $this->returnableLines($delivery)->keyBy('product_id');
+
+            foreach ($items as $productId => $quantity) {
+                $line = $lines[$productId] ?? null;
+                if (! $line || $quantity > $line->returnable) {
+                    throw ValidationException::withMessages(["items.$productId" => $line
+                        ? "At most {$line->returnable} {$line->unit} of {$line->name} can go back (accepted, not yet returned, and in stock)."
+                        : 'This product was not accepted on this delivery.']);
+                }
+            }
+
+            $value = round($items->sum(fn ($q, $productId) => $q * $lines[$productId]->unit_cost), 2);
+            if ($resolution === 'credit') {
+                $this->suppliers->refresh();
+                $owed = $this->suppliers->findPayable($delivery->payable_id)->balance;
+                if ($value > $owed) {
+                    throw ValidationException::withMessages(['resolution' => 'The credit of '.Format::money($value).' is more than the '.Format::money($owed)
+                        ." still owed on invoice {$delivery->invoice}. Ask the supplier for a replacement instead."]);
+                }
+            }
+
+            $number = DocumentNumber::next('SRN');
+            $id = DocumentNumber::id($number);
+            DB::table('supplier_returns')->insert([
+                'id' => $id, 'delivery_id' => $deliveryId, 'returned_at' => now(), 'returned_by' => auth()->id(),
+                'resolution' => $resolution, 'reason' => trim($reason),
+            ]);
+            foreach ($items as $productId => $quantity) {
+                $cost = (float) $lines[$productId]->unit_cost;
+                DB::table('supplier_return_lines')->insert([
+                    'supplier_return_id' => $id, 'product_id' => (int) $productId, 'quantity' => $quantity, 'unit_cost' => $cost,
+                ]);
+                StockLedger::post((int) $productId, MovementType::StockOut, 'Supplier return', $number, -$quantity, trim($reason), $cost, "items.$productId");
+            }
+
+            $this->audit->record('Purchasing', AuditEvent::Created, 'Supplier return', $number,
+                "{$items->sum()} ".str('item')->plural($items->sum())." back to {$delivery->supplier} from {$delivery->number}", [
+                    ['field' => 'Value', 'old' => null, 'new' => Format::money($value)],
+                    ['field' => 'Resolution', 'old' => null, 'new' => $resolution === 'credit' ? 'Credit on invoice '.$delivery->invoice : 'Replacement'],
+                ], trim($reason));
+
+            return $id;
+        });
+        $this->products->refresh();
+        $this->suppliers->refresh();
+
+        return $this->find($id);
+    }
+
+    /**
+     * The supplier's replacement arrived: the items go back into stock.
+     */
+    public function markReplaced(int $id): object
+    {
+        DB::transaction(function () use ($id) {
+            DB::table('supplier_returns')->where('id', $id)->lockForUpdate()->first() ?? abort(404);
+            $return = $this->find($id);
+            if ($return->status !== SupplierReturnStatus::AwaitingReplacement) {
+                throw ValidationException::withMessages(['return' => "{$return->number} is not waiting for a replacement."]);
+            }
+
+            DB::table('supplier_returns')->where('id', $id)->update(['replaced_at' => now(), 'replaced_by' => auth()->id()]);
+            StockLedger::lock($return->lines->pluck('product_id')->all());
+            foreach ($return->lines as $line) {
+                StockLedger::post($line->product_id, MovementType::StockIn, 'Supplier replacement', $return->number, $line->quantity,
+                    "Replacement from {$return->supplier}", (float) $line->unit_cost);
+            }
+
+            $this->audit->record('Purchasing', AuditEvent::Updated, 'Replacement received', $return->number,
+                "{$return->quantity} ".str('item')->plural($return->quantity)." from {$return->supplier}", [
+                    ['field' => 'Status', 'old' => SupplierReturnStatus::AwaitingReplacement->label(), 'new' => SupplierReturnStatus::Replaced->label()],
+                ]);
+        });
+        $this->products->refresh();
+
+        return $this->find($id);
     }
 
     public static function number(int $id): string
@@ -134,16 +239,27 @@ class SupplierReturnService
     }
 
     /**
+     * Supplier returns with their lines, from supplier_returns and
+     * supplier_return_lines.
+     *
      * @return array<int, array<string, mixed>>
      */
     private function rows(): array
     {
-        return [
-            ['id' => 3, 'delivery_id' => 27, 'date' => '2026-11-18 10:00', 'returned_by' => 'Ana Reyes', 'resolution' => 'replacement',
-                'reason' => 'Cracked insulator on two plugs, found when unpacking for display.', 'replaced_at' => '2026-11-25 14:00',
-                'lines' => [['product_id' => 7, 'quantity' => 2]]],
-            ['id' => 4, 'delivery_id' => 29, 'date' => '2026-12-04 16:00', 'returned_by' => 'Ana Reyes', 'resolution' => 'replacement',
-                'reason' => 'Wrong size delivered.', 'lines' => [['product_id' => 4, 'quantity' => 1]]],
-        ];
+        $names = DB::table('users')->pluck('name', 'id');
+        $lines = DB::table('supplier_return_lines')->orderBy('id')->get()->groupBy('supplier_return_id');
+
+        return DB::table('supplier_returns')->orderBy('id')->get()->map(fn ($r) => [
+            'id' => (int) $r->id,
+            'delivery_id' => (int) $r->delivery_id,
+            'date' => substr((string) $r->returned_at, 0, 16),
+            'returned_by' => $names[$r->returned_by] ?? 'System',
+            'resolution' => $r->resolution,
+            'reason' => $r->reason,
+            'replaced_at' => $r->replaced_at === null ? null : substr((string) $r->replaced_at, 0, 16),
+            'lines' => $lines->get($r->id, collect())->map(fn ($l) => [
+                'product_id' => (int) $l->product_id, 'quantity' => (int) $l->quantity,
+            ])->values()->all(),
+        ])->all();
     }
 }

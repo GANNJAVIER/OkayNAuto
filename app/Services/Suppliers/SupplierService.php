@@ -10,10 +10,13 @@ use App\Enums\SupplierStatus;
 use App\Services\Admin\AuditLogService;
 use App\Services\Inventory\ProductService;
 use App\Services\Purchasing\PurchaseRecords;
+use App\Support\DocumentNumber;
+use App\Support\Format;
 use App\Support\SampleData;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 /**
  * Supplier Management: supplier profiles and agents, accounts payable and
@@ -22,15 +25,17 @@ use Illuminate\Support\Facades\DB;
  * (PurchaseRecords, for its invoices), never PurchaseService, so Purchasing
  * can depend on it.
  *
- * Phase 1: supplier profiles and agents are on the database (suppliers,
- * supplier_agents); the invoices' payments are still sample rows until
- * Purchasing and payables move in phase 2. Balances and statuses computed
- * here will come from the payments table.
+ * On the database: supplier profiles and agents (phase 1), supplier invoices
+ * and payments (phase 2). An invoice's balance is its amount less the posted
+ * payments and what supplier returns credited against it.
  */
 class SupplierService
 {
     /** @var array<int, array<string, mixed>>|null supplier profiles, read once per request */
     private ?array $rows = null;
+
+    /** @var array<int, array<string, mixed>>|null invoices with payments, read once per request */
+    private ?array $payableRows = null;
 
     public function __construct(private ProductService $products, private PurchaseRecords $purchases, private AuditLogService $audit) {}
 
@@ -117,7 +122,8 @@ class SupplierService
                 $payable->payment_term = $supplier['payment_term'];
                 $payable->due_date = Carbon::parse($payable->invoice_date)->addDays($supplier['payment_term']->days())->toDateString();
                 $payable->paid = $posted->sum('amount');
-                $payable->balance = round($payable->amount - $payable->paid, 2);
+                $payable->credited = $invoice->credited;
+                $payable->balance = round($payable->amount - $payable->paid - $payable->credited, 2);
                 $payable->days_left = (int) $today->diffInDays(Carbon::parse($payable->due_date), false);
                 $payable->status = match (true) {
                     $payable->balance <= 0 => BalanceStatus::Paid,
@@ -286,6 +292,81 @@ class SupplierService
     }
 
     /**
+     * Records a check paid against a supplier invoice. The invoice is locked, so
+     * two people paying the same invoice cannot pay more than its balance.
+     *
+     * @param  array{amount: float|string, paid_on: string, method: string, reference: string, note?: ?string}  $data
+     * @return string the payment number (PAY-0042)
+     */
+    public function recordPayment(int $payableId, array $data): string
+    {
+        $number = DB::transaction(function () use ($payableId, $data) {
+            DB::table('supplier_invoices')->where('id', $payableId)->lockForUpdate()->first() ?? abort(404);
+            $this->payableRows = null;
+            $payable = $this->findPayable($payableId);
+            $amount = round((float) $data['amount'], 2);
+
+            if ($amount > $payable->balance) {
+                throw ValidationException::withMessages(['amount' => 'The amount cannot be more than the balance of '.Format::money($payable->balance).'.']);
+            }
+
+            $number = DocumentNumber::next('PAY');
+            DB::table('supplier_payments')->insert([
+                'id' => DocumentNumber::id($number), 'supplier_invoice_id' => $payableId, 'paid_on' => $data['paid_on'], 'amount' => $amount,
+                'method' => $data['method'], 'reference' => trim($data['reference']), 'note' => filled($data['note'] ?? null) ? trim($data['note']) : null,
+                'recorded_by' => auth()->id(), 'recorded_at' => now(), 'status' => 'posted',
+            ]);
+
+            $this->audit->record('Suppliers', AuditEvent::Created, 'Recorded supplier payment', $number,
+                Format::money($amount)." to {$payable->supplier} for {$payable->invoice}", [
+                    ['field' => 'Check', 'old' => null, 'new' => trim($data['reference'])],
+                    ['field' => 'Balance', 'old' => Format::money($payable->balance), 'new' => Format::money($payable->balance - $amount)],
+                ], $data['note'] ?? null);
+
+            return $number;
+        });
+        $this->payableRows = null;
+
+        return $number;
+    }
+
+    /**
+     * Voids a posted payment (never deleted): the amount is owed again.
+     */
+    public function voidPayment(int $payableId, string $number, string $reason): void
+    {
+        DB::transaction(function () use ($payableId, $number, $reason) {
+            DB::table('supplier_invoices')->where('id', $payableId)->lockForUpdate()->first() ?? abort(404);
+            $payment = DB::table('supplier_payments')->where('id', DocumentNumber::id($number))
+                ->where('supplier_invoice_id', $payableId)->lockForUpdate()->first() ?? abort(404);
+            if ($payment->status !== 'posted') {
+                throw ValidationException::withMessages(['reason' => "Payment {$number} is already voided."]);
+            }
+            $this->payableRows = null;
+            $payable = $this->findPayable($payableId);
+
+            DB::table('supplier_payments')->where('id', $payment->id)->update([
+                'status' => 'voided', 'voided_at' => now(), 'voided_by' => auth()->id(), 'void_reason' => trim($reason),
+            ]);
+
+            $this->audit->record('Suppliers', AuditEvent::Voided, 'Voided supplier payment', $number,
+                Format::money((float) $payment->amount)." to {$payable->supplier} for {$payable->invoice}", [
+                    ['field' => 'Status', 'old' => 'Posted', 'new' => 'Voided'],
+                    ['field' => 'Balance', 'old' => Format::money($payable->balance), 'new' => Format::money($payable->balance + (float) $payment->amount)],
+                ], trim($reason));
+        });
+        $this->payableRows = null;
+    }
+
+    /**
+     * Read the invoices and payments again (after Purchasing added an invoice).
+     */
+    public function refresh(): void
+    {
+        $this->payableRows = null;
+    }
+
+    /**
      * Deactivates an active supplier or reactivates an inactive one. Suppliers are
      * never deleted: their purchase and payment history must stay.
      */
@@ -374,48 +455,38 @@ class SupplierService
         ])->all();
     }
 
-    // ------------------------------------------------------------------
-    // Sample payments (until Purchasing and payables move in phase 2).
-    // ------------------------------------------------------------------
-
     /**
-     * Payments on each supplier invoice, by delivery. The invoice itself (number,
-     * date, amount) is the delivery in PurchaseRecords::invoices(); the due date
-     * follows the supplier's payment term. Status, paid and balance are
-     * computed in payables() from the posted payments.
+     * Supplier invoices with their payments, newest payment last. The invoice
+     * itself (number, date, amount, credits) is the delivery in
+     * PurchaseRecords::invoices(); the due date follows the supplier's payment
+     * term. Status, paid and balance are computed in payables().
      *
      * @return array<int, array<string, mixed>>
      */
     private function payableRows(): array
     {
-        $payment = fn (string $number, string $date, float $amount, PaymentMethod $method, ?string $reference, string $status = 'posted', ?string $note = null) => [
-            'number' => $number, 'paid_on' => $date, 'amount' => $amount, 'method' => $method,
-            'reference' => $reference, 'recorded_by' => 'Store Owner', 'status' => $status, 'note' => $note,
-        ];
+        if ($this->payableRows !== null) {
+            return $this->payableRows;
+        }
 
-        return [
-            ['id' => 1, 'delivery_ref' => 'DR-0024', 'payments' => []],
-            ['id' => 2, 'delivery_ref' => 'DR-0018', 'payments' => [
-                $payment('PAY-0031', '2026-10-15', 20000.00, PaymentMethod::Check, 'MBTC 0045702'),
-            ]],
-            ['id' => 3, 'delivery_ref' => 'DR-0031', 'payments' => []],
-            ['id' => 4, 'delivery_ref' => 'DR-0029', 'payments' => [
-                $payment('PAY-0040', '2026-12-03', 5000.00, PaymentMethod::Check, 'MBTC 0045821'),
-            ]],
-            ['id' => 5, 'delivery_ref' => 'DR-0027', 'payments' => [
-                $payment('PAY-0039', '2026-12-02', 5000.00, PaymentMethod::Check, 'MBTC 0045815', 'voided', 'Recorded against the wrong invoice.'),
-            ]],
-            ['id' => 6, 'delivery_ref' => 'DR-0030', 'payments' => [
-                $payment('PAY-0041', '2026-12-05', 6000.00, PaymentMethod::Check, 'MBTC 0045822'),
-            ]],
-            ['id' => 7, 'delivery_ref' => 'DR-0021', 'payments' => [
-                $payment('PAY-0033', '2026-10-30', 10000.00, PaymentMethod::Check, 'MBTC 0045790'),
-                $payment('PAY-0037', '2026-11-25', 14800.00, PaymentMethod::Check, 'MBTC 0045811'),
-            ]],
-            ['id' => 8, 'delivery_ref' => 'DR-0028', 'payments' => []],
-            ['id' => 9, 'delivery_ref' => 'DR-0026', 'payments' => [
-                $payment('PAY-0035', '2026-11-12', 4250.00, PaymentMethod::Check, 'MBTC 0045801'),
-            ]],
-        ];
+        $names = DB::table('users')->pluck('name', 'id');
+        $payments = DB::table('supplier_payments')->orderBy('paid_on')->orderBy('id')->get()->groupBy('supplier_invoice_id');
+
+        return $this->payableRows = DB::table('supplier_invoices')->orderBy('id')->get()->map(fn ($invoice) => [
+            'id' => (int) $invoice->id,
+            'delivery_ref' => DocumentNumber::make('DR', (int) $invoice->delivery_id),
+            'adjustment_note' => $invoice->adjustment_note,
+            'payments' => $payments->get($invoice->id, collect())->map(fn ($p) => [
+                'number' => DocumentNumber::make('PAY', (int) $p->id),
+                'paid_on' => (string) $p->paid_on,
+                'amount' => (float) $p->amount,
+                'method' => PaymentMethod::from($p->method),
+                'reference' => $p->reference,
+                'recorded_by' => $names[$p->recorded_by] ?? 'System',
+                'status' => $p->status,
+                // A voided payment shows why it was voided.
+                'note' => $p->status === 'voided' ? $p->void_reason : $p->note,
+            ])->values()->all(),
+        ])->all();
     }
 }

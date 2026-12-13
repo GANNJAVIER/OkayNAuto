@@ -189,6 +189,28 @@ class ProductService
     }
 
     /**
+     * A delivery at a new cost: the product's cost becomes the delivered cost
+     * (markup kept, so the selling price follows) and the price history gets an
+     * entry. Call inside the caller's transaction, with the product locked.
+     *
+     * @return float the old cost
+     */
+    public function changeCost(int $id, float $cost, string $note): float
+    {
+        $row = DB::table('products')->where('id', $id)->first(['cost', 'markup']) ?? abort(404);
+        $old = (float) $row->cost;
+        $cost = round($cost, 2);
+
+        if (abs($old - $cost) >= 0.005) {
+            DB::table('products')->where('id', $id)->update(['cost' => $cost, 'updated_by' => auth()->id(), 'updated_at' => now()]);
+            $this->addPrice($id, 'Cost changed', $note, $cost, (int) $row->markup);
+            $this->all = null;
+        }
+
+        return $old;
+    }
+
+    /**
      * Read the products again (after another service changed stock).
      */
     public function refresh(): void

@@ -9,7 +9,6 @@ use App\Services\Purchasing\SupplierReturnService;
 use App\Services\Suppliers\SupplierCostService;
 use App\Services\Suppliers\SupplierService;
 use App\Support\Format;
-use App\Support\SampleData;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -17,8 +16,7 @@ use Illuminate\View\View;
 
 /**
  * Purchase orders: list, new order, details, and cancelling or closing an
- * order. Write actions validate, then answer with pending() until the
- * backend phase.
+ * order. Each save runs in one transaction and writes the audit trail.
  */
 class PurchaseOrderController extends Controller
 {
@@ -76,7 +74,7 @@ class PurchaseOrderController extends Controller
 
         $data = $request->validate([
             'supplier_id' => ['required', Rule::in(array_keys($suppliers))],
-            'expected' => ['nullable', 'date', 'after_or_equal:'.SampleData::TODAY],
+            'expected' => ['nullable', 'date', 'after_or_equal:today'],
             'notes' => ['nullable', 'string', 'max:500'],
             'lines' => ['required', 'array', 'min:1'],
             'lines.*.product_id' => ['required', 'distinct', Rule::in($catalog->keys()->all())],
@@ -92,10 +90,10 @@ class PurchaseOrderController extends Controller
             'lines.*.quantity' => 'quantity', 'lines.*.unit_cost' => 'unit cost', 'expected' => 'expected delivery date',
         ]);
 
-        $total = collect($data['lines'])->sum(fn ($line) => $line['quantity'] * $line['unit_cost']);
+        $saved = $this->purchasing->createOrder($data);
 
-        return $this->pending('purchasing.orders.index')
-            ->with('success', $this->purchasing->nextOrderNumber().' for '.Format::money($total).' prepared for '.$suppliers[$data['supplier_id']].'.');
+        return redirect()->route('purchasing.orders.show', [$saved->id])
+            ->with('success', "{$saved->number} for ".Format::money($saved->ordered_value)." sent to {$saved->supplier}.");
     }
 
     public function show(int $order, SupplierReturnService $returns): View
@@ -120,7 +118,7 @@ class PurchaseOrderController extends Controller
             return back()->with('error', "{$found->number} is {$found->status->label()}: there is nothing left to cancel.");
         }
 
-        $request->validate(['reason' => ['required', 'string', 'max:255']], [
+        $data = $request->validate(['reason' => ['required', 'string', 'max:255']], [
             'reason.required' => 'Give the reason, for example what the supplier said.',
         ]);
 
@@ -128,6 +126,8 @@ class PurchaseOrderController extends Controller
             ? "{$found->number} cancelled."
             : "The {$found->outstanding_qty} items still outstanding on {$found->number} were closed.";
 
-        return $this->pending('purchasing.orders.show', [$found->id])->with('success', $what);
+        $this->purchasing->cancelOrder($found->id, $data['reason']);
+
+        return redirect()->route('purchasing.orders.show', [$found->id])->with('success', $what);
     }
 }

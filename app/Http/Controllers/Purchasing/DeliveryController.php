@@ -8,7 +8,6 @@ use App\Services\Purchasing\PurchaseService;
 use App\Services\Purchasing\SupplierReturnService;
 use App\Services\Suppliers\SupplierService;
 use App\Support\Format;
-use App\Support\SampleData;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -17,7 +16,7 @@ use Illuminate\View\View;
 
 /**
  * Deliveries (purchase history) and receiving a delivery against an open
- * purchase order. Receiving validates, then answers with pending().
+ * purchase order. Receiving saves the delivery, its stock and its invoice.
  */
 class DeliveryController extends Controller
 {
@@ -65,8 +64,14 @@ class DeliveryController extends Controller
 
         $data = $request->validate([
             'order_id' => ['required'],
-            'date' => ['required', 'date', 'after_or_equal:'.$order->date, 'before_or_equal:'.SampleData::TODAY],
-            'invoice' => ['required', 'string', 'max:40', Rule::notIn($suppliers->payables()->pluck('invoice')->all())],
+            'date' => ['required', 'date', 'after_or_equal:'.$order->date, 'before_or_equal:today'],
+            // An invoice number is unique per supplier (two suppliers may both use INV-0001).
+            'invoice' => ['required', 'string', 'max:40', function ($attribute, $value, $fail) use ($suppliers, $order) {
+                $used = $suppliers->payables(['supplier' => $order->supplier_id])->pluck('invoice')->map(fn ($i) => mb_strtolower($i));
+                if ($used->contains(mb_strtolower(trim((string) $value)))) {
+                    $fail('This invoice is already recorded in Accounts Payable.');
+                }
+            }],
             'invoice_total' => ['required', 'numeric', 'min:0', 'max:10000000'],
             'adjustment_note' => ['nullable', 'string', 'max:120'],
             'notes' => ['nullable', 'string', 'max:500'],
@@ -119,8 +124,10 @@ class DeliveryController extends Controller
             throw ValidationException::withMessages($errors);
         }
 
-        return $this->pending('purchasing.orders.show', [$order->id])
-            ->with('success', $this->purchasing->nextDeliveryNumber()." received: {$accepted} accepted".($rejected ? ", {$rejected} rejected" : '').'.');
+        $saved = $this->purchasing->receiveDelivery($order->id, $data);
+
+        return redirect()->route('purchasing.orders.show', [$order->id])
+            ->with('success', "{$saved->number} received: {$accepted} accepted".($rejected ? ", {$rejected} rejected" : '').'. Stock, costs and Accounts Payable are updated.');
     }
 
     public function show(int $delivery, SupplierReturnService $returns): View

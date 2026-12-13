@@ -6,13 +6,11 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 /**
- * Purchasing module (frontend-first): screens render from sample data,
- * forms validate, and write actions answer with the "not connected" notice.
+ * Purchasing module: screens render from the seeded records, forms validate,
+ * and write actions save (backend phase 2; PurchasingSavingTest checks the saves).
  */
 class PurchasingPagesTest extends TestCase
 {
-    private const PENDING = 'This action is not connected to the database yet.';
-
     protected function setUp(): void
     {
         parent::setUp();
@@ -98,12 +96,11 @@ class PurchasingPagesTest extends TestCase
         ])->assertSessionHasErrors(['expected', 'lines.1.product_id', 'lines.1.quantity']);
 
         $this->post('/purchasing/purchase-orders', [
-            'supplier_id' => 2, 'expected' => '2026-12-10',
+            'supplier_id' => 2, 'expected' => today()->addDays(3)->toDateString(),
             'lines' => [['product_id' => 8, 'quantity' => 10, 'unit_cost' => 280]],
         ])->assertSessionHasNoErrors()
-            ->assertRedirect(route('purchasing.orders.index'))
-            ->assertSessionHas('success', 'PO-0063 for ₱2,800.00 prepared for Bayview Auto Parts Distributor.')
-            ->assertSessionHas('info', self::PENDING);
+            ->assertRedirect(route('purchasing.orders.show', 63))
+            ->assertSessionHas('success', 'PO-0063 for ₱2,800.00 sent to Bayview Auto Parts Distributor.');
     }
 
     public function test_cancel_order_rules(): void
@@ -112,8 +109,7 @@ class PurchasingPagesTest extends TestCase
 
         $this->post('/purchasing/purchase-orders/62/cancel', ['reason' => 'Found a cheaper supplier.'])
             ->assertRedirect(route('purchasing.orders.show', 62))
-            ->assertSessionHas('success', 'PO-0062 cancelled.')
-            ->assertSessionHas('info', self::PENDING);
+            ->assertSessionHas('success', 'PO-0062 cancelled.');
 
         $this->post('/purchasing/purchase-orders/57/cancel', ['reason' => 'Batteries no longer needed.'])
             ->assertSessionHas('success', 'The 4 items still outstanding on PO-0057 were closed.');
@@ -177,8 +173,7 @@ class PurchasingPagesTest extends TestCase
         $this->post('/purchasing/deliveries', $valid)
             ->assertSessionHasNoErrors()
             ->assertRedirect(route('purchasing.orders.show', 62))
-            ->assertSessionHas('success', 'DR-0032 received: 14 accepted.')
-            ->assertSessionHas('info', self::PENDING);
+            ->assertSessionHas('success', 'DR-0032 received: 14 accepted. Stock, costs and Accounts Payable are updated.');
     }
 
     public function test_supplier_return_rules(): void
@@ -191,12 +186,12 @@ class PurchasingPagesTest extends TestCase
 
         $this->post('/purchasing/supplier-returns', ['delivery_id' => 29, 'reason' => 'Torn filter paper', 'resolution' => 'replacement', 'items' => [6 => 1]])
             ->assertSessionHasNoErrors()
-            ->assertRedirect(route('purchasing.deliveries.show', 29))
-            ->assertSessionHas('info', self::PENDING);
+            ->assertRedirect(route('purchasing.returns.show', 5))
+            ->assertSessionHas('success', 'SRN-0005 recorded: 1 item back to Southpoint Motorworks Supply.');
 
         $this->post('/purchasing/supplier-returns/4/replaced')
             ->assertRedirect(route('purchasing.returns.show', 4))
-            ->assertSessionHas('info', self::PENDING);
+            ->assertSessionHas('success', 'Replacement for SRN-0004 received: 1 item back in stock.');
 
         $this->from('/purchasing/supplier-returns/3')
             ->post('/purchasing/supplier-returns/3/replaced')

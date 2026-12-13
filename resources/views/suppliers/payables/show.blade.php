@@ -57,6 +57,9 @@
 
             <x-card title="Balance">
                 <div class="d-flex justify-content-between small mb-1"><span class="text-secondary">Invoice amount</span><span class="ona-tabular">@money($payable->amount)</span></div>
+                @if ($payable->credited > 0)
+                    <div class="d-flex justify-content-between small mb-1"><span class="text-secondary">Credited for returned items</span><span class="ona-tabular text-success">− @money($payable->credited)</span></div>
+                @endif
                 <div class="d-flex justify-content-between small mb-2"><span class="text-secondary">Paid</span><span class="ona-tabular text-success">− @money($payable->paid)</span></div>
                 <div class="progress mb-2" role="progressbar" aria-label="Amount paid" aria-valuenow="{{ $percent }}" aria-valuemin="0" aria-valuemax="100" style="height: 6px">
                     <div class="progress-bar bg-success" style="width: {{ $percent }}%"></div>

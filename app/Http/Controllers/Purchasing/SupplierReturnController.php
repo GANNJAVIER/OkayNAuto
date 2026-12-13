@@ -13,8 +13,8 @@ use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 /**
- * Supplier returns: stocked items sent back to the supplier. Write actions
- * validate, then answer with pending() until the backend phase.
+ * Supplier returns: stocked items sent back to the supplier. A return takes
+ * the items out of stock; a replacement puts them back (SupplierReturnService).
  */
 class SupplierReturnController extends Controller
 {
@@ -85,8 +85,10 @@ class SupplierReturnController extends Controller
             throw ValidationException::withMessages($errors);
         }
 
-        return $this->pending('purchasing.deliveries.show', [$delivery->id])
-            ->with('success', $this->returns->nextNumber()." prepared: {$total} ".str('item')->plural($total)." back to {$delivery->supplier}.");
+        $saved = $this->returns->create($delivery->id, $data['items'], $data['resolution'], $data['reason']);
+
+        return redirect()->route('purchasing.returns.show', [$saved->id])
+            ->with('success', "{$saved->number} recorded: {$total} ".str('item')->plural($total)." back to {$delivery->supplier}.");
     }
 
     public function show(int $return): View
@@ -107,6 +109,9 @@ class SupplierReturnController extends Controller
             return back()->with('error', "{$found->number} is not waiting for a replacement.");
         }
 
-        return $this->pending('purchasing.returns.show', [$found->id]);
+        $this->returns->markReplaced($found->id);
+
+        return redirect()->route('purchasing.returns.show', [$found->id])
+            ->with('success', "Replacement for {$found->number} received: {$found->quantity} ".str('item')->plural($found->quantity).' back in stock.');
     }
 }

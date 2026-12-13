@@ -106,7 +106,7 @@
                 <x-card title="Order" class="mb-3">
                     <x-form.select name="supplier_id" label="Supplier" :options="$suppliers" :selected="$selectedSupplier"
                         placeholder="Choose a supplier…" required help="Inactive suppliers cannot be ordered from." />
-                    <x-form.input name="expected" type="date" label="Expected delivery" :min="\App\Support\SampleData::TODAY" />
+                    <x-form.input name="expected" type="date" label="Expected delivery" :min="today()->toDateString()" />
                     <x-form.textarea name="notes" label="Notes for the supplier" rows="2" maxlength="500" />
                     <div class="small text-secondary">
                         Compare suppliers' costs first in @canopen('suppliers.comparison.index')<a href="{{ route('suppliers.comparison.index') }}">Price Comparison</a>@else<span>Price Comparison</span>@endcanopen.

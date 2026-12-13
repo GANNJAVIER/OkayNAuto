@@ -7,8 +7,8 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 /**
- * Suppliers module (frontend-first): screens render from sample data,
- * forms validate, and write actions answer with the "not connected" notice.
+ * Suppliers module: screens render from the seeded records,
+ * forms validate, and write actions save (backend phases 1 and 2).
  */
 class SupplierPagesTest extends TestCase
 {
@@ -202,14 +202,14 @@ class SupplierPagesTest extends TestCase
         $this->get('/suppliers/payables/3')->assertOk()->assertSee('No payments yet');
     }
 
-    public function test_payment_validation_and_pending_save(): void
+    public function test_payment_validation_and_save(): void
     {
         $this->post('/suppliers/payables/1/payments', ['amount' => 99999, 'paid_on' => '2099-01-01', 'method' => 'check'])
             ->assertSessionHasErrors(['amount', 'paid_on', 'reference']);
 
         $this->post('/suppliers/payables/1/payments', ['amount' => 4000, 'paid_on' => '2026-12-07', 'method' => 'check', 'reference' => 'MBTC 0045900'])
             ->assertRedirect(route('suppliers.payables.show', 1))
-            ->assertSessionHas('success', 'Payment of ₱4,000.00 recorded for INV-B-8701.');
+            ->assertSessionHas('success', 'PAY-0042: payment of ₱4,000.00 recorded for INV-B-8701.');
 
         $this->post('/suppliers/payables/6/payments', ['amount' => 1, 'paid_on' => '2026-12-07', 'method' => 'check', 'reference' => 'MBTC 0045901'])
             ->assertSessionHas('error');

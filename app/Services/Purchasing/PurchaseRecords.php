@@ -3,6 +3,7 @@
 namespace App\Services\Purchasing;
 
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 
 /**
  * The stored purchase orders and deliveries: one list that Purchasing and
@@ -13,23 +14,37 @@ use Illuminate\Support\Collection;
  * supplier invoice and its delivery can never disagree. This class has no
  * dependencies, so Suppliers can read it although Purchasing reads Suppliers.
  *
- * Frontend-first: in the backend phase these become the purchase_orders,
- * purchase_order_lines, deliveries and delivery_lines tables; keep the method
- * names and returned shapes.
+ * Backend phase 2: read from purchase_orders, purchase_order_lines,
+ * deliveries, delivery_lines and supplier_invoices, once per request (the
+ * class is scoped; a save calls refresh()).
  */
 class PurchaseRecords
 {
+    /** @var array<int, array<string, mixed>>|null */
+    private ?array $orders = null;
+
+    /** @var array<int, array<string, mixed>>|null */
+    private ?array $deliveries = null;
+
     /**
-     * One supplier invoice per delivery: invoice number, supplier, delivery,
-     * order, invoice date (the delivery day) and amount (the invoice total).
+     * One supplier invoice per delivery: payable id, invoice number, supplier,
+     * delivery, order, invoice date (the delivery day), amount (the invoice
+     * total) and what supplier returns credited against it.
      *
      * @return Collection<int, object>
      */
     public function invoices(): Collection
     {
         $orders = collect($this->orderRows())->keyBy('id');
+        $credited = DB::table('supplier_return_lines')
+            ->join('supplier_returns', 'supplier_returns.id', '=', 'supplier_return_lines.supplier_return_id')
+            ->where('supplier_returns.resolution', 'credit')
+            ->groupBy('supplier_returns.delivery_id')
+            ->selectRaw('supplier_returns.delivery_id, sum(supplier_return_lines.quantity * supplier_return_lines.unit_cost) as total')
+            ->pluck('total', 'delivery_id');
 
         return collect($this->deliveryRows())->map(fn ($d) => (object) [
+            'id' => $d['invoice_id'],
             'delivery_id' => $d['id'],
             'delivery_ref' => PurchaseService::deliveryNumber($d['id']),
             'po_ref' => PurchaseService::orderNumber($d['order_id']),
@@ -37,88 +52,85 @@ class PurchaseRecords
             'invoice' => $d['invoice'],
             'invoice_date' => substr($d['date'], 0, 10),
             'amount' => (float) $d['invoice_total'],
+            'credited' => round((float) ($credited[$d['id']] ?? 0), 2),
         ])->values();
     }
 
     /**
-     * Sample purchase orders. Costs before Dec 6 are the older costs; Bayview's
-     * new prices (about 5% higher) came with DR-0031 on Dec 6 and became every
-     * product's current cost, which Sales uses from then on.
+     * Purchase orders with their lines; a cancelled or closed order has its
+     * cancellation (when, by whom, why).
      *
      * @return array<int, array<string, mixed>>
      */
     public function orderRows(): array
     {
-        $line = fn (int $product, int $quantity, float $cost) => ['product_id' => $product, 'quantity' => $quantity, 'unit_cost' => $cost];
-        $owner = 'Store Owner';
+        if ($this->orders !== null) {
+            return $this->orders;
+        }
 
-        return [
-            ['id' => 45, 'supplier_id' => 4, 'date' => '2026-08-14', 'ordered_at' => '2026-08-14 10:00', 'expected' => '2026-08-20', 'ordered_by' => $owner, 'notes' => null,
-                'lines' => [$line(5, 11, 3230), $line(10, 8, 152), $line(4, 6, 998)]],
-            ['id' => 49, 'supplier_id' => 3, 'date' => '2026-09-22', 'ordered_at' => '2026-09-22 09:30', 'expected' => '2026-09-28', 'ordered_by' => $owner, 'notes' => null,
-                'lines' => [$line(1, 3, 228), $line(4, 5, 998), $line(6, 5, 276), $line(7, 4, 399), $line(5, 5, 3230)]],
-            ['id' => 52, 'supplier_id' => 2, 'date' => '2026-10-28', 'ordered_at' => '2026-10-28 14:15', 'expected' => '2026-11-01', 'ordered_by' => $owner, 'notes' => null,
-                'lines' => [$line(3, 2, 171), $line(4, 5, 998), $line(7, 4, 399), $line(9, 4, 580), $line(10, 1, 152)]],
-            ['id' => 55, 'supplier_id' => 1, 'date' => '2026-11-10', 'ordered_at' => '2026-11-10 09:05', 'expected' => '2026-11-12', 'ordered_by' => $owner, 'notes' => null,
-                'lines' => [$line(2, 5, 252), $line(9, 5, 580)]],
-            ['id' => 56, 'supplier_id' => 2, 'date' => '2026-11-10', 'ordered_at' => '2026-11-10 09:20', 'expected' => '2026-11-14', 'ordered_by' => $owner, 'notes' => null,
-                'lines' => [$line(3, 2, 171), $line(4, 9, 998), $line(6, 5, 276), $line(7, 4, 399)]],
-            ['id' => 57, 'supplier_id' => 4, 'date' => '2026-11-15', 'ordered_at' => '2026-11-15 11:40', 'expected' => '2026-11-20', 'ordered_by' => $owner,
-                'notes' => 'Supplier will send the last 4 batteries when its stock arrives.',
-                'lines' => [$line(5, 20, 3230), $line(8, 12, 266), $line(10, 2, 152)]],
-            ['id' => 58, 'supplier_id' => 3, 'date' => '2026-11-26', 'ordered_at' => '2026-11-26 15:30', 'expected' => '2026-12-01', 'ordered_by' => $owner, 'notes' => null,
-                'lines' => [$line(1, 24, 228), $line(4, 8, 998), $line(5, 5, 3230), $line(6, 5, 276)]],
-            ['id' => 59, 'supplier_id' => 1, 'date' => '2026-12-02', 'ordered_at' => '2026-12-02 09:10', 'expected' => '2026-12-04', 'ordered_by' => $owner, 'notes' => null,
-                'lines' => [$line(1, 24, 232)],
-                'cancellation' => ['at' => '2026-12-03 10:40', 'by' => $owner, 'reason' => 'Northstar has no engine oil until January.']],
-            ['id' => 60, 'supplier_id' => 1, 'date' => '2026-12-04', 'ordered_at' => '2026-12-04 16:00', 'expected' => '2026-12-05', 'ordered_by' => $owner, 'notes' => null,
-                'lines' => [$line(2, 3, 252), $line(9, 10, 580)]],
-            ['id' => 61, 'supplier_id' => 2, 'date' => '2026-12-05', 'ordered_at' => '2026-12-05 09:00', 'expected' => '2026-12-06', 'ordered_by' => $owner, 'notes' => null,
-                'lines' => [$line(1, 1, 228), $line(2, 2, 252), $line(3, 9, 171), $line(4, 3, 998), $line(5, 3, 3230),
-                    $line(6, 7, 276), $line(7, 1, 399), $line(9, 1, 580), $line(10, 1, 152)]],
-            ['id' => 62, 'supplier_id' => 2, 'date' => '2026-12-07', 'ordered_at' => '2026-12-07 10:15', 'expected' => '2026-12-10', 'ordered_by' => $owner,
-                'notes' => 'Wipers are out of stock; 2 are owed to a customer (SR-0167).',
-                'lines' => [$line(8, 10, 280), $line(4, 4, 1050)]],
-        ];
+        $lines = DB::table('purchase_order_lines')->orderBy('id')->get()->groupBy('purchase_order_id');
+        $names = DB::table('users')->pluck('name', 'id');
+
+        return $this->orders = DB::table('purchase_orders')->orderBy('id')->get()->map(fn ($o) => [
+            'id' => (int) $o->id,
+            'supplier_id' => (int) $o->supplier_id,
+            'date' => (string) $o->date,
+            'ordered_at' => substr((string) $o->ordered_at, 0, 16),
+            'expected' => $o->expected === null ? null : (string) $o->expected,
+            'ordered_by' => $names[$o->ordered_by] ?? 'System',
+            'notes' => $o->notes,
+            'lines' => $lines->get($o->id, collect())->map(fn ($l) => [
+                'product_id' => (int) $l->product_id, 'quantity' => (int) $l->quantity, 'unit_cost' => (float) $l->unit_cost,
+            ])->values()->all(),
+            'cancellation' => $o->cancelled_at === null ? null : [
+                'at' => substr((string) $o->cancelled_at, 0, 16), 'by' => $names[$o->cancelled_by] ?? 'System', 'reason' => $o->cancel_reason,
+            ],
+        ])->all();
     }
 
     /**
-     * Sample deliveries. invoice_total is the supplier's invoice (accounts
-     * payable); a small difference from the goods is a delivery charge or a
-     * discount, explained in adjustment_note.
+     * Deliveries with their lines and invoice. invoice_total is the supplier's
+     * invoice (accounts payable); a difference from the goods is explained in
+     * adjustment_note.
      *
      * @return array<int, array<string, mixed>>
      */
     public function deliveryRows(): array
     {
-        $ana = 'Ana Reyes';
-        $line = fn (int $product, int $accepted, float $cost, int $rejected = 0, ?string $reason = null) => array_filter(
-            ['product_id' => $product, 'accepted' => $accepted, 'unit_cost' => $cost, 'rejected' => $rejected, 'reject_reason' => $reason],
-            fn ($v) => $v !== null,
-        );
+        if ($this->deliveries !== null) {
+            return $this->deliveries;
+        }
 
-        return [
-            ['id' => 18, 'order_id' => 45, 'date' => '2026-08-20 10:30', 'received_by' => $ana, 'invoice' => 'INV-D-0552', 'invoice_total' => 42750.00,
-                'adjustment_note' => 'Delivery charge', 'lines' => [$line(5, 11, 3230), $line(10, 8, 152), $line(4, 6, 998)]],
-            ['id' => 21, 'order_id' => 49, 'date' => '2026-09-28 13:00', 'received_by' => $ana, 'invoice' => 'INV-C-3302', 'invoice_total' => 24800.00,
-                'lines' => [$line(1, 3, 228), $line(4, 5, 998), $line(6, 5, 276), $line(7, 4, 399), $line(5, 5, 3230)]],
-            ['id' => 24, 'order_id' => 52, 'date' => '2026-11-01 09:45', 'received_by' => $ana, 'invoice' => 'INV-B-8701', 'invoice_total' => 9400.00,
-                'lines' => [$line(3, 2, 171), $line(4, 5, 998), $line(7, 4, 399), $line(9, 4, 580), $line(10, 1, 152)]],
-            ['id' => 26, 'order_id' => 55, 'date' => '2026-11-12 10:20', 'received_by' => $ana, 'invoice' => 'INV-A-1188', 'invoice_total' => 4250.00,
-                'adjustment_note' => 'Delivery charge', 'lines' => [$line(2, 5, 252), $line(9, 5, 580)]],
-            ['id' => 27, 'order_id' => 56, 'date' => '2026-11-14 15:10', 'received_by' => $ana, 'invoice' => 'INV-B-8790', 'invoice_total' => 12300.00,
-                'lines' => [$line(3, 2, 171), $line(4, 9, 998), $line(6, 5, 276), $line(7, 4, 399)]],
-            ['id' => 28, 'order_id' => 57, 'date' => '2026-11-20 11:00', 'received_by' => $ana, 'invoice' => 'INV-D-0601', 'invoice_total' => 55200.00,
-                'adjustment_note' => 'Delivery charge', 'lines' => [$line(5, 16, 3230), $line(8, 12, 266), $line(10, 2, 152)]],
-            ['id' => 29, 'order_id' => 58, 'date' => '2026-12-01 08:45', 'received_by' => $ana, 'invoice' => 'INV-C-3391', 'invoice_total' => 30400.00,
-                'adjustment_note' => 'Supplier rounded the invoice down',
-                'lines' => [$line(1, 24, 228), $line(4, 8, 998), $line(5, 5, 3230), $line(6, 3, 276, 2, 'damaged')]],
-            ['id' => 30, 'order_id' => 60, 'date' => '2026-12-05 14:10', 'received_by' => $ana, 'invoice' => 'INV-A-1207', 'invoice_total' => 6000.00,
-                'adjustment_note' => 'Delivery charge', 'lines' => [$line(2, 3, 252), $line(9, 9, 580, 1, 'damaged')]],
-            ['id' => 31, 'order_id' => 61, 'date' => '2026-12-06 11:30', 'received_by' => $ana, 'invoice' => 'INV-B-8812', 'invoice_total' => 18960.00,
-                'notes' => 'New Bayview price list: costs about 5% higher. Product costs and prices updated.',
-                'lines' => [$line(1, 1, 240), $line(2, 2, 265), $line(3, 9, 180), $line(4, 3, 1050), $line(5, 3, 3400),
-                    $line(6, 7, 290), $line(7, 1, 420), $line(9, 1, 610), $line(10, 1, 160)]],
-        ];
+        $lines = DB::table('delivery_lines')->orderBy('id')->get()->groupBy('delivery_id');
+
+        return $this->deliveries = DB::table('deliveries')
+            ->join('supplier_invoices', 'supplier_invoices.delivery_id', '=', 'deliveries.id')
+            ->join('users', 'users.id', '=', 'deliveries.received_by')
+            ->orderBy('deliveries.id')
+            ->get(['deliveries.*', 'supplier_invoices.id as invoice_id', 'supplier_invoices.invoice', 'supplier_invoices.amount',
+                'supplier_invoices.adjustment_note', 'users.name as received_by_name'])
+            ->map(fn ($d) => [
+                'id' => (int) $d->id,
+                'order_id' => (int) $d->purchase_order_id,
+                'date' => substr((string) $d->received_at, 0, 16),
+                'received_by' => $d->received_by_name,
+                'invoice_id' => (int) $d->invoice_id,
+                'invoice' => $d->invoice,
+                'invoice_total' => (float) $d->amount,
+                'adjustment_note' => $d->adjustment_note,
+                'notes' => $d->notes,
+                'lines' => $lines->get($d->id, collect())->map(fn ($l) => [
+                    'product_id' => (int) $l->product_id, 'accepted' => (int) $l->accepted, 'unit_cost' => (float) $l->unit_cost,
+                    'rejected' => (int) $l->rejected, 'reject_reason' => $l->reject_reason,
+                ])->values()->all(),
+            ])->all();
+    }
+
+    /**
+     * Read the orders and deliveries again after a save.
+     */
+    public function refresh(): void
+    {
+        $this->orders = $this->deliveries = null;
     }
 }

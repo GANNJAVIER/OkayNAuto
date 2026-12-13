@@ -4,7 +4,6 @@
 
 @use('App\Enums\RejectReason')
 @use('App\Services\Inventory\ProductService')
-@use('App\Support\SampleData')
 @use('Illuminate\Support\Str')
 
 @section('content')
@@ -117,7 +116,7 @@
 
                 <div class="col-xl-4">
                     <x-card title="Supplier's invoice" class="mb-3">
-                        <x-form.input name="date" type="date" label="Date received" :value="SampleData::TODAY" required :min="$order->date" :max="SampleData::TODAY" />
+                        <x-form.input name="date" type="date" label="Date received" :value="today()->toDateString()" required :min="$order->date" :max="today()->toDateString()" />
                         <x-form.input name="invoice" label="Invoice number" required maxlength="40" placeholder="As printed on the invoice" />
                         <x-form.input name="invoice_total" type="number" label="Invoice total" required min="0" step="0.01"
                             :prepend="config('okaynauto.currency.symbol')" data-receive-invoice />

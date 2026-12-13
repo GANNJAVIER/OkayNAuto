@@ -30,6 +30,8 @@ class DatabaseSeeder extends Seeder
             // sales and deliveries, which need the products and suppliers.
             InventorySeeder::class,
             SupplierSeeder::class,
+            // Phase 2: Purchasing and Accounts Payable.
+            PurchasingSeeder::class,
             StockMovementSeeder::class,
         ]);
     }

@@ -96,6 +96,8 @@ return [
             'prefix' => '',
             'prefix_indexes' => true,
             'search_path' => 'public',
+            // The database's own clock (now(), default timestamps) follows the store's time zone.
+            'timezone' => env('APP_TIMEZONE', 'Asia/Manila'),
             'sslmode' => env('DB_SSLMODE', 'prefer'),
         ],
 
