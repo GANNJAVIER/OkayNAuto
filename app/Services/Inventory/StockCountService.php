@@ -2,21 +2,22 @@
 
 namespace App\Services\Inventory;
 
+use App\Enums\AuditEvent;
 use App\Enums\CountStatus;
-use App\Support\SampleData;
+use App\Enums\MovementType;
+use App\Services\Admin\AuditLogService;
+use App\Support\DocumentNumber;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 
 /**
- * Physical counts: the quantity the system records against the quantity
- * counted on the shelf, and the variance between them.
- *
- * Frontend-first: every method returns sample data. In the backend phase,
- * replace each method body with an Eloquent query and keep the method names
- * and returned shapes, so the views do not change.
+ * Physical counts (phase 1: stock_counts and their lines): the quantity the
+ * system records against the quantity counted on the shelf, and the variance
+ * between them. Finishing a count posts each variance to the stock ledger.
  */
 class StockCountService
 {
-    public function __construct(private ProductService $products) {}
+    public function __construct(private ProductService $products, private AuditLogService $audit) {}
 
     /**
      * Every count, newest first, with its totals.
@@ -49,7 +50,7 @@ class StockCountService
      */
     public function find(int $id): object
     {
-        return $this->all()->firstWhere('id', $id) ?? abort(404);
+        return $this->all($id)->first() ?? abort(404);
     }
 
     /**
@@ -61,51 +62,95 @@ class StockCountService
     }
 
     /**
-     * Every count, newest first. Each line gets the product's details and its
-     * variance (counted minus recorded); lines not counted yet have none.
+     * Saves a count sheet: every product on it, with the stock recorded now and
+     * the quantities counted so far. Finishing ("complete") posts each variance
+     * to the stock ledger, so the stock becomes what was counted.
+     *
+     * @param  array<int, int>  $counted  product id => counted quantity
      */
-    private function all(): Collection
+    public function create(?string $category, array $counted, bool $complete, ?string $notes): object
     {
-        $products = $this->products->list()->keyBy('id');
+        $id = DB::transaction(function () use ($category, $counted, $complete, $notes) {
+            $sheet = $this->sheet($category);
+            $stock = StockLedger::lock($sheet->pluck('id')->all());
+            $reference = DocumentNumber::next('PC');
+            $id = DocumentNumber::id($reference);
+            $now = now();
 
-        return SampleData::collect([
-            ['id' => 13, 'reference' => 'PC-0013', 'date' => '2026-12-07', 'scope' => 'Batteries, Bulbs', 'counted_by' => 'Ana Reyes', 'status' => CountStatus::InProgress, 'started_at' => '2026-12-07 08:40', 'notes' => null, 'lines' => [
-                ['product_id' => 5, 'recorded' => 6, 'counted' => 6],
-                ['product_id' => 10, 'recorded' => 30, 'counted' => null],
-            ]],
-            ['id' => 12, 'reference' => 'PC-0012', 'date' => '2026-12-03', 'scope' => 'All products', 'counted_by' => 'Store Owner', 'status' => CountStatus::Completed, 'completed_at' => '2026-12-03 17:30', 'notes' => 'Month-start count', 'lines' => [
-                ['product_id' => 1, 'recorded' => 66, 'counted' => 66],
-                ['product_id' => 2, 'recorded' => 31, 'counted' => 31],
-                ['product_id' => 3, 'recorded' => 10, 'counted' => 9],
-                ['product_id' => 4, 'recorded' => 3, 'counted' => 3],
-                ['product_id' => 5, 'recorded' => 5, 'counted' => 5],
-                ['product_id' => 6, 'recorded' => 16, 'counted' => 16],
-                ['product_id' => 7, 'recorded' => 42, 'counted' => 42],
-                ['product_id' => 8, 'recorded' => 2, 'counted' => 1],
-                ['product_id' => 9, 'recorded' => 7, 'counted' => 7],
-                ['product_id' => 10, 'recorded' => 32, 'counted' => 34],
-            ]],
-            ['id' => 11, 'reference' => 'PC-0011', 'date' => '2026-11-26', 'scope' => 'Oil Filters, Air Filters', 'counted_by' => 'Ana Reyes', 'status' => CountStatus::Completed, 'completed_at' => '2026-11-26 16:00', 'notes' => null, 'lines' => [
-                ['product_id' => 3, 'recorded' => 21, 'counted' => 21],
-                ['product_id' => 6, 'recorded' => 18, 'counted' => 18],
-            ]],
-        ])->each(function ($count) use ($products) {
-            $count->completed_at ??= null;
-            $count->started_at ??= null;
-            $count->lines->each(function ($line) use ($products) {
-                $product = $products[$line->product_id];
-                $line->sku = $product->sku;
-                $line->product = $product->name;
-                $line->unit = $product->unit;
-                $line->cost = $product->cost;
-                $line->variance = $line->counted === null ? null : $line->counted - $line->recorded;
-                $line->variance_value = ($line->variance ?? 0) * $line->cost;
-            });
+            DB::table('stock_counts')->insert([
+                'id' => $id, 'date' => $now->toDateString(), 'scope' => $category ?? 'All products', 'counted_by' => auth()->id(),
+                'status' => ($complete ? CountStatus::Completed : CountStatus::InProgress)->value,
+                'started_at' => $now, 'completed_at' => $complete ? $now : null, 'notes' => $notes,
+            ]);
 
-            $count->items = $count->lines->count();
-            $count->counted_items = $count->lines->whereNotNull('counted')->count();
-            $count->variance_items = $count->lines->filter(fn ($line) => $line->variance)->count();
-            $count->variance_value = $count->lines->sum('variance_value');
+            $variances = 0;
+            foreach ($sheet as $product) {
+                $qty = $counted[$product->id] ?? null;
+                DB::table('stock_count_lines')->insert([
+                    'stock_count_id' => $id, 'product_id' => $product->id, 'recorded' => $stock[$product->id],
+                    'counted' => $qty, 'unit_cost' => $product->cost,
+                ]);
+                if ($complete && $qty !== null && $qty !== $stock[$product->id]) {
+                    StockLedger::post($product->id, MovementType::Adjustment, 'Physical count', $reference, $qty - $stock[$product->id], 'Count variance');
+                    $variances++;
+                }
+            }
+
+            $this->audit->record('Inventory', AuditEvent::Created, $complete ? 'Completed physical count' : 'Started physical count', $reference,
+                $category ?? 'All products', $complete ? [['field' => 'Products with a variance', 'old' => null, 'new' => (string) $variances]] : [], $notes);
+
+            return $id;
+        });
+        $this->products->refresh();
+
+        return $this->find($id);
+    }
+
+    /**
+     * Counts newest first (or the one asked for). Each line has the product's
+     * details and its variance (counted minus recorded) at the cost stored on
+     * the line; lines not counted yet have none.
+     */
+    private function all(?int $id = null): Collection
+    {
+        $counts = DB::table('stock_counts')->join('users', 'users.id', '=', 'stock_counts.counted_by')
+            ->when($id, fn ($q) => $q->where('stock_counts.id', $id))
+            ->orderByDesc('stock_counts.id')
+            ->get(['stock_counts.*', 'users.name as counted_by_name']);
+        $lines = DB::table('stock_count_lines')->join('products', 'products.id', '=', 'stock_count_lines.product_id')
+            ->whereIn('stock_count_id', $counts->pluck('id'))
+            ->orderBy('stock_count_lines.id')
+            ->get(['stock_count_lines.*', 'products.sku', 'products.name as product', 'products.unit'])
+            ->groupBy('stock_count_id');
+
+        return $counts->map(function ($row) use ($lines) {
+            $countLines = $lines->get($row->id, collect())->map(function ($line) {
+                $counted = $line->counted === null ? null : (int) $line->counted;
+                $variance = $counted === null ? null : $counted - (int) $line->recorded;
+
+                return (object) [
+                    'product_id' => (int) $line->product_id, 'recorded' => (int) $line->recorded, 'counted' => $counted,
+                    'sku' => $line->sku, 'product' => $line->product, 'unit' => $line->unit, 'cost' => (float) $line->unit_cost,
+                    'variance' => $variance, 'variance_value' => round(($variance ?? 0) * (float) $line->unit_cost, 2),
+                ];
+            })->values();
+
+            return (object) [
+                'id' => (int) $row->id,
+                'reference' => DocumentNumber::make('PC', (int) $row->id),
+                'date' => (string) $row->date,
+                'scope' => $row->scope,
+                'counted_by' => $row->counted_by_name,
+                'status' => CountStatus::from($row->status),
+                'started_at' => $row->started_at === null ? null : substr((string) $row->started_at, 0, 16),
+                'completed_at' => $row->completed_at === null ? null : substr((string) $row->completed_at, 0, 16),
+                'notes' => $row->notes,
+                'lines' => $countLines,
+                'items' => $countLines->count(),
+                'counted_items' => $countLines->whereNotNull('counted')->count(),
+                'variance_items' => $countLines->filter(fn ($line) => $line->variance)->count(),
+                'variance_value' => round($countLines->sum('variance_value'), 2),
+            ];
         });
     }
 }

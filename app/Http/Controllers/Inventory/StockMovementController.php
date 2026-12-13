@@ -58,7 +58,10 @@ class StockMovementController extends Controller
             throw ValidationException::withMessages(['quantity' => "Only {$product->stock} {$product->unit} of {$product->name} in stock."]);
         }
 
-        return $this->pending('inventory.movements.index')
-            ->with('success', $this->movements->nextAdjustmentNumber().': '.sprintf('%+d', $change)." {$product->name} ({$product->stock} → ".($product->stock + $change).').');
+        // The ledger checks the stock again under a lock, in case it changed meanwhile.
+        $saved = $this->movements->adjust($product->id, $change, trim($data['notes']));
+
+        return redirect()->route('inventory.movements.index')
+            ->with('success', "{$saved['reference']}: ".sprintf('%+d', $change)." {$product->name} ({$saved['before']} → {$saved['after']}).");
     }
 }

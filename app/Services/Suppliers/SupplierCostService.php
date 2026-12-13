@@ -2,11 +2,15 @@
 
 namespace App\Services\Suppliers;
 
+use App\Enums\AuditEvent;
 use App\Enums\SupplierStatus;
+use App\Services\Admin\AuditLogService;
 use App\Services\Inventory\ProductService;
 use App\Services\Purchasing\PurchaseService;
+use App\Support\Format;
 use App\Support\SampleData;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 /**
@@ -24,6 +28,7 @@ class SupplierCostService
         private SupplierService $suppliers,
         private PurchaseService $purchasing,
         private ProductService $products,
+        private AuditLogService $audit,
     ) {}
 
     /**
@@ -44,8 +49,11 @@ class SupplierCostService
             ->unique($key)
             ->keyBy($key);
         $quotes = collect($this->quoteRows())->keyBy($key);
+        $removed = $this->removedRows();
 
         return $delivered->keys()->merge($quotes->keys())->unique()
+            // A product taken off the list stays off until the supplier delivers it again.
+            ->reject(fn (string $k) => isset($removed[$k]) && ! isset($quotes[$k]) && ($delivered[$k]['last_purchased'] ?? '') <= $removed[$k])
             ->map(function (string $k) use ($delivered, $quotes) {
                 $bought = $delivered[$k] ?? null;
                 $quote = $quotes[$k] ?? null;
@@ -177,19 +185,97 @@ class SupplierCostService
     }
 
     /**
-     * Price quotes for products a supplier sells but has not delivered yet
-     * (or quoted again since its last delivery). Products are Inventory's.
-     * Everything a supplier has delivered is taken from Purchasing instead.
+     * Adds a product to a supplier's list at a quoted cost (today's quote).
+     */
+    public function addProduct(int $supplierId, int $productId, float $cost): void
+    {
+        DB::transaction(function () use ($supplierId, $productId, $cost) {
+            $this->saveQuote($supplierId, $productId, $cost);
+            $this->audit->record('Suppliers', AuditEvent::Created, 'Added product to supplier', $this->code($supplierId),
+                $this->productName($productId).' from '.$this->supplierName($supplierId),
+                [['field' => 'Cost', 'old' => null, 'new' => Format::money($cost)]]);
+        });
+    }
+
+    /**
+     * A new cost from the supplier (a quote dated today). It is the supplier's cost
+     * until a later delivery brings another one.
+     */
+    public function updateCost(int $supplierId, int $productId, float $cost, float $oldCost): void
+    {
+        DB::transaction(function () use ($supplierId, $productId, $cost, $oldCost) {
+            $this->saveQuote($supplierId, $productId, $cost);
+            $this->audit->record('Suppliers', AuditEvent::Updated, 'Changed supplier cost', $this->code($supplierId),
+                $this->productName($productId).' from '.$this->supplierName($supplierId),
+                [['field' => 'Cost', 'old' => Format::money($oldCost), 'new' => Format::money($cost)]]);
+        });
+    }
+
+    /**
+     * Takes a product off a supplier's list. Nothing is deleted: the row is marked
+     * removed, past orders keep it, and a later delivery from that supplier lists it again.
+     */
+    public function removeProduct(int $supplierId, int $productId): void
+    {
+        DB::transaction(function () use ($supplierId, $productId) {
+            DB::table('supplier_products')->updateOrInsert(
+                ['supplier_id' => $supplierId, 'product_id' => $productId],
+                ['removed_at' => now(), 'updated_by' => auth()->id(), 'updated_at' => now()],
+            );
+            $this->audit->record('Suppliers', AuditEvent::Voided, 'Removed product from supplier', $this->code($supplierId),
+                $this->productName($productId).' from '.$this->supplierName($supplierId));
+        });
+    }
+
+    private function saveQuote(int $supplierId, int $productId, float $cost): void
+    {
+        DB::table('supplier_products')->updateOrInsert(
+            ['supplier_id' => $supplierId, 'product_id' => $productId],
+            ['quoted_cost' => round($cost, 2), 'quoted_on' => today()->toDateString(), 'removed_at' => null, 'updated_by' => auth()->id(), 'updated_at' => now()],
+        );
+    }
+
+    private function code(int $supplierId): string
+    {
+        return $this->suppliers->profiles()->firstWhere('id', $supplierId)->code;
+    }
+
+    private function supplierName(int $supplierId): string
+    {
+        return $this->suppliers->profiles()->firstWhere('id', $supplierId)->name;
+    }
+
+    private function productName(int $productId): string
+    {
+        $product = $this->products->find($productId);
+
+        return "{$product->name} ({$product->sku})";
+    }
+
+    /**
+     * Price quotes (supplier_products): products a supplier sells but has not
+     * delivered yet, or quoted again since its last delivery. Products are
+     * Inventory's; everything a supplier has delivered is taken from Purchasing.
      *
      * @return array<int, array<string, mixed>>
      */
     private function quoteRows(): array
     {
-        return [
-            ['supplier_id' => 1, 'product_id' => 1, 'cost' => 232.00, 'quoted_on' => '2026-12-02'],
-            ['supplier_id' => 2, 'product_id' => 8, 'cost' => 280.00, 'quoted_on' => '2026-12-06'],
-            ['supplier_id' => 3, 'product_id' => 9, 'cost' => 600.00, 'quoted_on' => '2026-11-26'],
-            ['supplier_id' => 5, 'product_id' => 8, 'cost' => 255.00, 'quoted_on' => '2026-07-18'],
-        ];
+        return DB::table('supplier_products')->whereNull('removed_at')->whereNotNull('quoted_cost')->get()
+            ->map(fn ($row) => [
+                'supplier_id' => (int) $row->supplier_id, 'product_id' => (int) $row->product_id,
+                'cost' => (float) $row->quoted_cost, 'quoted_on' => (string) $row->quoted_on,
+            ])->all();
+    }
+
+    /**
+     * When a product was taken off a supplier's list: supplier-product key => date.
+     *
+     * @return array<string, string>
+     */
+    private function removedRows(): array
+    {
+        return DB::table('supplier_products')->whereNotNull('removed_at')->get()
+            ->mapWithKeys(fn ($row) => [$row->supplier_id.'-'.$row->product_id => substr((string) $row->removed_at, 0, 10)])->all();
     }
 }

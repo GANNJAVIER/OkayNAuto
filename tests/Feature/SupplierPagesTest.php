@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use Illuminate\Support\Facades\DB;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
@@ -118,7 +119,8 @@ class SupplierPagesTest extends TestCase
         $this->post('/suppliers', [
             'name' => 'New Supplier', 'payment_term' => 'net30', 'phone' => '0917-555-0100',
             'agents' => [['name' => '', 'role' => 'Sales agent', 'phone' => '', 'messenger' => '']],
-        ])->assertSessionHasNoErrors()->assertRedirect(route('suppliers.index'));
+        ])->assertSessionHasNoErrors()->assertRedirect(route('suppliers.show', DB::table('suppliers')->where('code', 'SUP-F')->value('id')));
+        $this->assertDatabaseCount('supplier_agents', 6);
 
         // A row with a phone but no name still needs the name, under its own index.
         $this->post('/suppliers', [
@@ -137,12 +139,12 @@ class SupplierPagesTest extends TestCase
         $this->assertStringContainsString('SPK-PLG-IR', $select[0]);
     }
 
-    public function test_supplier_save_is_pending(): void
+    public function test_supplier_saves(): void
     {
         $this->post('/suppliers', ['name' => 'New Supplier', 'payment_term' => 'net30', 'phone' => '0917-555-0100'])
-            ->assertRedirect(route('suppliers.index'))
+            ->assertRedirect(route('suppliers.show', DB::table('suppliers')->where('code', 'SUP-F')->value('id')))
             ->assertSessionHas('success')
-            ->assertSessionHas('info', 'This action is not connected to the database yet.');
+            ->assertSessionMissing('info');
 
         $this->put('/suppliers/1', ['name' => 'Northstar', 'payment_term' => 'net120', 'phone' => '0917'])
             ->assertRedirect(route('suppliers.show', 1));
@@ -164,9 +166,9 @@ class SupplierPagesTest extends TestCase
             ->assertSessionHas('success', 'Purchase cost of Engine Oil 10W-40 (1L) updated.');
         $this->delete('/suppliers/1/products/1')->assertRedirect(route('suppliers.show', 1));
 
-        // Product 3 is not sold by supplier 1; supplier 99 does not exist.
-        $this->put('/suppliers/1/products/3', ['new_cost' => 1])->assertNotFound();
-        $this->delete('/suppliers/1/products/3')->assertNotFound();
+        // Product 7 is not sold by supplier 1; supplier 99 does not exist.
+        $this->put('/suppliers/1/products/7', ['new_cost' => 1])->assertNotFound();
+        $this->delete('/suppliers/1/products/7')->assertNotFound();
         $this->post('/suppliers/99/products', ['product_id' => 3, 'cost' => 1])->assertNotFound();
     }
 

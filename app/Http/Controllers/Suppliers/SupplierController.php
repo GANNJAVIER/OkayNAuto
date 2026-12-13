@@ -16,8 +16,7 @@ use Illuminate\View\View;
 /**
  * Supplier profiles and agents.
  *
- * Phase 1: write actions validate the form (so the error states can be
- * reviewed) and then answer with pending(); nothing is saved.
+ * Saved in PostgreSQL (backend phase 1), each change in the audit trail.
  * List pages accept ?preview=empty|error to show those states.
  */
 class SupplierController extends Controller
@@ -62,7 +61,9 @@ class SupplierController extends Controller
         $this->dropBlankAgents($request);
         $data = $request->validate($this->rules(), $this->messages(), $this->attributes());
 
-        return $this->pending('suppliers.index')
+        $id = $this->suppliers->create($data);
+
+        return redirect()->route('suppliers.show', [$id])
             ->with('success', "Supplier \"{$data['name']}\" added.");
     }
 
@@ -93,7 +94,9 @@ class SupplierController extends Controller
         $this->dropBlankAgents($request);
         $data = $request->validate($this->rules(), $this->messages(), $this->attributes());
 
-        return $this->pending('suppliers.show', [$supplier])
+        $this->suppliers->update($supplier, $data);
+
+        return redirect()->route('suppliers.show', [$supplier])
             ->with('success', "Changes to \"{$data['name']}\" saved.");
     }
 
@@ -104,9 +107,9 @@ class SupplierController extends Controller
     public function updateStatus(int $supplier): RedirectResponse
     {
         $record = $this->findOrFail($supplier);
-        $next = $record->status === SupplierStatus::Active ? 'deactivated' : 'reactivated';
+        $next = $this->suppliers->toggleStatus($supplier) === SupplierStatus::Active ? 'reactivated' : 'deactivated';
 
-        return $this->pending('suppliers.show', [$supplier])
+        return redirect()->route('suppliers.show', [$supplier])
             ->with('success', "{$record->name} {$next}.");
     }
 

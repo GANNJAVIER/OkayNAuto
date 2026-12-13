@@ -48,8 +48,10 @@ class ProductController extends Controller
             'stock' => ['required', 'integer', 'min:0', 'max:100000'],
         ]);
 
-        return $this->pending('inventory.products.index')
-            ->with('success', "{$data['name']} added.");
+        $added = $this->products->create($data);
+
+        return redirect()->route('inventory.products.show', ['product' => $added->id])
+            ->with('success', "{$added->name} added.");
     }
 
     /**
@@ -80,7 +82,9 @@ class ProductController extends Controller
         $this->products->find($product); // 404 if unknown
         $data = $this->validated($request, $product);
 
-        return $this->pending('inventory.products.show', ['product' => $product])
+        $this->products->update($product, $data);
+
+        return redirect()->route('inventory.products.show', ['product' => $product])
             ->with('success', "{$data['name']} updated.");
     }
 

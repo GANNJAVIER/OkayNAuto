@@ -32,7 +32,10 @@ class CategoryController extends Controller
             }],
         ], [], ['name' => 'category name']);
 
-        return $this->pending('inventory.categories.index')
-            ->with('success', "Category {$data['name']} added.");
+        $name = trim($data['name']);
+        $this->categories->create($name);
+
+        return redirect()->route('inventory.categories.index')
+            ->with('success', "Category {$name} added.");
     }
 }

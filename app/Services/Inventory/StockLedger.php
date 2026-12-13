@@ -1,0 +1,77 @@
+<?php
+
+namespace App\Services\Inventory;
+
+use App\Enums\MovementType;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
+
+/**
+ * The only way stock on hand changes (CONVENTIONS section 15): one
+ * stock_movements row and the product's new total, in the caller's
+ * transaction. It has no dependencies, so every module can use it: Inventory
+ * now (new products, adjustments, counts), Purchasing and Sales in their
+ * backend phases (deliveries, supplier returns, sales, returns).
+ *
+ * Call it inside DB::transaction(). It locks the product row (SELECT … FOR
+ * UPDATE), so two people changing the same product's stock wait for each
+ * other and the total can never go below zero.
+ */
+class StockLedger
+{
+    /**
+     * Locks the products (in id order, so two transactions never wait for each
+     * other in a circle) and gives their stock now.
+     *
+     * @param  array<int, int>  $productIds
+     * @return array<int, int> product id => stock
+     */
+    public static function lock(array $productIds): array
+    {
+        $ids = array_values(array_unique($productIds));
+        sort($ids);
+
+        return DB::table('products')->whereIn('id', $ids)->orderBy('id')->lockForUpdate()
+            ->pluck('stock', 'id')->map(fn ($stock) => (int) $stock)->all();
+    }
+
+    /**
+     * Adds a movement and changes the product's stock by $quantity.
+     *
+     * @return array{before: int, after: int}
+     *
+     * @throws ValidationException when the stock would go below zero ($field names the form field)
+     */
+    public static function post(
+        int $productId,
+        MovementType $type,
+        string $source,
+        string $reference,
+        int $quantity,
+        ?string $notes = null,
+        ?float $unitCost = null,
+        string $field = 'quantity',
+    ): array {
+        $before = self::lock([$productId])[$productId] ?? throw new \InvalidArgumentException("No product $productId.");
+        $after = $before + $quantity;
+
+        if ($after < 0) {
+            throw ValidationException::withMessages([$field => "Only {$before} in stock: the stock cannot go below zero."]);
+        }
+
+        DB::table('stock_movements')->insert([
+            'product_id' => $productId,
+            'at' => now(),
+            'type' => $type->value,
+            'source' => $source,
+            'reference' => $reference,
+            'quantity' => $quantity,
+            'unit_cost' => $unitCost ?? DB::table('products')->where('id', $productId)->value('cost'),
+            'notes' => $notes === null ? null : mb_substr($notes, 0, 255),
+            'user_id' => auth()->id(),
+        ]);
+        DB::table('products')->where('id', $productId)->update(['stock' => $after, 'updated_at' => now()]);
+
+        return ['before' => $before, 'after' => $after];
+    }
+}

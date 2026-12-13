@@ -2,15 +2,18 @@
 
 namespace App\Services\Suppliers;
 
+use App\Enums\AuditEvent;
 use App\Enums\BalanceStatus;
 use App\Enums\PaymentMethod;
 use App\Enums\PaymentTerm;
 use App\Enums\SupplierStatus;
+use App\Services\Admin\AuditLogService;
 use App\Services\Inventory\ProductService;
 use App\Services\Purchasing\PurchaseRecords;
 use App\Support\SampleData;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Supplier Management: supplier profiles and agents, accounts payable and
@@ -19,15 +22,17 @@ use Illuminate\Support\Collection;
  * (PurchaseRecords, for its invoices), never PurchaseService, so Purchasing
  * can depend on it.
  *
- * Frontend-first: every method returns sample data shaped like future
- * Eloquent results. In the backend phase, replace the private *Rows()
- * methods with queries and keep the public method names and shapes, so the
- * views do not change. Balances and statuses computed here will come from
- * the payments table.
+ * Phase 1: supplier profiles and agents are on the database (suppliers,
+ * supplier_agents); the invoices' payments are still sample rows until
+ * Purchasing and payables move in phase 2. Balances and statuses computed
+ * here will come from the payments table.
  */
 class SupplierService
 {
-    public function __construct(private ProductService $products, private PurchaseRecords $purchases) {}
+    /** @var array<int, array<string, mixed>>|null supplier profiles, read once per request */
+    private ?array $rows = null;
+
+    public function __construct(private ProductService $products, private PurchaseRecords $purchases, private AuditLogService $audit) {}
 
     /** Invoices due within this many days of SampleData::TODAY are flagged "due soon". */
     public const DUE_SOON_DAYS = 7;
@@ -218,68 +223,160 @@ class SupplierService
         return false;
     }
 
-    // ------------------------------------------------------------------
-    // Sample rows (phase 1 only). Supplier names are fictional.
-    // ------------------------------------------------------------------
+    /**
+     * Adds a supplier with its agents. The code continues the letters: SUP-F, SUP-G…
+     *
+     * @param  array<string, mixed>  $data  validated supplier form
+     */
+    public function create(array $data): int
+    {
+        $id = DB::transaction(function () use ($data) {
+            $last = DB::table('suppliers')->lockForUpdate()->orderByDesc('id')->value('code');
+            $code = $last ? 'SUP-'.str_increment(substr($last, 4)) : 'SUP-A';
+            $id = DB::table('suppliers')->insertGetId($this->columns($data) + [
+                'code' => $code, 'status' => SupplierStatus::Active->value, 'since' => today()->toDateString(),
+                'created_by' => auth()->id(), 'updated_by' => auth()->id(), 'created_at' => now(), 'updated_at' => now(),
+            ]);
+            $agents = $this->saveAgents($id, $data);
+
+            $this->audit->record('Suppliers', AuditEvent::Created, 'Added supplier', $code, trim($data['name']), [
+                ['field' => 'Payment terms', 'old' => null, 'new' => PaymentTerm::from($data['payment_term'])->label()],
+                ['field' => 'Agents', 'old' => null, 'new' => $agents ?: null],
+            ]);
+
+            return $id;
+        });
+        $this->rows = null;
+
+        return $id;
+    }
 
     /**
+     * Saves a supplier's profile and agents; only changed fields go in the audit trail.
+     *
+     * @param  array<string, mixed>  $data  validated supplier form
+     */
+    public function update(int $id, array $data): void
+    {
+        DB::transaction(function () use ($id, $data) {
+            $row = DB::table('suppliers')->where('id', $id)->lockForUpdate()->first() ?? abort(404);
+            $before = collect($this->supplierRows())->firstWhere('id', $id);
+            $agentsBefore = collect($before['agents'])->map(fn ($a) => $a['name'].($a['primary'] ? ' (primary)' : ''))->implode(', ');
+            $new = $this->columns($data);
+
+            DB::table('suppliers')->where('id', $id)->update($new + ['updated_by' => auth()->id(), 'updated_at' => now()]);
+            DB::table('supplier_agents')->where('supplier_id', $id)->delete();
+            $agentsAfter = $this->saveAgents($id, $data);
+
+            $labels = ['name' => 'Name', 'payment_term' => 'Payment terms', 'phone' => 'Phone', 'email' => 'Email', 'address' => 'Address', 'tin' => 'TIN', 'notes' => 'Notes'];
+            $show = fn (string $key, ?string $value) => $key === 'payment_term' && $value ? PaymentTerm::from($value)->label() : $value;
+            $changes = collect($labels)
+                ->filter(fn ($label, $key) => (string) $row->{$key} !== (string) $new[$key])
+                ->map(fn ($label, $key) => ['field' => $label, 'old' => $show($key, $row->{$key}), 'new' => $show($key, $new[$key])])
+                ->values()->all();
+            if ($agentsBefore !== $agentsAfter) {
+                $changes[] = ['field' => 'Agents', 'old' => $agentsBefore ?: null, 'new' => $agentsAfter ?: null];
+            }
+
+            if ($changes) {
+                $this->audit->record('Suppliers', AuditEvent::Updated, 'Updated supplier', $row->code, $new['name'], $changes);
+            }
+        });
+        $this->rows = null;
+    }
+
+    /**
+     * Deactivates an active supplier or reactivates an inactive one. Suppliers are
+     * never deleted: their purchase and payment history must stay.
+     */
+    public function toggleStatus(int $id): SupplierStatus
+    {
+        $status = DB::transaction(function () use ($id) {
+            $row = DB::table('suppliers')->where('id', $id)->lockForUpdate()->first() ?? abort(404);
+            $old = SupplierStatus::from($row->status);
+            $new = $old === SupplierStatus::Active ? SupplierStatus::Inactive : SupplierStatus::Active;
+
+            DB::table('suppliers')->where('id', $id)->update(['status' => $new->value, 'updated_by' => auth()->id(), 'updated_at' => now()]);
+            $this->audit->record('Suppliers', $new === SupplierStatus::Inactive ? AuditEvent::Voided : AuditEvent::Updated,
+                $new === SupplierStatus::Inactive ? 'Deactivated supplier' : 'Reactivated supplier', $row->code, $row->name,
+                [['field' => 'Status', 'old' => $old->label(), 'new' => $new->label()]]);
+
+            return $new;
+        });
+        $this->rows = null;
+
+        return $status;
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
+    private function columns(array $data): array
+    {
+        $blank = fn (?string $value) => ($value = trim((string) $value)) === '' ? null : $value;
+
+        return [
+            'name' => trim($data['name']), 'payment_term' => $data['payment_term'], 'phone' => trim($data['phone']),
+            'email' => $blank($data['email'] ?? null), 'address' => $blank($data['address'] ?? null),
+            'tin' => $blank($data['tin'] ?? null), 'notes' => $blank($data['notes'] ?? null),
+        ];
+    }
+
+    /**
+     * Saves the form's agent rows in order; the chosen one (or the first) is primary.
+     *
+     * @param  array<string, mixed>  $data
+     * @return string the agents for the audit trail: "Ramon Dizon (primary), Liza Cortez"
+     */
+    private function saveAgents(int $supplierId, array $data): string
+    {
+        $agents = array_values(array_filter((array) ($data['agents'] ?? []), fn ($a) => filled($a['name'] ?? null)));
+        $keys = array_keys(array_filter((array) ($data['agents'] ?? []), fn ($a) => filled($a['name'] ?? null)));
+        $primary = array_search((string) ($data['primary_agent'] ?? ''), array_map('strval', $keys), true);
+        $primary = $primary === false ? 0 : $primary;
+        $names = [];
+
+        foreach ($agents as $i => $agent) {
+            DB::table('supplier_agents')->insert([
+                'supplier_id' => $supplierId, 'name' => trim($agent['name']), 'role' => $agent['role'] ?? null,
+                'phone' => $agent['phone'] ?? null, 'messenger' => $agent['messenger'] ?? null,
+                'is_primary' => $i === $primary, 'position' => $i,
+            ]);
+            $names[] = trim($agent['name']).($i === $primary ? ' (primary)' : '');
+        }
+
+        return implode(', ', $names);
+    }
+
+    /**
+     * Supplier profiles with their agents (primary first, then in order), read
+     * once per request (the service is scoped).
+     *
      * @return array<int, array<string, mixed>>
      */
     private function supplierRows(): array
     {
-        return [
-            [
-                'id' => 1, 'code' => 'SUP-A', 'name' => 'Northstar Lubricants Trading',
-                'payment_term' => PaymentTerm::Net120, 'status' => SupplierStatus::Active,
-                'phone' => '0917-555-0142', 'email' => 'orders@northstar-lube.example',
-                'address' => '112 Rizal Ave., Brgy. San Roque, Antipolo City', 'tin' => '008-214-556-000',
-                'since' => '2019-03-01', 'notes' => 'Agent visits every Tuesday and collects the checks that are due.',
-                'agents' => [
-                    ['name' => 'Ramon Dizon', 'role' => 'Sales agent', 'phone' => '0917-555-0188', 'messenger' => 'Ramon Dizon NLT', 'primary' => true],
-                    ['name' => 'Liza Cortez', 'role' => 'Billing', 'phone' => '0918-555-0103', 'messenger' => null, 'primary' => false],
-                ],
-            ],
-            [
-                'id' => 2, 'code' => 'SUP-B', 'name' => 'Bayview Auto Parts Distributor',
-                'payment_term' => PaymentTerm::Net30, 'status' => SupplierStatus::Active,
-                'phone' => '(02) 8555-0164', 'email' => 'sales@bayview-parts.example',
-                'address' => '48 E. Rodriguez Jr. Ave., Quezon City', 'tin' => '004-781-302-000',
-                'since' => '2017-08-15', 'notes' => 'Orders by Messenger before 3 PM are delivered the next day.',
-                'agents' => [
-                    ['name' => 'Jerome Santos', 'role' => 'Sales agent', 'phone' => '0927-555-0119', 'messenger' => 'Jerome Santos', 'primary' => true],
-                ],
-            ],
-            [
-                'id' => 3, 'code' => 'SUP-C', 'name' => 'Southpoint Motorworks Supply',
-                'payment_term' => PaymentTerm::Net60, 'status' => SupplierStatus::Active,
-                'phone' => '0998-555-0137', 'email' => null,
-                'address' => 'Km. 21 Ortigas Ave. Ext., Cainta, Rizal', 'tin' => '009-332-118-000',
-                'since' => '2021-01-10', 'notes' => null,
-                'agents' => [
-                    ['name' => 'Aileen Ramos', 'role' => 'Sales agent', 'phone' => '0998-555-0150', 'messenger' => 'Aileen Ramos SMS', 'primary' => true],
-                    ['name' => 'Paolo Villanueva', 'role' => 'Delivery coordinator', 'phone' => '0999-555-0171', 'messenger' => null, 'primary' => false],
-                ],
-            ],
-            [
-                'id' => 4, 'code' => 'SUP-D', 'name' => 'Kalayaan Tire & Battery Center',
-                'payment_term' => PaymentTerm::Net90, 'status' => SupplierStatus::Active,
-                'phone' => '0919-555-0126', 'email' => 'kalayaan.tirebattery@mail.example',
-                'address' => '7 Sumulong Hwy., Marikina City', 'tin' => '006-559-410-000',
-                'since' => '2022-06-20', 'notes' => 'Batteries are delivered charged; check voltage on receiving.',
-                'agents' => [
-                    ['name' => 'Noel Bautista', 'role' => 'Sales agent', 'phone' => '0919-555-0177', 'messenger' => 'Noel Bautista', 'primary' => true],
-                ],
-            ],
-            [
-                'id' => 5, 'code' => 'SUP-E', 'name' => 'Rizal Hardware & General Merchandise',
-                'payment_term' => PaymentTerm::Net30, 'status' => SupplierStatus::Inactive,
-                'phone' => '0916-555-0190', 'email' => null,
-                'address' => 'P. Burgos St., Taytay, Rizal', 'tin' => null,
-                'since' => '2018-11-05', 'notes' => 'Stopped carrying automotive items in October 2026.',
-                'agents' => [],
-            ],
-        ];
+        if ($this->rows !== null) {
+            return $this->rows;
+        }
+
+        $agents = DB::table('supplier_agents')->orderBy('supplier_id')->orderByDesc('is_primary')->orderBy('position')->get()->groupBy('supplier_id');
+
+        return $this->rows = DB::table('suppliers')->orderBy('id')->get()->map(fn ($s) => [
+            'id' => (int) $s->id, 'code' => $s->code, 'name' => $s->name,
+            'payment_term' => PaymentTerm::from($s->payment_term), 'status' => SupplierStatus::from($s->status),
+            'phone' => $s->phone, 'email' => $s->email, 'address' => $s->address, 'tin' => $s->tin,
+            'since' => (string) $s->since, 'notes' => $s->notes,
+            'agents' => $agents->get($s->id, collect())->map(fn ($a) => [
+                'name' => $a->name, 'role' => $a->role, 'phone' => $a->phone, 'messenger' => $a->messenger, 'primary' => (bool) $a->is_primary,
+            ])->values()->all(),
+        ])->all();
     }
+
+    // ------------------------------------------------------------------
+    // Sample payments (until Purchasing and payables move in phase 2).
+    // ------------------------------------------------------------------
 
     /**
      * Payments on each supplier invoice, by delivery. The invoice itself (number,

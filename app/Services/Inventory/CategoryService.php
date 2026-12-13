@@ -2,20 +2,20 @@
 
 namespace App\Services\Inventory;
 
+use App\Enums\AuditEvent;
 use App\Enums\StockStatus;
+use App\Services\Admin\AuditLogService;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 
 /**
- * Product categories of the inventory.
- *
- * Frontend-first: the list is fixed here. In the backend phase, it becomes the
- * categories table (seeded with these names); keep the method names and
- * returned shapes, so the views do not change.
+ * Product categories of the inventory (phase 1: the categories table).
  */
 class CategoryService
 {
     /**
-     * Every category the store stocks.
+     * The categories the store started with (CategorySeeder). The list itself is
+     * the categories table: names() reads it.
      */
     public const NAMES = [
         'Engine Oil',
@@ -42,7 +42,7 @@ class CategoryService
         'Tire Sealants',
     ];
 
-    public function __construct(private ProductService $products) {}
+    public function __construct(private ProductService $products, private AuditLogService $audit) {}
 
     /**
      * Category names sorted A to Z, keyed by name (for dropdowns).
@@ -51,8 +51,9 @@ class CategoryService
      */
     public function names(): array
     {
-        $names = array_combine(self::NAMES, self::NAMES);
-        ksort($names);
+        $names = DB::table('categories')->pluck('name')->all();
+        $names = array_combine($names, $names);
+        uksort($names, 'strcasecmp');
 
         return $names;
     }
@@ -79,6 +80,17 @@ class CategoryService
                 ];
             })
             ->values();
+    }
+
+    /**
+     * Adds a category. The controller has checked that the name is new.
+     */
+    public function create(string $name): void
+    {
+        DB::transaction(function () use ($name) {
+            DB::table('categories')->insert(['name' => trim($name), 'created_by' => auth()->id(), 'created_at' => now(), 'updated_at' => now()]);
+            $this->audit->record('Inventory', AuditEvent::Created, 'Added category', trim($name));
+        });
     }
 
     /**

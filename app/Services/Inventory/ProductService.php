@@ -2,20 +2,32 @@
 
 namespace App\Services\Inventory;
 
+use App\Enums\AuditEvent;
+use App\Enums\MovementType;
 use App\Enums\StockStatus;
-use App\Support\SampleData;
+use App\Services\Admin\AuditLogService;
+use App\Services\Admin\UserService;
+use App\Support\DocumentNumber;
+use App\Support\Format;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 /**
- * Products and their stock levels.
+ * Products and their stock levels (phase 1: on the database).
  *
- * Frontend-first: every method returns sample data. In the backend phase,
- * replace each method body with an Eloquent query and keep the method names
- * and returned shapes, so the views do not change.
+ * Reads give plain objects: id, sku, name, category, brand, unit, cost,
+ * markup, price (cost + markup), stock, status and conversions (packs). The
+ * list is read once per request (the service is scoped) and read again after
+ * a save. Stock changes only through StockLedger.
  */
 class ProductService
 {
+    /** Every product, read once per request. */
+    private ?Collection $all = null;
+
+    public function __construct(private AuditLogService $audit) {}
+
     /**
      * Products matching the list filters, sorted by name.
      *
@@ -48,7 +60,7 @@ class ProductService
 
         return [
             'total' => $products->count(),
-            'stock_value' => $products->sum(fn ($p) => $p->stock * $p->cost),
+            'stock_value' => round($products->sum(fn ($p) => $p->stock * $p->cost), 2),
             'low' => $products->where('status', StockStatus::Low)->count(),
             'out' => $products->where('status', StockStatus::Out)->count(),
         ];
@@ -64,28 +76,124 @@ class ProductService
 
     /**
      * Every cost or markup change of a product and the selling price it gave,
-     * newest first; the first entry is the current price. A new entry is added
-     * whenever the cost changes (product edit or a delivery at a new cost) or
-     * the markup changes. Sales already made are not touched: each sale line
-     * keeps the price and cost it was sold at (docs/CONVENTIONS.md, section 11).
+     * newest first; the first entry is the current price. Sales already made
+     * are not touched: each sale line keeps the price and cost it was sold at
+     * (docs/CONVENTIONS.md, section 11).
      */
     public function priceHistory(int $productId): Collection
     {
-        $product = $this->find($productId);
-        $oldCost = round($product->cost * 0.95);
-        $oldMarkup = max(min(config('okaynauto.markup_rates')), $product->markup - 5);
+        $this->find($productId);
 
-        // Every product but wipers came on DR-0031 at Bayview's new prices; wipers were
-        // out of stock, so their cost was updated from the same price list by hand.
-        $latest = $productId === 8
-            ? ['note' => 'New Bayview price list (Dec 6); none on DR-0031', 'user' => 'Store Owner']
-            : ['note' => 'New cost on delivery DR-0031', 'user' => 'Ana Reyes'];
+        return DB::table('product_prices')->leftJoin('users', 'users.id', '=', 'product_prices.user_id')
+            ->where('product_id', $productId)
+            ->orderByDesc('product_prices.at')->orderByDesc('product_prices.id')
+            ->get(['product_prices.*', 'users.name as user_name'])
+            ->map(fn ($row) => (object) [
+                'date' => substr((string) $row->at, 0, 10),
+                'change' => $row->change,
+                'note' => $row->note,
+                'cost' => (float) $row->cost,
+                'markup' => (int) $row->markup,
+                'price' => (float) $row->price,
+                'user' => $row->user_name ?? 'System',
+            ]);
+    }
 
-        return SampleData::collect([
-            ['date' => '2026-12-06', 'change' => 'Cost changed', 'note' => $latest['note'], 'cost' => $product->cost, 'markup' => $product->markup, 'user' => $latest['user']],
-            ['date' => '2026-10-15', 'change' => 'Markup changed', 'note' => null, 'cost' => $oldCost, 'markup' => $product->markup, 'user' => 'Store Owner'],
-            ['date' => '2026-08-01', 'change' => 'Product added', 'note' => null, 'cost' => $oldCost, 'markup' => $oldMarkup, 'user' => 'Store Owner'],
-        ])->each(fn ($entry) => $entry->price = self::priceFor($entry->cost, $entry->markup));
+    /**
+     * Adds a product with its packs, its first price entry and, when there is
+     * stock on hand, an opening stock movement (ADJ-).
+     *
+     * @param  array{name: string, sku: string, category: string, brand?: ?string, unit: string, cost: float|string, markup: int|string, stock: int|string, conversions?: array<int, array{unit: string, quantity: int|string}>}  $data
+     */
+    public function create(array $data): object
+    {
+        $id = DB::transaction(function () use ($data) {
+            $cost = round((float) $data['cost'], 2);
+            $markup = (int) $data['markup'];
+            $id = DB::table('products')->insertGetId([
+                'sku' => trim($data['sku']), 'name' => trim($data['name']), 'category_id' => $this->categoryId($data['category']),
+                'brand' => $data['brand'] ?? null, 'unit' => trim($data['unit']), 'cost' => $cost, 'markup' => $markup, 'stock' => 0,
+                'created_by' => auth()->id(), 'updated_by' => auth()->id(), 'created_at' => now(), 'updated_at' => now(),
+            ]);
+            $this->saveConversions($id, $data['conversions'] ?? []);
+            $this->addPrice($id, 'Product added', null, $cost, $markup);
+
+            $stock = (int) $data['stock'];
+            if ($stock > 0) {
+                StockLedger::post($id, MovementType::StockIn, 'Opening stock', DocumentNumber::next('ADJ'), $stock, 'Stock on hand when the product was added', $cost, 'stock');
+            }
+
+            $this->audit->record('Inventory', AuditEvent::Created, 'Added product', trim($data['sku']), trim($data['name']), [
+                ['field' => 'Cost', 'old' => null, 'new' => Format::money($cost)],
+                ['field' => 'Markup', 'old' => null, 'new' => "{$markup}%"],
+                ['field' => 'Selling price', 'old' => null, 'new' => Format::money(self::priceFor($cost, $markup))],
+                ['field' => 'On hand', 'old' => null, 'new' => (string) $stock],
+            ]);
+
+            return $id;
+        });
+        $this->all = null;
+
+        return $this->find($id);
+    }
+
+    /**
+     * Saves a product's details. A new cost or markup adds a price-history entry;
+     * the stock is not changed here (Stock movements, deliveries and counts do that).
+     *
+     * @param  array{name: string, sku: string, category: string, brand?: ?string, unit: string, cost: float|string, markup: int|string, conversions?: array<int, array{unit: string, quantity: int|string}>}  $data
+     */
+    public function update(int $id, array $data): void
+    {
+        DB::transaction(function () use ($id, $data) {
+            DB::table('products')->where('id', $id)->lockForUpdate()->first() ?? abort(404);
+            $old = $this->find($id);
+            $cost = round((float) $data['cost'], 2);
+            $markup = (int) $data['markup'];
+            $packs = fn ($rows) => collect($rows)->map(fn ($c) => '1 '.((array) $c)['unit'].' = '.((array) $c)['quantity'])->implode(', ') ?: null;
+
+            $fields = [
+                'Name' => [$old->name, trim($data['name'])],
+                'SKU' => [$old->sku, trim($data['sku'])],
+                'Category' => [$old->category, $data['category']],
+                'Brand' => [$old->brand, $data['brand'] ?? null],
+                'Unit' => [$old->unit, trim($data['unit'])],
+                'Packs' => [$packs($old->conversions), $packs(array_values($data['conversions'] ?? []))],
+                'Cost' => [Format::money($old->cost), Format::money($cost)],
+                'Markup' => ["{$old->markup}%", "{$markup}%"],
+                'Selling price' => [Format::money($old->price), Format::money(self::priceFor($cost, $markup))],
+            ];
+            $changes = collect($fields)->filter(fn ($pair) => (string) $pair[0] !== (string) $pair[1])
+                ->map(fn ($pair, $field) => ['field' => $field, 'old' => $pair[0], 'new' => $pair[1]])->values()->all();
+
+            DB::table('products')->where('id', $id)->update([
+                'sku' => trim($data['sku']), 'name' => trim($data['name']), 'category_id' => $this->categoryId($data['category']),
+                'brand' => $data['brand'] ?? null, 'unit' => trim($data['unit']), 'cost' => $cost, 'markup' => $markup,
+                'updated_by' => auth()->id(), 'updated_at' => now(),
+            ]);
+            DB::table('product_conversions')->where('product_id', $id)->delete();
+            $this->saveConversions($id, $data['conversions'] ?? []);
+
+            $costChanged = $cost != $old->cost;
+            $markupChanged = $markup !== $old->markup;
+            if ($costChanged || $markupChanged) {
+                $change = $costChanged && $markupChanged ? 'Cost and markup changed' : ($costChanged ? 'Cost changed' : 'Markup changed');
+                $this->addPrice($id, $change, 'Edited on the product page', $cost, $markup);
+            }
+
+            if ($changes) {
+                $this->audit->record('Inventory', AuditEvent::Updated, 'Updated product', trim($data['sku']), trim($data['name']), $changes);
+            }
+        });
+        $this->all = null;
+    }
+
+    /**
+     * Read the products again (after another service changed stock).
+     */
+    public function refresh(): void
+    {
+        $this->all = null;
     }
 
     /**
@@ -126,38 +234,6 @@ class ProductService
     public const UNITS = ['piece', 'set', 'pair', 'bottle', 'liter', 'gallon', 'box', 'case', 'pack'];
 
     /**
-     * Every product, with its selling price (cost + markup) and its stock
-     * status worked out from the quantity on hand. conversions lists the
-     * packs it also comes in, e.g. 1 box = 12 bottles (Inventory checklist:
-     * unit conversions); stock is always in the product's own unit.
-     */
-    private function all(): Collection
-    {
-        return SampleData::collect([
-            ['id' => 1, 'sku' => 'OIL-1040-1L', 'name' => 'Engine Oil 10W-40 (1L)', 'category' => 'Engine Oil', 'brand' => 'Petron', 'unit' => 'bottle', 'cost' => 240.00, 'markup' => 25, 'stock' => 48,
-                'conversions' => [['unit' => 'box', 'quantity' => 12]]],
-            ['id' => 2, 'sku' => 'ATF-DX3-1L', 'name' => 'ATF Dexron III (1L)', 'category' => 'Transmission Fluid', 'brand' => 'Shell', 'unit' => 'bottle', 'cost' => 265.00, 'markup' => 20, 'stock' => 22,
-                'conversions' => [['unit' => 'box', 'quantity' => 12]]],
-            ['id' => 3, 'sku' => 'FLT-OIL-01', 'name' => 'Oil Filter', 'category' => 'Oil Filters', 'brand' => 'Denso', 'unit' => 'piece', 'cost' => 180.00, 'markup' => 30, 'stock' => 9],
-            ['id' => 4, 'sku' => 'BRK-PAD-FR', 'name' => 'Brake Pads (Front)', 'category' => 'Brake Pads', 'brand' => 'Bendix', 'unit' => 'set', 'cost' => 1050.00, 'markup' => 25, 'stock' => 3],
-            ['id' => 5, 'sku' => 'BAT-NS40-MF', 'name' => 'Battery NS40 Maintenance-Free', 'category' => 'Batteries', 'brand' => 'Motolite', 'unit' => 'piece', 'cost' => 3400.00, 'markup' => 20, 'stock' => 6],
-            ['id' => 6, 'sku' => 'FLT-AIR-02', 'name' => 'Air Filter', 'category' => 'Air Filters', 'brand' => 'Denso', 'unit' => 'piece', 'cost' => 290.00, 'markup' => 30, 'stock' => 15],
-            ['id' => 7, 'sku' => 'SPK-PLG-IR', 'name' => 'Spark Plug (Iridium)', 'category' => 'Spark Plugs', 'brand' => 'NGK', 'unit' => 'piece', 'cost' => 420.00, 'markup' => 30, 'stock' => 30,
-                'conversions' => [['unit' => 'box', 'quantity' => 4]]],
-            ['id' => 8, 'sku' => 'WPR-BLD-22', 'name' => 'Wiper Blade 22"', 'category' => 'Wiper Blades', 'brand' => 'Bosch', 'unit' => 'piece', 'cost' => 280.00, 'markup' => 30, 'stock' => 0,
-                'conversions' => [['unit' => 'box', 'quantity' => 10]]],
-            ['id' => 9, 'sku' => 'CLT-GRN-4L', 'name' => 'Coolant Green (4L)', 'category' => 'Coolant', 'brand' => 'Prestone', 'unit' => 'gallon', 'cost' => 610.00, 'markup' => 25, 'stock' => 11,
-                'conversions' => [['unit' => 'case', 'quantity' => 4]]],
-            ['id' => 10, 'sku' => 'BLB-H4-12V', 'name' => 'Headlight Bulb H4 12V', 'category' => 'Bulbs', 'brand' => 'Philips', 'unit' => 'piece', 'cost' => 160.00, 'markup' => 30, 'stock' => 26,
-                'conversions' => [['unit' => 'box', 'quantity' => 10]]],
-        ])->each(function ($p) {
-            $p->price = self::priceFor($p->cost, $p->markup);
-            $p->status = StockStatus::for($p->stock);
-            $p->conversions ??= collect();
-        });
-    }
-
-    /**
      * A quantity of the product's own unit, also told in its largest pack
      * when it holds at least one: 30 → "7 boxes + 2 pieces"; null when the
      * product has no packs or the quantity is smaller than one pack. Stock is
@@ -176,5 +252,62 @@ class ProductService
 
         return $packs.' '.Str::plural($pack->unit, $packs)
             .($rest ? " + {$rest} ".Str::plural($product->unit, $rest) : '');
+    }
+
+    /**
+     * Every product, with its selling price (cost + markup), its stock status
+     * from the quantity on hand, and the packs it also comes in.
+     */
+    private function all(): Collection
+    {
+        if ($this->all !== null) {
+            return $this->all;
+        }
+
+        $conversions = DB::table('product_conversions')->orderBy('id')->get()->groupBy('product_id');
+
+        return $this->all = DB::table('products')->join('categories', 'categories.id', '=', 'products.category_id')
+            ->orderBy('products.id')
+            ->get(['products.*', 'categories.name as category'])
+            ->map(function ($row) use ($conversions) {
+                $cost = (float) $row->cost;
+                $markup = (int) $row->markup;
+                $stock = (int) $row->stock;
+
+                return (object) [
+                    'id' => (int) $row->id, 'sku' => $row->sku, 'name' => $row->name, 'category' => $row->category,
+                    'brand' => $row->brand, 'unit' => $row->unit, 'cost' => $cost, 'markup' => $markup, 'stock' => $stock,
+                    'price' => self::priceFor($cost, $markup),
+                    'status' => StockStatus::for($stock),
+                    'conversions' => $conversions->get($row->id, collect())
+                        ->map(fn ($c) => (object) ['unit' => $c->unit, 'quantity' => (int) $c->quantity])->values(),
+                    'updated_at' => UserService::time($row->updated_at),
+                ];
+            });
+    }
+
+    private function categoryId(string $name): int
+    {
+        return (int) DB::table('categories')->whereRaw('lower(name) = ?', [mb_strtolower($name)])->value('id');
+    }
+
+    /**
+     * @param  array<int, array{unit: string, quantity: int|string}>  $rows
+     */
+    private function saveConversions(int $productId, array $rows): void
+    {
+        foreach (array_values($rows) as $row) {
+            DB::table('product_conversions')->insert([
+                'product_id' => $productId, 'unit' => trim($row['unit']), 'quantity' => (int) $row['quantity'],
+            ]);
+        }
+    }
+
+    private function addPrice(int $productId, string $change, ?string $note, float $cost, int $markup): void
+    {
+        DB::table('product_prices')->insert([
+            'product_id' => $productId, 'at' => now(), 'change' => $change, 'note' => $note,
+            'cost' => $cost, 'markup' => $markup, 'price' => self::priceFor($cost, $markup), 'user_id' => auth()->id(),
+        ]);
     }
 }

@@ -10,9 +10,9 @@ When in doubt, copy the pattern of the Dashboard module (route → controller �
 | Dashboard | Built: owns no data; every card reads the owning module's service (Sales, Billing, Suppliers, Purchasing, Inventory) |
 | Login | **On the database (phase 0):** `UserService::signIn()` checks the hashed password, records the attempt, locks the account at the Settings limit; refusals per `SignInResult::message()`; `/account/password` for a temporary password (section 7) |
 | Reusable components, layouts, sidebar | Built |
-| Inventory | Built (sample data): Products (list, details, add, edit; unit conversions such as 1 box = 12 bottles; price = cost + markup from `okaynauto.markup_rates`, rounded to the nearest ₱5), Categories (the 22 categories are in `CategoryService::NAMES`), Stock Movements (read from Sales and Purchasing; section 15), Physical Counts. Forms validate (unique category and SKU, pack units other than the product's unit, no stock below zero, a finished count needs every product), then answer with `pending()` |
+| Inventory | **On the database (phase 1):** Products (list, details, add, edit; unit conversions such as 1 box = 12 bottles; price = cost + markup from `okaynauto.markup_rates`, rounded to the nearest ₱5; price history in `product_prices`), Categories (table `categories`; the 22 sample ones are seeded from `CategoryService::NAMES`), Stock Movements (the read-only ledger `stock_movements`; section 15), Physical Counts. Forms validate (unique category and SKU, pack units other than the product's unit, no stock below zero, a finished count needs every product), save and write the audit trail |
 | Customers & Billing | Built (sample data): Customers, Statements of Account, Customer Payments. Records in `Services/Billing/Ledger` (customers, payments; receipts are the credit sales in `Services/Sales/SaleRecords`); rules in section 12. Forms validate (unique customer name, owner approval, check number), then answer with `pending()` |
-| Suppliers | Built (sample data): Supplier List, Price Comparison, Accounts Payable. Records in `Services/Suppliers/SupplierService` (profiles, payables) and `SupplierCostService` (what each supplier sells, at what cost); products are Inventory's and costs come from Purchasing deliveries and quotes (section 15); forms validate, then answer with `pending()` |
+| Suppliers | **On the database (phase 1)** for profiles, agents (`suppliers`, `supplier_agents`) and quotes (`supplier_products`): Supplier List, Price Comparison, Accounts Payable. `Services/Suppliers/SupplierService` (profiles; payables still sample rows until phase 2) and `SupplierCostService` (what each supplier sells, at what cost); products are Inventory's and costs come from Purchasing deliveries and quotes (section 15). Supplier and supplier-product forms save and write the audit trail; payable payments answer with `pending()` until phase 2 |
 | Administration | **Users, Roles & Permissions, Audit Trail and Settings are on the database (phase 0; section 17)**; Backup & Restore is still sample data and answers with `pending()`. Records in `Services/Admin/*Service`. Shared: `js/pages/admin.js`; restores and deletes use the shared confirmation dialog with a reason and a typed word. Rules: users are never deleted; you cannot change your own role or deactivate yourself; the last active owner keeps the Owner role; the Owner role is not editable and owner-only permissions stay owner-only; audit entries have no edit or delete routes; a restore needs the word RESTORE and a reason; the newest good backup cannot be deleted |
 | Sales | Built (sample data): New Sale (POS), Sales History, Receipt (release pending items, cancellation request and owner approval), Returns & Exchanges (list, new return from a receipt). Records in `Services/Sales/SaleService` and `ReturnService`; forms validate, then answer with `pending()`; rules in section 13 |
 | Purchasing | Built (sample data): Purchase Orders (list with status and supplier filters, new order with line items, details with ordered/received/rejected/outstanding, cancel), Receive Delivery (partial, rejected with reason, cost changes, invoice difference with reason), Supplier Returns (list, new return from a delivery, replacement received). Records in `Services/Purchasing/PurchaseService` and `SupplierReturnService`; forms validate, then answer with `pending()`; rules in section 14 |
@@ -26,7 +26,7 @@ Every module is built; there are no placeholder pages left. A new screen gets a 
 | Phase | What happens | What changes |
 |---|---|---|
 | **1. Frontend first (done)** | All screens built as Blade views with sample data | `app/Services/*` return `SampleData` objects; forms post to real routes that answer with `$this->pending()` |
-| **2. Backend (current)** | PostgreSQL, one module at a time, in the [backend plan](https://claude.ai/artifact/EXZbdupjqBDMBHSVq5D5cY)'s order. Phase 0 (Foundation) is done: sign-in, users, roles enforced on every page and button, audit trail, settings, document numbers | Service method bodies switch to queries and keep their shapes; controllers swap `pending()` for the service's save and a real redirect (section 17) |
+| **2. Backend (current)** | PostgreSQL, one module at a time, in the [backend plan](https://claude.ai/artifact/EXZbdupjqBDMBHSVq5D5cY)'s order. Phase 0 (Foundation) is done: sign-in, users, roles enforced on every page and button, audit trail, settings, document numbers. Phase 1 (Inventory and Suppliers) is done: products, categories, the stock ledger, adjustments, counts, suppliers, agents and supplier costs | Service method bodies switch to queries and keep their shapes; controllers swap `pending()` for the service's save and a real redirect (section 17) |
 
 Views and controllers should **not** need rewriting in phase 2. That is why:
 
@@ -94,7 +94,8 @@ public/images/logo.png
 ## 5. Controllers
 
 - Thin: inject the Service, return `view('module.resource.action', [...])`.
-- Write actions (`store`, `update`, `pay`, …) return `$this->pending('route.name')` in phase 1.
+- Write actions (`store`, `update`, `pay`, …) of modules not on the database yet return `$this->pending('route.name')`;
+  wired modules call the service's save and redirect (section 17).
 - Phase 2: validate with Form Requests (`App\Http\Requests\<Module>\StoreProductRequest`).
 
 ## 6. Views
@@ -401,15 +402,19 @@ The views get the signed-in account as `$currentUser` (a `User` model: `name`, `
   (Purchasing) with that date as "Last purchased", or its latest **quote** (`SupplierCostService::quoteRows()`) when that is
   newer or nothing was delivered yet. A new purchase order starts each line at the chosen supplier's cost
   (`SupplierCostService::costsBySupplier()`).
-- **Stock movements are read, not typed.** `StockMovementService` builds the history since `StockMovementService::FROM`
-  (Dec 1) from the modules that own each event: released sale items, and their return when a cancellation is approved
-  (Sales); sellable customer returns and exchanges (Sales); accepted delivery items and supplier returns (Purchasing);
-  completed count variances (Physical Counts). It owns only stock adjustments (ADJ-): the Stock Movements form records
-  an adjustment only (a non-zero change with a reason, never below zero); other movements are recorded in their module.
+- **Stock changes only through the ledger.** `stock_movements` has one row per stock change and a trigger refuses any
+  UPDATE or DELETE; `products.stock` has a CHECK (>= 0). Every change goes through `App\Services\Inventory\StockLedger`
+  inside the caller's transaction: `StockLedger::post($productId, MovementType::…, $source, $reference, $quantity, $notes)`
+  locks the product row, adds the movement, updates the stock and refuses (ValidationException) anything below zero;
+  `StockLedger::lock($ids)` locks several products in id order first. Inventory posts new products' opening stock
+  ("Opening stock", ADJ-), adjustments (ADJ-) and finished counts' variances ("Physical count", PC-). Sales and
+  Purchasing post their own movements in their backend phases (released sale items, returns, accepted deliveries,
+  supplier returns); until then `StockMovementSeeder` copies their sample events since `StockMovementService::FROM`
+  (Dec 1) into the ledger. The Stock Movements form records an adjustment only (a non-zero change with a reason).
 - **The numbers add up.** A product's stock now = its quantity on Dec 1 + every movement since, never below zero on the
   way. A count sheet's "recorded" quantity is the stock when the count started (in progress) or was completed. An item
   is left pending only when everything on hand was released. When you change sample sales, deliveries or returns,
-  update `ProductService` stock and the count sheets to match; `StockRulesTest` names what is off.
+  update the stock in `InventorySeeder` and the count sheets to match; `StockRulesTest` names what is off.
 - **Services depend one way:** `ProductService` → `SupplierService` → `PurchaseService` → `SupplierCostService`.
   `SupplierService` never calls `PurchaseService`; where a Suppliers page needs purchases (supplier history, the
   invoice's order and delivery), its controller adds them from `PurchaseService` (`PurchasingRulesTest` checks this).
@@ -467,6 +472,9 @@ The views get the signed-in account as `$currentUser` (a `User` model: `name`, `
   `okaynauto.markup_rates`, `okaynauto.billing_due_days`, the store name and the sign-out time follow Settings.
 - **Tests** run on the `okaynauto_test` PostgreSQL database with the seeded sample records; each test is signed in as
   the owner (`$this->actingAs($this->user('maricel'))` for another account, `$this->signOut()` for a guest) and its
-  changes are rolled back. Each wired form gets tests that it saves, refuses bad input and writes its audit entry.
+  changes are rolled back. Each wired form gets tests that it saves, refuses bad input, refuses the wrong role and
+  writes its audit entry. PostgreSQL id sequences are not rolled back: find a new row by its code or SKU, not a fixed id.
+- **Services read many times per page** (`ProductService`, `SupplierService`, `SettingService`, `RoleService`) are
+  `scoped` in `AppServiceProvider` and keep a memo of their rows; a save clears it (`refresh()`).
 - **Dates:** the sample records are written around `SampleData::TODAY` (Dec 7, 2026) and screens still use it until
   phase 5 replaces it with `today()`. New records (sign-ins, audit entries, saves) use the real time.

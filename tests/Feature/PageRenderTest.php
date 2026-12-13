@@ -245,11 +245,12 @@ class PageRenderTest extends TestCase
             ->assertSee('name="conversions[0][quantity]" value="12"', false);
     }
 
-    public function test_product_update_answers_pending(): void
+    public function test_product_update_saves(): void
     {
         $this->put('/inventory/products/3', ['name' => 'Oil Filter', 'sku' => 'FLT-OIL-01', 'category' => 'Oil Filters', 'unit' => 'piece', 'cost' => 200, 'markup' => 15])
             ->assertRedirect(route('inventory.products.show', 3))
-            ->assertSessionHas('info');
+            ->assertSessionHas('success');
+        $this->assertDatabaseHas('products', ['id' => 3, 'cost' => 200, 'markup' => 15]);
     }
 
     public function test_unknown_product_is_404(): void
@@ -343,14 +344,14 @@ class PageRenderTest extends TestCase
             ->assertDontSee('FLT-OIL-01');
     }
 
-    public function test_inventory_forms_answer_pending(): void
+    public function test_inventory_forms_save(): void
     {
         $this->post('/inventory/categories', ['name' => 'Clutch Kits'])
-            ->assertRedirect(route('inventory.categories.index'))->assertSessionHas('info');
+            ->assertRedirect(route('inventory.categories.index'))->assertSessionHas('success', 'Category Clutch Kits added.');
         $this->post('/inventory/stock-movements', ['product_id' => 3, 'type' => 'adjustment', 'quantity' => -1, 'notes' => 'Damaged in storage'])
-            ->assertRedirect(route('inventory.movements.index'))->assertSessionHas('info');
+            ->assertRedirect(route('inventory.movements.index'))->assertSessionHas('success', 'ADJ-0010: -1 Oil Filter (9 → 8).');
         $this->post('/inventory/stock-counts', ['counted' => [3 => 4], 'action' => 'draft'])
-            ->assertRedirect(route('inventory.counts.index'))->assertSessionHas('info');
+            ->assertRedirect(route('inventory.counts.show', 14))->assertSessionHas('success', 'PC-0014 saved as in progress.');
     }
 
     public function test_customers_list_renders_with_totals(): void

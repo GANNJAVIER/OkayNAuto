@@ -26,6 +26,11 @@ class DatabaseSeeder extends Seeder
             SettingSeeder::class,
             AuditLogSeeder::class,
             DocumentSequenceSeeder::class,
+            // Phase 1: Inventory and Suppliers. The ledger last: it reads the sample
+            // sales and deliveries, which need the products and suppliers.
+            InventorySeeder::class,
+            SupplierSeeder::class,
+            StockMovementSeeder::class,
         ]);
     }
 

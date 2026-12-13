@@ -59,8 +59,11 @@ class StockCountController extends Controller
             throw ValidationException::withMessages(['counted' => "Count every product before finishing: {$missing} still blank. Save as in progress to finish later."]);
         }
 
-        return $this->pending('inventory.counts.index')
-            ->with('success', $data['action'] === 'complete' ? 'Count finished.' : 'Count saved as in progress.');
+        $complete = $data['action'] === 'complete';
+        $saved = $this->counts->create($data['category'] ?? null, $counted->map(fn ($qty) => (int) $qty)->all(), $complete, $data['notes'] ?? null);
+
+        return redirect()->route('inventory.counts.show', ['count' => $saved->id])
+            ->with('success', $complete ? "{$saved->reference} finished: stock now matches the count." : "{$saved->reference} saved as in progress.");
     }
 
     public function show(int $count): View

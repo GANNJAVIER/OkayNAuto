@@ -31,7 +31,9 @@ class SupplierProductController extends Controller
                 ->withErrors(['product_id' => 'This supplier already has that product. Edit its cost instead.']);
         }
 
-        return $this->pending('suppliers.show', [$supplier])
+        $this->costs->addProduct($supplier, (int) $data['product_id'], (float) $data['cost']);
+
+        return redirect()->route('suppliers.show', [$supplier])
             ->with('success', $options[$data['product_id']].' added to '.$record->name.'.');
     }
 
@@ -43,12 +45,14 @@ class SupplierProductController extends Controller
     {
         $link = $this->findOrFail($supplier, $product);
 
-        $request->validate(
+        $data = $request->validate(
             ['new_cost' => ['required', 'numeric', 'min:0.01', 'max:999999.99']],
             [], ['new_cost' => 'purchase cost'],
         );
 
-        return $this->pending('suppliers.show', [$supplier])
+        $this->costs->updateCost($supplier, $product, (float) $data['new_cost'], (float) $link->cost);
+
+        return redirect()->route('suppliers.show', [$supplier])
             ->with('success', "Purchase cost of {$link->product} updated.");
     }
 
@@ -56,7 +60,9 @@ class SupplierProductController extends Controller
     {
         $link = $this->findOrFail($supplier, $product);
 
-        return $this->pending('suppliers.show', [$supplier])
+        $this->costs->removeProduct($supplier, $product);
+
+        return redirect()->route('suppliers.show', [$supplier])
             ->with('success', "{$link->product} removed from this supplier.");
     }
 

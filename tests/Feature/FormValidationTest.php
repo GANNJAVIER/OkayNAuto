@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 /**
@@ -62,7 +63,7 @@ class FormValidationTest extends TestCase
             ->assertSessionHasErrors(['sku' => 'Another product already uses this SKU.', 'category', 'markup']);
 
         $this->put('/inventory/products/3', ['name' => 'Oil Filter', 'sku' => 'FLT-OIL-01', 'category' => 'Oil Filters', 'unit' => 'piece', 'cost' => 180, 'markup' => 30])
-            ->assertRedirect(route('inventory.products.show', 3))->assertSessionHas('info');
+            ->assertRedirect(route('inventory.products.show', 3))->assertSessionHas('success', 'Oil Filter updated.');
     }
 
     public function test_add_product_rules(): void
@@ -76,7 +77,8 @@ class FormValidationTest extends TestCase
             ->assertSessionHasErrors(['sku' => 'Another product already uses this SKU.', 'stock']);
 
         $this->post('/inventory/products', $valid)
-            ->assertRedirect(route('inventory.products.index'))->assertSessionHas('info');
+            ->assertSessionHas('success', 'Brake Fluid DOT4 added.')
+            ->assertRedirect(route('inventory.products.show', DB::table('products')->where('sku', 'BRK-FLD-D4')->value('id')));
     }
 
     public function test_unit_conversion_rules(): void
@@ -85,7 +87,8 @@ class FormValidationTest extends TestCase
 
         // Blank rows are ignored.
         $this->put('/inventory/products/1', $valid + ['conversions' => [['unit' => '', 'quantity' => ''], ['unit' => 'box', 'quantity' => 12]]])
-            ->assertSessionHasNoErrors()->assertSessionHas('info');
+            ->assertSessionHasNoErrors()->assertSessionHas('success');
+        $this->assertSame(['box' => 12], DB::table('product_conversions')->where('product_id', 1)->pluck('quantity', 'unit')->all());
 
         $this->put('/inventory/products/1', $valid + ['conversions' => [
             ['unit' => 'Bottle', 'quantity' => 1],
@@ -128,6 +131,6 @@ class FormValidationTest extends TestCase
         // Finishing needs every product on the sheet; Batteries has one.
         $this->post('/inventory/stock-counts', ['counted' => [3 => 4], 'action' => 'complete'])->assertSessionHasErrors('counted');
         $this->post('/inventory/stock-counts', ['category' => 'Batteries', 'counted' => [5 => 3], 'action' => 'complete'])
-            ->assertRedirect(route('inventory.counts.index'))->assertSessionHas('success', 'Count finished.');
+            ->assertRedirect(route('inventory.counts.show', 14))->assertSessionHas('success', 'PC-0014 finished: stock now matches the count.');
     }
 }

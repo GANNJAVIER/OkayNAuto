@@ -50,4 +50,15 @@ final class DocumentNumber
 
         return self::make($prefix, (int) $number);
     }
+
+    /**
+     * The number the next document would get, for showing on a form ("ADJ-0010").
+     * It takes nothing: next() gives the real number when the form is saved.
+     */
+    public static function peek(string $prefix): string
+    {
+        $last = DB::table('document_sequences')->where('prefix', $prefix)->value('last_number');
+
+        return self::make($prefix, (int) $last + 1);
+    }
 }

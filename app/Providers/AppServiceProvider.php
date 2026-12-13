@@ -6,6 +6,8 @@ use App\Enums\PermissionLevel;
 use App\Models\User;
 use App\Services\Admin\RoleService;
 use App\Services\Admin\SettingService;
+use App\Services\Inventory\ProductService;
+use App\Services\Suppliers\SupplierService;
 use App\Support\Access;
 use App\Support\Format;
 use Illuminate\Support\Facades\Blade;
@@ -24,6 +26,9 @@ class AppServiceProvider extends ServiceProvider
         // Settings and role levels are read once per request, then kept until saved.
         $this->app->scoped(SettingService::class);
         $this->app->scoped(RoleService::class);
+        // Products and suppliers too: many services read them on one page.
+        $this->app->scoped(ProductService::class);
+        $this->app->scoped(SupplierService::class);
     }
 
     /**
