@@ -72,7 +72,7 @@
                             @class(['form-control text-end', 'is-invalid' => $errors->has("conversions.$i.quantity")])>
                         @error("conversions.$i.quantity")<div class="invalid-feedback">{{ $message }}</div>@enderror
                     </div>
-                    <div class="col-3 pt-2 text-secondary" data-unit-label>{{ $product?->unit ?? 'unit' }}</div>
+                    <div class="col-3 pt-2 text-secondary" data-unit-label>{{ old('unit', $product?->unit) ?: 'unit' }}</div>
                     <div class="col-auto">
                         <button type="button" class="btn btn-light" data-conversion-remove aria-label="Remove this conversion">
                             <i class="bi bi-x-lg"></i>
@@ -101,7 +101,7 @@
                     <dd class="col-6 text-end fs-5 fw-semibold mb-1" data-price-output>
                         {{ $product ? \App\Support\Format::money($product->price) : '—' }}
                     </dd>
-                    <dt class="col-6 text-secondary fw-normal">Profit per <span data-unit-label>{{ $product?->unit ?? 'unit' }}</span></dt>
+                    <dt class="col-6 text-secondary fw-normal">Profit per <span data-unit-label>{{ old('unit', $product?->unit) ?: 'unit' }}</span></dt>
                     <dd class="col-6 text-end mb-0" data-profit-output>
                         {{ $product ? \App\Support\Format::money($product->price - $product->cost) : '—' }}
                     </dd>

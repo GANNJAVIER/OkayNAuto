@@ -4,7 +4,6 @@ namespace App\Services\Admin;
 
 use App\Enums\AuditEvent;
 use App\Enums\Role;
-use App\Support\SampleData;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -135,7 +134,7 @@ class AuditLogService
     public function summary(): array
     {
         $all = $this->all();
-        $today = SampleData::TODAY;
+        $today = today()->toDateString();
         $weekStart = Carbon::parse($today)->subDays(6)->toDateString();
         $week = $all->filter(fn ($row) => substr($row->at, 0, 10) >= $weekStart);
 

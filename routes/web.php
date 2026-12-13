@@ -24,7 +24,9 @@ Route::middleware('guest')->group(function () {
     Route::post('/login', [LoginController::class, 'store'])->middleware('throttle:10,1')->name('login.store');
 });
 
-Route::middleware(['auth', EnsureAccountActive::class])->group(function () {
+// auth.session: a password change (by the user or the owner) signs out the
+// account's other sessions; the session that made the change stays signed in.
+Route::middleware(['auth', 'auth.session', EnsureAccountActive::class])->group(function () {
     Route::post('/logout', [LoginController::class, 'destroy'])->name('logout');
     Route::get('/account/password', [PasswordController::class, 'edit'])->name('account.password.edit');
     Route::put('/account/password', [PasswordController::class, 'update'])->name('account.password.update');

@@ -40,6 +40,7 @@ class PasswordController extends Controller
         ], ['password' => 'new password']);
 
         $users->changeOwnPassword($user, $request->input('password'));
+        $request->session()->regenerate();
 
         return redirect()->route('dashboard')->with('success', 'Your password has been changed.');
     }
