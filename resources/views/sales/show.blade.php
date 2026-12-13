@@ -166,16 +166,15 @@
                     @if ($sale->discount > 0)
                         <dt>Discount</dt><dd>@money($sale->discount), approved by {{ $sale->discount_approved_by }}</dd>
                     @endif
+                    {{-- Cost and profit: owner only (Roles & Permissions: "See product costs"). --}}
                     @can('inventory_costs')
                     <dt>Cost</dt><dd>@money($sale->cost)</dd>
-                    @endcan
-                    @can('inventory_costs')
                     <dt>Gross profit</dt>
-                    @endcan
                     <dd class="fw-semibold {{ $sale->profit >= 0 ? 'text-success' : 'text-danger' }}">
                         @money($sale->profit)
                         @if ($sale->total > 0)<span class="text-secondary fw-normal">({{ number_format($sale->profit / $sale->total * 100, 1) }}%)</span>@endif
                     </dd>
+                    @endcan
                 </dl>
             </x-card>
 

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Sales;
 
 use App\Enums\ItemCondition;
+use App\Enums\PaymentType;
 use App\Enums\ReturnResolution;
 use App\Enums\SaleStatus;
 use App\Http\Controllers\Controller;
@@ -88,11 +89,12 @@ class ReturnController extends Controller
             }
         }
 
-        $refund = $picked->filter(fn ($item) => $item['resolution'] === ReturnResolution::Refund->value)
-            ->map(fn ($item, $id) => $lines[$id]->unit_price * $item['quantity'])->sum();
+        $return = $this->returns->create($sale->id, $picked->all(), $data['reason'], $request->boolean('owner_approved'));
+        $refund = $return->refund_total;
 
-        return $this->pending('sales.returns.index')->with('success', 'Return '.$this->returns->nextNumber()." recorded for {$sale->number}."
-            .($refund > 0 ? ' Refund '.Format::money($refund).'.' : ''));
+        return redirect()->route('sales.returns.show', $return->id)->with('success', "Return {$return->number} recorded for {$sale->number}."
+            .($refund > 0 ? ' Refund '.Format::money($refund).($return->payment_type === PaymentType::Credit ? " (credited to {$sale->customer}'s account)." : ' in cash.') : '')
+            .($return->exchanged ? " {$return->exchanged} ".($return->exchanged === 1 ? 'item' : 'items').' exchanged from stock.' : ''));
     }
 
     public function show(int $return): View

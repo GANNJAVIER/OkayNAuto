@@ -14,9 +14,9 @@ use Illuminate\Support\Facades\DB;
  * Every change to a product's quantity on hand: the stock ledger
  * (stock_movements, phase 1). Rows are added by StockLedger: here for stock
  * adjustments, by ProductService for opening stock, by StockCountService for
- * count variances, and by Purchasing and Sales in their backend phases. The
- * sample sales, deliveries and returns since FROM are seeded into the ledger
- * (StockMovementSeeder).
+ * count variances, and by Purchasing (phase 2) and Sales (phase 3) for theirs.
+ * The seeded sales, deliveries and returns since FROM are copied into the
+ * ledger by StockMovementSeeder.
  */
 class StockMovementService
 {

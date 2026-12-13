@@ -26,9 +26,10 @@ class SaleCancellationController extends Controller
             return back()->with('error', "{$record->number} is already {$record->status->label()}.");
         }
 
-        $request->validate(['reason' => ['required', 'string', 'max:255']], [], ['reason' => 'reason for cancelling']);
+        $data = $request->validate(['reason' => ['required', 'string', 'max:255']], [], ['reason' => 'reason for cancelling']);
+        $this->sales->requestCancellation($record->id, $data['reason']);
 
-        return $this->pending('sales.show', [$record->id])
+        return redirect()->route('sales.show', $record->id)
             ->with('success', "Cancellation of {$record->number} requested. It waits for the owner's approval.");
     }
 
@@ -44,7 +45,9 @@ class SaleCancellationController extends Controller
             ? " Its charge is removed from {$record->customer}'s account."
             : ' Refund the cash to the customer.';
 
-        return $this->pending('sales.show', [$record->id])
+        $this->sales->approveCancellation($record->id);
+
+        return redirect()->route('sales.show', $record->id)
             ->with('success', "{$record->number} cancelled. Released items go back to stock.{$effect}");
     }
 
@@ -56,9 +59,10 @@ class SaleCancellationController extends Controller
             return $record;
         }
 
-        $request->validate(['reason' => ['required', 'string', 'max:255']], [], ['reason' => 'reason for rejecting']);
+        $data = $request->validate(['reason' => ['required', 'string', 'max:255']], [], ['reason' => 'reason for rejecting']);
+        $this->sales->rejectCancellation($record->id, $data['reason']);
 
-        return $this->pending('sales.show', [$record->id])
+        return redirect()->route('sales.show', $record->id)
             ->with('success', "Cancellation of {$record->number} rejected. The sale stands.");
     }
 

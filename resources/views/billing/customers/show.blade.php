@@ -15,8 +15,13 @@
             <i class="bi bi-slash-circle fs-4"></i>
             <div class="flex-grow-1">
                 <strong>Credit hold.</strong> @money($customer->overdue) is overdue (oldest {{ $customer->days_overdue }} days).
-                New credit sales are blocked until it is paid, unless the owner allows an exception.
+                @if ($customer->credit_exception)
+                    {{ $customer->credit_exception_by }} allowed one more credit sale on @date($customer->credit_exception_at); the next credit sale uses it up.
+                @else
+                    New credit sales are blocked until it is paid, unless the owner allows an exception.
+                @endif
             </div>
+            @if (! $customer->credit_exception)
             @canopen('billing.customers.credit-exception')
             <form method="POST" action="{{ route('billing.customers.credit-exception', $customer->id) }}"
                 data-confirm="Allow {{ $customer->name }} one more credit sale while overdue?" data-confirm-title="Allow one credit sale?" data-confirm-variant="warning">
@@ -24,6 +29,7 @@
                 <button class="btn btn-sm btn-warning">Allow one credit sale</button>
             </form>
             @endcanopen
+            @endif
         </div>
     @endif
 

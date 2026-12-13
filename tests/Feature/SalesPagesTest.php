@@ -5,7 +5,8 @@ namespace Tests\Feature;
 use Tests\TestCase;
 
 /**
- * Sales screens render with sample data; forms validate, then answer pending.
+ * Sales screens render with the seeded sales; forms validate, then save
+ * (SalesSavingTest checks what is saved).
  */
 class SalesPagesTest extends TestCase
 {
@@ -118,7 +119,7 @@ class SalesPagesTest extends TestCase
             ->assertOk()->assertSee('No receipt SR-9999');
     }
 
-    public function test_sale_form_validates_then_answers_pending(): void
+    public function test_sale_form_validates_then_saves(): void
     {
         $this->post('/sales', ['payment_type' => 'cash'])->assertSessionHasErrors(['items', 'tendered']);
 
@@ -135,32 +136,38 @@ class SalesPagesTest extends TestCase
             ->assertSessionHasErrors('discount_reason');
 
         $this->post('/sales', ['payment_type' => 'cash', 'tendered' => 1000, 'items' => [['product_id' => 8, 'quantity' => 2]]])
-            ->assertRedirect(route('sales.index'))
-            ->assertSessionHas('info')
-            ->assertSessionHas('success', 'Sale SR-0168 of ₱730.00 recorded. 2 items are pending until stock arrives.');
+            ->assertRedirect(route('sales.show', 168))
+            ->assertSessionHas('success', 'Sale SR-0168 of ₱730.00 recorded. Change: ₱270.00. 2 items are pending until stock arrives.');
 
         $this->post('/sales', ['payment_type' => 'credit', 'customer_id' => 1, 'items' => [['product_id' => 4, 'quantity' => 2]]])
-            ->assertRedirect(route('sales.index'))->assertSessionHas('info');
+            ->assertRedirect(route('sales.show', 169))->assertSessionHas('success', 'Sale SR-0169 of ₱2,630.00 recorded.');
     }
 
     public function test_release_and_cancellation_actions(): void
     {
         $this->post('/sales/154/release', ['release' => [4 => 3]])->assertSessionHasErrors('release.4');
         $this->post('/sales/154/release', ['release' => [4 => 2]])
-            ->assertRedirect(route('sales.show', 154))->assertSessionHas('info');
+            ->assertRedirect(route('sales.show', 154))->assertSessionHas('success', '2 pending items released for SR-0154.');
+        $this->post('/sales/154/release', ['release' => [4 => 1]])->assertSessionHas('error', 'SR-0154 has no pending items.');
         $this->post('/sales/166/release')->assertSessionHas('error');
 
         $this->post('/sales/166/cancellation')->assertSessionHasErrors('reason');
         $this->post('/sales/166/cancellation', ['reason' => 'Wrong customer'])
-            ->assertRedirect(route('sales.show', 166))->assertSessionHas('info');
+            ->assertRedirect(route('sales.show', 166))->assertSessionHas('success', "Cancellation of SR-0166 requested. It waits for the owner's approval.");
         $this->post('/sales/152/cancellation', ['reason' => 'Again'])->assertSessionHas('error');
+        // Rejected once already (SR-0146): a return is the way now.
+        $this->post('/sales/146/cancellation', ['reason' => 'Again'])->assertSessionHasErrors('reason');
 
-        $this->post('/sales/165/cancellation/approve')->assertRedirect(route('sales.show', 165))->assertSessionHas('info');
-        $this->post('/sales/165/cancellation/reject')->assertSessionHasErrors('reason');
-        $this->post('/sales/166/cancellation/approve')->assertSessionHas('error');
+        $this->post('/sales/165/cancellation/approve')->assertRedirect(route('sales.show', 165))
+            ->assertSessionHas('success', 'SR-0165 cancelled. Released items go back to stock. Refund the cash to the customer.');
+        $this->post('/sales/165/cancellation/approve')->assertSessionHas('error');
+        $this->post('/sales/166/cancellation/reject')->assertSessionHasErrors('reason');
+        $this->post('/sales/166/cancellation/reject', ['reason' => 'The sale was right.'])
+            ->assertRedirect(route('sales.show', 166))->assertSessionHas('success', 'Cancellation of SR-0166 rejected. The sale stands.');
+        $this->post('/sales/167/cancellation/approve')->assertSessionHas('error');
     }
 
-    public function test_return_form_validates_then_answers_pending(): void
+    public function test_return_form_validates_then_saves(): void
     {
         $this->post('/sales/returns', ['sale_id' => 159])->assertSessionHasErrors('reason');
         $this->post('/sales/returns', ['sale_id' => 159, 'reason' => 'Leak', 'items' => [1 => ['quantity' => 0]]])
@@ -173,7 +180,7 @@ class SalesPagesTest extends TestCase
             ->assertSessionHasErrors('owner_approved');
 
         $this->post('/sales/returns', ['sale_id' => 159, 'reason' => 'Leak', 'items' => [1 => ['quantity' => 1, 'condition' => 'damaged', 'resolution' => 'refund']]])
-            ->assertRedirect(route('sales.returns.index'))
-            ->assertSessionHas('success', 'Return RT-0014 recorded for SR-0159. Refund ₱300.00.');
+            ->assertRedirect(route('sales.returns.show', 14))
+            ->assertSessionHas('success', 'Return RT-0014 recorded for SR-0159. Refund ₱300.00 in cash.');
     }
 }

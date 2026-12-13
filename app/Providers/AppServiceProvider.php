@@ -6,8 +6,10 @@ use App\Enums\PermissionLevel;
 use App\Models\User;
 use App\Services\Admin\RoleService;
 use App\Services\Admin\SettingService;
+use App\Services\Billing\Ledger;
 use App\Services\Inventory\ProductService;
 use App\Services\Purchasing\PurchaseRecords;
+use App\Services\Sales\SaleRecords;
 use App\Services\Suppliers\SupplierService;
 use App\Support\Access;
 use App\Support\Format;
@@ -31,6 +33,9 @@ class AppServiceProvider extends ServiceProvider
         $this->app->scoped(ProductService::class);
         $this->app->scoped(SupplierService::class);
         $this->app->scoped(PurchaseRecords::class);
+        // Sales and customers: Sales, Billing, the dashboard and Reports all read them.
+        $this->app->scoped(SaleRecords::class);
+        $this->app->scoped(Ledger::class);
     }
 
     /**

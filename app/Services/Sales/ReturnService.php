@@ -2,19 +2,26 @@
 
 namespace App\Services\Sales;
 
+use App\Enums\AuditEvent;
 use App\Enums\ItemCondition;
+use App\Enums\MovementType;
 use App\Enums\PaymentType;
 use App\Enums\ReturnResolution;
+use App\Enums\SaleStatus;
+use App\Services\Admin\AuditLogService;
+use App\Services\Inventory\StockLedger;
 use App\Support\DocumentNumber;
+use App\Support\Format;
 use App\Support\SampleData;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 /**
  * Returns and exchanges of sold items.
  *
- * Frontend-first: the records are sample data. In the backend phase they
- * become the sale_returns and sale_return_items tables; keep the method names
- * and returned shapes.
+ * Tables sale_returns and sale_return_items (phase 3); create() saves a
+ * return, moves stock through StockLedger and writes the audit trail.
  *
  * Rules (docs/CONVENTIONS.md, section 13):
  * - Only released items can be returned, up to what was not returned yet.
@@ -25,7 +32,10 @@ use Illuminate\Support\Collection;
  */
 class ReturnService
 {
-    public function __construct(private SaleService $sales) {}
+    /** @var array<int, array<string, mixed>>|null */
+    private ?array $returns = null;
+
+    public function __construct(private SaleService $sales, private AuditLogService $audit) {}
 
     /**
      * Returns matching the list filters, newest first.
@@ -105,7 +115,7 @@ class ReturnService
 
     public function nextNumber(): string
     {
-        return self::number($this->all()->max('id') + 1);
+        return DocumentNumber::peek('RT');
     }
 
     public static function number(int $id): string
@@ -143,20 +153,117 @@ class ReturnService
     }
 
     /**
+     * Records a return or exchange against a sale. Sellable items go back into
+     * stock; an exchange gives the same item again from stock (the product rows
+     * are locked, so it can never take stock that is not there). Refunds pay
+     * the price stored on the sale line: cash, or credited to the account for
+     * a credit sale (SaleRecords::creditSales() takes it off the receipt).
+     *
+     * @param  array<int, array{quantity: int, condition: string, resolution: string}>  $items  by product id, only the ones coming back
+     */
+    public function create(int $saleId, array $items, string $reason, bool $ownerApproved): object
+    {
+        $id = DB::transaction(function () use ($saleId, $items, $reason, $ownerApproved) {
+            DB::table('sales')->where('id', $saleId)->lockForUpdate()->first() ?? abort(404, 'Sale not found.');
+            $this->sales->refresh();
+            $this->returns = null;
+            $sale = $this->sales->find($saleId);
+            if ($sale->status === SaleStatus::Cancelled) {
+                throw ValidationException::withMessages(['items' => "{$sale->number} was cancelled. Nothing can be returned."]);
+            }
+            if ($sale->status === SaleStatus::CancelRequested) {
+                throw ValidationException::withMessages(['items' => "{$sale->number} is waiting for the owner to decide its cancellation."]);
+            }
+            $late = ! $this->withinPeriod($sale);
+            if ($late && ! $ownerApproved) {
+                throw ValidationException::withMessages(['owner_approved' => 'This receipt is past the '.config('okaynauto.return_days').'-day return period. The owner must approve the return.']);
+            }
+
+            $lines = $this->returnableLines($sale)->keyBy('product_id');
+            $picked = collect($items)->map(fn ($i, $productId) => [
+                'product_id' => (int) $productId, 'quantity' => (int) $i['quantity'],
+                'condition' => ItemCondition::from($i['condition']), 'resolution' => ReturnResolution::from($i['resolution']),
+            ])->values();
+            foreach ($picked as $i) {
+                $line = $lines[$i['product_id']] ?? throw ValidationException::withMessages(['items' => 'That product is not on this receipt.']);
+                if ($i['quantity'] > $line->returnable) {
+                    throw ValidationException::withMessages(["items.{$i['product_id']}.quantity" => "Only {$line->returnable} can be returned from this line."]);
+                }
+            }
+
+            $number = DocumentNumber::next('RT');
+            $id = DocumentNumber::id($number);
+            DB::table('sale_returns')->insert([
+                'id' => $id, 'sale_id' => $sale->id, 'returned_at' => now(), 'processed_by' => auth()->id(),
+                'reason' => trim($reason), 'owner_approved' => $late && $ownerApproved,
+            ]);
+            DB::table('sale_return_items')->insert($picked->map(fn ($i) => [
+                'sale_return_id' => $id, 'product_id' => $i['product_id'], 'quantity' => $i['quantity'],
+                'condition' => $i['condition']->value, 'resolution' => $i['resolution']->value,
+            ])->all());
+
+            StockLedger::lock($picked->pluck('product_id')->all());
+            foreach ($picked as $i) {
+                if ($i['condition']->restocks()) {
+                    StockLedger::post($i['product_id'], MovementType::StockIn, 'Sales return', $number, $i['quantity'], 'Sellable: back to stock');
+                }
+                if ($i['resolution'] === ReturnResolution::Exchange) {
+                    StockLedger::post($i['product_id'], MovementType::StockOut, 'Exchange', $number, -$i['quantity'], 'Replacement given', null, "items.{$i['product_id']}.quantity");
+                }
+            }
+
+            $refund = round($picked->filter(fn ($i) => $i['resolution'] === ReturnResolution::Refund)->sum(fn ($i) => $i['quantity'] * $lines[$i['product_id']]->unit_price), 2);
+            $exchanged = $picked->where('resolution', ReturnResolution::Exchange)->sum('quantity');
+            $restocked = $picked->filter(fn ($i) => $i['condition']->restocks())->sum('quantity');
+            $setAside = $picked->sum('quantity') - $restocked;
+            $action = match (true) {
+                $refund > 0 && $exchanged > 0 => 'Return and exchange',
+                $exchanged > 0 => 'Exchange',
+                default => 'Return',
+            };
+            $this->audit->record('Sales', AuditEvent::Created, $action, $number,
+                $picked->map(fn ($i) => "{$i['quantity']} {$lines[$i['product_id']]->name}")->implode(', ')." from {$sale->number}."
+                .($refund > 0 ? ' '.Format::money($refund).($sale->payment_type === PaymentType::Credit ? " credited to {$sale->customer}'s account." : ' refunded in cash.') : '')
+                .($exchanged ? " {$exchanged} swapped for new from stock." : '')
+                .($restocked ? " Sellable: {$restocked} back to stock." : '')
+                .($setAside ? " Damaged: {$setAside} set aside." : '')
+                .($late ? ' Past the return period: the owner approved it.' : ''),
+                [], trim($reason));
+
+            return $id;
+        });
+        $this->returns = null;
+        $this->sales->refresh();
+
+        return $this->find($id);
+    }
+
+    /**
+     * Returns as stored (tables sale_returns and sale_return_items, phase 3),
+     * read once per instance.
+     *
      * @return array<int, array<string, mixed>>
      */
     private function rows(): array
     {
-        [$sellable, $damaged] = [ItemCondition::Sellable, ItemCondition::Damaged];
-        [$refund, $exchange] = [ReturnResolution::Refund, ReturnResolution::Exchange];
+        if ($this->returns !== null) {
+            return $this->returns;
+        }
 
-        return [
-            ['id' => 11, 'date' => '2026-12-02 16:00', 'sale_id' => 140, 'processed_by' => 'Joel Bautista', 'reason' => 'Spark plug cracked when it was installed.',
-                'items' => [['product_id' => 7, 'quantity' => 1, 'condition' => $damaged, 'resolution' => $refund]]],
-            ['id' => 12, 'date' => '2026-12-06 16:20', 'sale_id' => 146, 'processed_by' => 'Maricel Dela Cruz', 'reason' => "Wrong model for the customer's car. Box unopened.",
-                'items' => [['product_id' => 6, 'quantity' => 1, 'condition' => $sellable, 'resolution' => $refund]]],
-            ['id' => 13, 'date' => '2026-12-07 13:30', 'sale_id' => 159, 'processed_by' => 'Maricel Dela Cruz', 'reason' => 'Bottle was leaking.',
-                'items' => [['product_id' => 1, 'quantity' => 1, 'condition' => $damaged, 'resolution' => $exchange]]],
-        ];
+        $names = DB::table('users')->pluck('name', 'id');
+        $items = DB::table('sale_return_items')->orderBy('id')->get()->groupBy('sale_return_id');
+
+        return $this->returns = DB::table('sale_returns')->orderBy('returned_at')->orderBy('id')->get()->map(fn ($r) => [
+            'id' => (int) $r->id,
+            'date' => substr((string) $r->returned_at, 0, 16),
+            'sale_id' => (int) $r->sale_id,
+            'processed_by' => $names[$r->processed_by] ?? 'System',
+            'reason' => $r->reason,
+            'owner_approved' => (bool) $r->owner_approved,
+            'items' => $items->get($r->id, collect())->map(fn ($i) => [
+                'product_id' => (int) $i->product_id, 'quantity' => (int) $i->quantity,
+                'condition' => ItemCondition::from($i->condition), 'resolution' => ReturnResolution::from($i->resolution),
+            ])->values()->all(),
+        ])->all();
     }
 }

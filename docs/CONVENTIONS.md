@@ -11,10 +11,10 @@ When in doubt, copy the pattern of the Dashboard module (route → controller �
 | Login | **On the database (phase 0):** `UserService::signIn()` checks the hashed password, records the attempt, locks the account at the Settings limit; refusals per `SignInResult::message()`; `/account/password` for a temporary password (section 7) |
 | Reusable components, layouts, sidebar | Built |
 | Inventory | **On the database (phase 1):** Products (list, details, add, edit; unit conversions such as 1 box = 12 bottles; price = cost + markup from `okaynauto.markup_rates`, rounded to the nearest ₱5; price history in `product_prices`), Categories (table `categories`; the 22 sample ones are seeded from `CategoryService::NAMES`), Stock Movements (the read-only ledger `stock_movements`; section 15), Physical Counts. Forms validate (unique category and SKU, pack units other than the product's unit, no stock below zero, a finished count needs every product), save and write the audit trail |
-| Customers & Billing | Built (sample data): Customers, Statements of Account, Customer Payments. Records in `Services/Billing/Ledger` (customers, payments; receipts are the credit sales in `Services/Sales/SaleRecords`); rules in section 12. Forms validate (unique customer name, owner approval, check number), then answer with `pending()` |
+| Customers & Billing | **Customers on the database (phase 3)** (table `customers`): add and edit (unique name whatever the capitals, owner approval) and the owner's credit-hold exception save and write the audit trail (`CustomerService`). Statements of Account and Customer Payments are still sample data until phase 4: payments in `Services/Billing/Ledger` (receipts are the credit sales in `Services/Sales/SaleRecords`); payment, correction and refund forms validate, then answer with `pending()`. Rules in section 12 |
 | Suppliers | **On the database** for profiles, agents (`suppliers`, `supplier_agents`) and quotes (`supplier_products`) (phase 1), and invoices and payments (`supplier_invoices`, `supplier_payments`) (phase 2): Supplier List, Price Comparison, Accounts Payable. `Services/Suppliers/SupplierService` (profiles, payables and payments) and `SupplierCostService` (what each supplier sells, at what cost); products are Inventory's and costs come from Purchasing deliveries and quotes (section 15). Supplier, supplier-product and payment forms save and write the audit trail |
 | Administration | **Users, Roles & Permissions, Audit Trail and Settings are on the database (phase 0; section 17)**; Backup & Restore is still sample data and answers with `pending()`. Records in `Services/Admin/*Service`. Shared: `js/pages/admin.js`; restores and deletes use the shared confirmation dialog with a reason and a typed word. Rules: users are never deleted; you cannot change your own role or deactivate yourself; the last active owner keeps the Owner role; the Owner role is not editable and owner-only permissions stay owner-only; audit entries have no edit or delete routes; a restore needs the word RESTORE and a reason; the newest good backup cannot be deleted |
-| Sales | Built (sample data): New Sale (POS), Sales History, Receipt (release pending items, cancellation request and owner approval), Returns & Exchanges (list, new return from a receipt). Records in `Services/Sales/SaleService` and `ReturnService`; forms validate, then answer with `pending()`; rules in section 13 |
+| Sales | **On the database (phase 3):** New Sale (POS), Sales History, Receipt (release pending items, cancellation request and owner approval), Returns & Exchanges (list, new return from a receipt). Tables `sales`, `sale_items`, `sale_releases`, `sale_returns`, `sale_return_items`, read by `Services/Sales/SaleRecords` and `ReturnService`; `SaleService` and `ReturnService` save, move stock through `StockLedger` and write the audit trail; rules in section 13 |
 | Purchasing | **On the database (phase 2):** Purchase Orders (list with status and supplier filters, new order with line items, details with ordered/received/rejected/outstanding, cancel), Receive Delivery (partial, rejected with reason, cost changes, invoice difference with reason), Supplier Returns (list, new return from a delivery, replacement received). Tables `purchase_orders`, `purchase_order_lines`, `deliveries`, `delivery_lines`, `supplier_returns`, `supplier_return_lines`, read by `Services/Purchasing/PurchaseRecords`; `PurchaseService` and `SupplierReturnService` work out statuses and save; rules in section 14 |
 | Reports | Built (sample data): Overview and six report pages (Sales & Profit, Inventory, Purchasing, Suppliers, Receivables, Billing). Owns no records: `Services/Reports/ReportService` reads the owning modules' services; rules in section 16 |
 
@@ -26,7 +26,7 @@ Every module is built; there are no placeholder pages left. A new screen gets a 
 | Phase | What happens | What changes |
 |---|---|---|
 | **1. Frontend first (done)** | All screens built as Blade views with sample data | `app/Services/*` return `SampleData` objects; forms post to real routes that answer with `$this->pending()` |
-| **2. Backend (current)** | PostgreSQL, one module at a time, in the [backend plan](https://claude.ai/artifact/EXZbdupjqBDMBHSVq5D5cY)'s order. Phase 0 (Foundation) is done: sign-in, users, roles enforced on every page and button, audit trail, settings, document numbers. Phase 1 (Inventory and Suppliers) is done: products, categories, the stock ledger, adjustments, counts, suppliers, agents and supplier costs. Phase 2 (Purchasing and Accounts Payable) is done: orders, deliveries, supplier invoices, returns and payments | Service method bodies switch to queries and keep their shapes; controllers swap `pending()` for the service's save and a real redirect (section 17) |
+| **2. Backend (current)** | PostgreSQL, one module at a time, in the [backend plan](https://claude.ai/artifact/EXZbdupjqBDMBHSVq5D5cY)'s order. Phase 0 (Foundation) is done: sign-in, users, roles enforced on every page and button, audit trail, settings, document numbers. Phase 1 (Inventory and Suppliers) is done: products, categories, the stock ledger, adjustments, counts, suppliers, agents and supplier costs. Phase 2 (Purchasing and Accounts Payable) is done: orders, deliveries, supplier invoices, returns and payments. Phase 3 (Sales) is done: trusted customers, credit holds and exceptions, sales, pending items, cancellations, returns and exchanges | Service method bodies switch to queries and keep their shapes; controllers swap `pending()` for the service's save and a real redirect (section 17) |
 
 Views and controllers should **not** need rewriting in phase 2. That is why:
 
@@ -308,8 +308,10 @@ The views get the signed-in account as `$currentUser` (a `User` model: `name`, `
   which is printed and handed to the customer in person after the month ends. Payment is due
   `okaynauto.billing_due_days` (7) days after the month ends (November's SOA is due Dec 7), the same for every
   customer (`Ledger::dueDate()`). A receipt is not overdue before that, however early in the month it was made.
-- A customer with any overdue receipt is on **credit hold**: the Sales screen must block new credit sales for them
-  unless the owner allows an exception (`POST billing/customers/{customer}/credit-exception`).
+- A customer with any overdue receipt is on **credit hold** (Settings → Billing → "Automatic credit hold", on by default):
+  new credit sales are blocked unless the owner allows an exception (`POST billing/customers/{customer}/credit-exception`).
+  The exception is good for **one** credit sale: that sale uses it up (`customers.credit_exception_*` cleared) and the
+  next one is blocked again. A customer added by staff records who confirmed the owner's approval (`approved_by` empty).
 - A payment is applied to the customer's **oldest unpaid receipts first** (`Ledger::allocate()`). A partial payment
   leaves the rest of that receipt unpaid. Whatever is left after every receipt is paid is an **advance**, kept as credit.
 - **Corrections keep a trail.** A customer payment can be corrected or voided (`PUT billing/payments/{payment}`,
@@ -340,17 +342,24 @@ The views get the signed-in account as `$currentUser` (a `User` model: `name`, `
   products, and goes on that month's SOA. Never type receipts in Billing. A sale whose cancellation was approved is
   not a receipt. `SaleRecords` depends only on Inventory, because Sales reads Billing for credit holds.
 - **Discounts** are an amount off the whole sale with a reason; cashiers need the owner's approval
-  (Roles & Permissions: "Give discounts").
+  (Roles & Permissions: "Give discounts"): the owner approves at the counter and the cashier ticks "The owner approved
+  this discount" (saved with no approver id; the receipt says "approved by the owner, at the counter"). The owner's own
+  discount is approved by the owner.
+- **The sale locks stock.** `SaleService::create()` locks the product rows (`StockLedger::lock`, SELECT … FOR UPDATE)
+  and reads price, cost and stock under the lock: when two cashiers sell the last item, the first gets it and the
+  second sale goes through with it pending. Price and cost are stored on each `sale_items` line at that moment.
 - **Pending items.** When stock is short the sale still goes through: the customer pays for everything, what is on hand
   is released now and the rest is pending (status "Pending items"). The receipt page releases pending items when stock
-  arrives, never more than is pending and in stock.
+  arrives, never more than is pending and in stock. Each hand-over is a `sale_releases` row and a stock-out on the
+  sale's number, and shows in the receipt's history.
 - **Sales are never deleted.** A cashier requests a cancellation with a reason; the owner approves (released items go back
   to stock; a credit sale's charge leaves the customer's account) or rejects it with a reason. Cancelled sales stay in
-  the history but do not count in totals.
+  the history but do not count in totals. A cancellation the owner rejected cannot be asked again, and a sale with
+  returns cannot be cancelled: return the rest instead. While a cancellation waits, the sale takes no returns or releases.
 - **Returns and exchanges** start from the receipt, within `okaynauto.return_days` (7) days; later returns need the
   owner's approval. Only released items not yet returned can come back. A refund pays the price stored on the sale line
-  (cash, or credited to the account for a credit sale). An exchange gives the same item from stock. Only items marked
-  **sellable** go back into stock; **damaged** ones are set aside.
+  (cash, or credited to the account for a credit sale: `SaleRecords::creditSales()` takes it off the receipt). An
+  exchange gives the same item from stock. Only items marked **sellable** go back into stock; **damaged** ones are set aside.
 - Sales History's "Receipts today" is the day's receipt totals (after discounts, before refunds), from `SaleService`.
   "Net sales" (after refunds) appears only on the dashboard and in Reports, from `SalesFigures`: keep the two names
   apart. The dashboard's "Recent transactions" read `SaleService`, so they always match the sales history.
@@ -418,9 +427,10 @@ The views get the signed-in account as `$currentUser` (a `User` model: `name`, `
   locks the product row, adds the movement, updates the stock and refuses (ValidationException) anything below zero;
   `StockLedger::lock($ids)` locks several products in id order first. Inventory posts new products' opening stock
   ("Opening stock", ADJ-), adjustments (ADJ-) and finished counts' variances ("Physical count", PC-). Purchasing posts
-  accepted deliveries (DR-), supplier returns and replacements (SRN-). Sales will post its own in phase 3 (released sale
-  items, returns); until then `StockMovementSeeder` copies the sample sales and the seeded deliveries and returns since
-  `StockMovementService::FROM` (Dec 1) into the ledger. The Stock Movements form records an adjustment only (a non-zero change with a reason).
+  accepted deliveries (DR-), supplier returns and replacements (SRN-). Sales posts released items and later releases
+  ("Sale", SR-), approved cancellations ("Sale cancelled", SR-), sellable returns ("Sales return", RT-) and exchanges
+  ("Exchange", RT-). For the seeded records, `StockMovementSeeder` copies the seeded sales, returns, deliveries and
+  supplier returns since `StockMovementService::FROM` (Dec 1) into the ledger. The Stock Movements form records an adjustment only (a non-zero change with a reason).
 - **The numbers add up.** A product's stock now = its quantity on Dec 1 + every movement since, never below zero on the
   way. A count sheet's "recorded" quantity is the stock when the count started (in progress) or was completed. An item
   is left pending only when everything on hand was released. When you change sample sales, deliveries or returns,
@@ -484,12 +494,14 @@ The views get the signed-in account as `$currentUser` (a `User` model: `name`, `
   the owner (`$this->actingAs($this->user('maricel'))` for another account, `$this->signOut()` for a guest) and its
   changes are rolled back. Each wired form gets tests that it saves, refuses bad input, refuses the wrong role and
   writes its audit entry. PostgreSQL id sequences are not rolled back: find a new row by its code or SKU, not a fixed id.
-- **Services read many times per page** (`ProductService`, `SupplierService`, `PurchaseRecords`, `SettingService`,
-  `RoleService`) are `scoped` in `AppServiceProvider` and keep a memo of their rows; a save clears it (`refresh()`).
+- **Services read many times per page** (`ProductService`, `SupplierService`, `PurchaseRecords`, `SaleRecords`, Billing's
+  `Ledger`, `SettingService`, `RoleService`) are `scoped` in `AppServiceProvider` and keep a memo of their rows; a save clears it (`refresh()`).
   Import the class in the provider: a scoped binding to a name that is not imported silently binds nothing.
 - **Dates:** the sample records are written around `SampleData::TODAY` (Dec 7, 2026) and screens still use it until
   phase 5 replaces it with `today()`. New records (sign-ins, audit entries, saves) use the real time, and their date
   fields default to and are checked against `today()` (delivery and payment dates, expected delivery). Until phase 5,
-  screens that count from "today" (this month's report period, days to a due date, late orders) still count from Dec 7.
+  screens that count from "today" (this month's report period, days to a due date, late orders, "Receipts today",
+  aging) still count from Dec 7, but Billing's receipts and payments include records saved after it, so a credit sale
+  made today is on the customer's balance at once (`Ledger::ledger()`).
   The PostgreSQL session runs in the app's time zone (`config/database.php`, `timezone`), so the database's own `now()`
   agrees with the app's.

@@ -17,8 +17,7 @@ use Illuminate\View\View;
 
 /**
  * Sales: history, the new sale (point of sale) screen, receipts and the
- * release of pending items. Write actions validate, then answer with
- * pending() until the backend phase.
+ * release of pending items. Saving is SaleService's (stock, audit trail).
  */
 class SaleController extends Controller
 {
@@ -63,6 +62,7 @@ class SaleController extends Controller
             'discount' => ['nullable', 'numeric', 'min:0'],
             'discount_reason' => ['nullable', 'string', 'max:120'],
             'tendered' => ['nullable', 'required_if:payment_type,cash', 'numeric', 'min:0'],
+            'owner_approved' => ['nullable', 'boolean'],
         ], [
             'customer_id.required_if' => 'Choose the trusted customer this credit sale is charged to.',
             'items.required' => 'Add at least one product to the sale.',
@@ -76,6 +76,9 @@ class SaleController extends Controller
         if ($discount > 0 && $request->user()->cannot('sales_discount')) {
             throw ValidationException::withMessages(['discount' => 'Your role cannot give discounts. Ask the owner.']);
         }
+        if ($discount > 0 && $request->user()->needsApproval('sales_discount') && ! $request->boolean('owner_approved')) {
+            throw ValidationException::withMessages(['discount' => "A discount needs the owner's approval. Ask the owner, then tick the box."]);
+        }
         if ($discount > 0 && empty($data['discount_reason'])) {
             throw ValidationException::withMessages(['discount_reason' => 'Give a reason for the discount. The owner approves it.']);
         }
@@ -86,18 +89,21 @@ class SaleController extends Controller
         // Trusted customers may owe any amount (no credit limit, client decision);
         // only an overdue balance stops credit, until the owner allows an exception.
         // Everyone else, including walk-in customers, pays the full total now.
+        // (SaleService::create() checks the hold, stock and total again under its locks.)
         if ($data['payment_type'] === PaymentType::Credit->value) {
             $customer = $customers[$data['customer_id']];
             if ($customer->credit_hold) {
-                throw ValidationException::withMessages(['customer_id' => "{$customer->name} is on credit hold (".Format::money($customer->overdue).' overdue). Take cash, or ask the owner to allow one credit sale.']);
+                throw ValidationException::withMessages(['customer_id' => SaleService::holdMessage($customer)]);
             }
         } elseif ((float) $data['tendered'] < $total) {
             throw ValidationException::withMessages(['tendered' => 'The amount received is less than the total of '.Format::money($total).'.']);
         }
 
-        $pending = collect($data['items'])->sum(fn ($item) => max($item['quantity'] - max($catalog[$item['product_id']]->stock, 0), 0));
+        $sale = $this->sales->create($data);
+        $pending = $sale->pending_qty;
 
-        return $this->pending('sales.index')->with('success', 'Sale '.$this->sales->nextNumber().' of '.Format::money($total).' recorded.'
+        return redirect()->route('sales.show', $sale->id)->with('success', "Sale {$sale->number} of ".Format::money($sale->total).' recorded.'
+            .($sale->change ? ' Change: '.Format::money($sale->change).'.' : '')
             .($pending ? " {$pending} ".($pending === 1 ? 'item is' : 'items are').' pending until stock arrives.' : ''));
     }
 
@@ -134,7 +140,9 @@ class SaleController extends Controller
             throw ValidationException::withMessages(['release' => 'Enter how many items the customer is taking now.']);
         }
 
-        return $this->pending('sales.show', [$record->id])
+        $count = $this->sales->release($record->id, $data['release']);
+
+        return redirect()->route('sales.show', $record->id)
             ->with('success', "{$count} pending ".($count === 1 ? 'item' : 'items')." released for {$record->number}.");
     }
 }

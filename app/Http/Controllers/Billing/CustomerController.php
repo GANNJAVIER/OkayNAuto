@@ -32,9 +32,10 @@ class CustomerController extends Controller
     public function store(Request $request): RedirectResponse
     {
         $data = $this->validated($request);
+        $id = $this->customers->create($data);
 
-        return $this->pending('billing.customers.index')
-            ->with('success', "{$data['name']} added as a trusted customer.");
+        return redirect()->route('billing.customers.show', $id)
+            ->with('success', trim($data['name']).' added as a trusted customer. They can buy on credit now.');
     }
 
     public function show(int $customer): View
@@ -55,9 +56,10 @@ class CustomerController extends Controller
     {
         $this->customers->find($customer); // 404 if unknown
         $data = $this->validated($request, $customer);
+        $this->customers->update($customer, $data);
 
-        return $this->pending('billing.customers.show', ['customer' => $customer])
-            ->with('success', "{$data['name']} updated.");
+        return redirect()->route('billing.customers.show', $customer)
+            ->with('success', trim($data['name']).' updated.');
     }
 
     /**
@@ -70,14 +72,21 @@ class CustomerController extends Controller
         if (! $found->credit_hold) {
             return back()->with('error', "{$found->name} is not on credit hold, so no exception is needed.");
         }
+        if ($found->credit_exception) {
+            return back()->with('error', "{$found->name} may already buy on credit once more.");
+        }
 
-        return $this->pending('billing.customers.show', ['customer' => $customer]);
+        $this->customers->allowCreditException($customer);
+
+        return redirect()->route('billing.customers.show', $customer)
+            ->with('success', "{$found->name} may buy on credit once more. The next credit sale uses it up.");
     }
 
     /**
      * Refund part or all of a customer's advance (money paid beyond what they
      * owed). Leaving it unrefunded keeps it as credit for later purchases.
-     * Owner or senior staff (Roles: billing_payment_correct).
+     * Owner or senior staff (Roles: billing_payment_correct). Saved in phase 4
+     * (Billing), with the customer payments it comes from.
      */
     public function refund(Request $request, int $customer): RedirectResponse
     {

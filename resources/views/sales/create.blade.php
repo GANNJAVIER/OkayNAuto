@@ -167,6 +167,12 @@
                                 </div>
                             </div>
                             <div class="form-text mt-n2">{{ $currentUser->needsApproval('sales_discount') ? 'A discount needs the owner\'s approval.' : 'Give the reason.' }} It is kept in the audit trail.</div>
+                            @if ($currentUser->needsApproval('sales_discount'))
+                                <div class="form-check mt-2">
+                                    <input class="form-check-input" type="checkbox" id="owner_approved" name="owner_approved" value="1" @checked(old('owner_approved'))>
+                                    <label class="form-check-label small" for="owner_approved">The owner approved this discount</label>
+                                </div>
+                            @endif
                         </details>
                         @else
                             <input type="hidden" name="discount" value="" data-pos-discount>

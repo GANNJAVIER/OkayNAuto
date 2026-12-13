@@ -6,8 +6,8 @@ use App\Http\Controllers\Sales\SaleController;
 use Illuminate\Support\Facades\Route;
 
 // 05 / Sales Management
-// Frontend-first: screens use sample data from App\Services\Sales; write
-// actions validate, then answer with pending() (nothing is saved yet).
+// On the database (phase 3): SaleService and ReturnService save, move stock
+// through StockLedger and write the audit trail.
 // Sales are never deleted: cancellations are requested (sales_void) and the
 // owner approves or rejects them (approve).
 Route::prefix('sales')->name('sales.')->group(function () {

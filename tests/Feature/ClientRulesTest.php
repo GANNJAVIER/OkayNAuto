@@ -27,7 +27,7 @@ class ClientRulesTest extends TestCase
         // BR-08: a trusted customer not on hold can owe any amount.
         $this->post('/sales', $this->sale(['payment_type' => 'credit', 'customer_id' => 1]))
             ->assertSessionHasNoErrors()
-            ->assertRedirect(route('sales.index'));
+            ->assertRedirect(route('sales.show', 168));
 
         // BR-15: an overdue customer (Rizal Trucking) is on hold until the owner allows an exception.
         $this->post('/sales', $this->sale(['payment_type' => 'credit', 'customer_id' => 2]))

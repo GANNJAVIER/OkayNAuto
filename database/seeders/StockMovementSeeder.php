@@ -18,11 +18,10 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * The stock ledger since StockMovementService::FROM (Dec 1), built from the
- * sample records of the modules not yet on the database (sales, returns,
- * deliveries, supplier returns) plus the seeded counts and two adjustments.
- * Products are seeded with their stock now, so the ledger adds up to it
- * (StockRulesTest). When Purchasing (phase 2) and Sales (phase 3) move to the
- * database, their seeders post these rows themselves and this one shrinks.
+ * seeded sales, returns, deliveries and supplier returns plus the seeded
+ * counts and two adjustments. Products are seeded with their stock now, so the
+ * ledger adds up to it (StockRulesTest). New records post their own movements
+ * through StockLedger; this seeder only fills in the sample history.
  */
 class StockMovementSeeder extends Seeder
 {

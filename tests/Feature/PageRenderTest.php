@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Services\Inventory\CategoryService;
 use App\Services\Inventory\ProductService;
 use Database\Seeders\DatabaseSeeder;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Tests\TestCase;
 
@@ -479,16 +480,17 @@ class PageRenderTest extends TestCase
             ->assertSee('data-balance="1650"', false);
     }
 
-    public function test_billing_forms_answer_pending(): void
+    public function test_billing_forms_save_or_answer_pending(): void
     {
         $customer = ['name' => 'New Co', 'phone' => '0917 555 0000', 'credit_limit' => 5000, 'owner_approved' => '1'];
 
-        $this->post('/billing/customers', $customer)
-            ->assertRedirect(route('billing.customers.index'))->assertSessionHas('info');
+        // Customers save (phase 3); payments wait for phase 4.
+        $response = $this->post('/billing/customers', $customer)->assertSessionHas('success', 'New Co added as a trusted customer. They can buy on credit now.');
+        $response->assertRedirect(route('billing.customers.show', DB::table('customers')->where('name', 'New Co')->value('id')));
         $this->put('/billing/customers/1', ['name' => 'ABC Company'] + $customer)
-            ->assertRedirect(route('billing.customers.show', 1))->assertSessionHas('info');
+            ->assertRedirect(route('billing.customers.show', 1))->assertSessionHas('success', 'ABC Company updated.');
         $this->post('/billing/customers/2/credit-exception')
-            ->assertRedirect(route('billing.customers.show', 2))->assertSessionHas('info');
+            ->assertRedirect(route('billing.customers.show', 2))->assertSessionHas('success');
         $this->post('/billing/payments', ['customer_id' => 2, 'date' => '2026-12-07', 'amount' => 1000, 'method' => 'cash'])
             ->assertRedirect(route('billing.payments.index'))->assertSessionHas('info');
     }

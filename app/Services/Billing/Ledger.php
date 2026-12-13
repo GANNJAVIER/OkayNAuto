@@ -8,14 +8,16 @@ use App\Services\Sales\SaleRecords;
 use App\Support\SampleData;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 
 /**
  * The billing records every Billing service reads: trusted customers, their
  * credit sales (receipts) and the payments they made.
  *
- * Frontend-first: the records are sample data. In the backend phase they
- * become the customers, sales (credit) and customer_payments tables plus a
- * payment_allocations table; keep the method names and returned shapes.
+ * Customers are the customers table (phase 3) and receipts the credit sales
+ * (tables sales and sale_items). Payments are still sample data until Billing's
+ * phase 4 (customer_payments and payment_allocations); keep the method names
+ * and returned shapes.
  * Receipts are not stored here: they are the credit sales in
  * Services/Sales/SaleRecords (same number, customer, date and total), read
  * through SaleRecords::creditSales().
@@ -28,7 +30,18 @@ use Illuminate\Support\Collection;
  */
 class Ledger
 {
+    /** The customers table, read once per request (scoped in AppServiceProvider). */
+    private ?Collection $customers = null;
+
     public function __construct(private SaleRecords $sales) {}
+
+    /**
+     * Forget what was read, after a customer is saved.
+     */
+    public function refresh(): void
+    {
+        $this->customers = null;
+    }
 
     public function today(): Carbon
     {
@@ -54,16 +67,28 @@ class Ledger
     }
 
     /**
-     * Trusted (credit) customers, in the order they were approved.
+     * Trusted (credit) customers, in the order they were added (table customers, phase 3).
      */
     public function customers(): Collection
     {
-        return SampleData::collect([
-            ['id' => 1, 'name' => 'ABC Company', 'contact_person' => 'Carlos Mendoza', 'phone' => '0917 555 0101', 'address' => 'Purok 2, Brgy. Poblacion', 'approved_by' => 'Store Owner', 'approved_on' => '2026-03-14', 'notes' => 'Fleet of delivery vans; pays by check.'],
-            ['id' => 2, 'name' => 'Rizal Trucking', 'contact_person' => 'Lito Rizal', 'phone' => '0918 555 0144', 'address' => 'National Highway, Brgy. San Roque', 'approved_by' => 'Store Owner', 'approved_on' => '2026-05-02', 'notes' => null],
-            ['id' => 3, 'name' => 'Garcia Hardware', 'contact_person' => 'Elena Garcia', 'phone' => '0927 555 0178', 'address' => 'Rizal St., Brgy. Centro', 'approved_by' => 'Store Owner', 'approved_on' => '2026-06-20', 'notes' => null],
-            ['id' => 4, 'name' => 'Santos Auto Repair', 'contact_person' => 'Ramon Santos', 'phone' => '0935 555 0112', 'address' => 'Mabini St., Brgy. Malinis', 'approved_by' => 'Store Owner', 'approved_on' => '2026-08-09', 'notes' => 'Sometimes pays ahead.'],
-            ['id' => 5, 'name' => 'Lopez Transport', 'contact_person' => 'Grace Lopez', 'phone' => '0945 555 0190', 'address' => 'Bonifacio Ave., Brgy. Bagong Silang', 'approved_by' => 'Store Owner', 'approved_on' => '2026-11-30', 'notes' => 'New account.'],
+        $this->customers ??= DB::table('customers')->orderBy('id')->get();
+        $names = DB::table('users')->pluck('name', 'id');
+
+        // Fresh objects each time: CustomerService adds its totals to them.
+        return $this->customers->map(fn ($c) => (object) [
+            'id' => (int) $c->id,
+            'name' => $c->name,
+            'contact_person' => $c->contact_person,
+            'phone' => $c->phone,
+            'address' => $c->address,
+            // Null when staff added the customer and confirmed the owner's approval.
+            'approved_by' => $c->approved_by === null ? 'the owner' : ($names[$c->approved_by] ?? 'System'),
+            'approved_on' => (string) $c->approved_on,
+            'notes' => $c->notes,
+            // The owner allowed one credit sale while on hold; the next credit sale uses it up.
+            'credit_exception' => $c->credit_exception_at !== null,
+            'credit_exception_by' => $c->credit_exception_by === null ? null : ($names[$c->credit_exception_by] ?? 'System'),
+            'credit_exception_at' => $c->credit_exception_at === null ? null : substr((string) $c->credit_exception_at, 0, 16),
         ]);
     }
 
@@ -121,7 +146,9 @@ class Ledger
     {
         $customers = $this->customers()->keyBy('id');
         $today = $asOf ? Carbon::parse($asOf) : $this->today();
-        $cutoff = $today->toDateString();
+        // Until phase 5 "today" is the sample day (Dec 7) for due dates and aging,
+        // but sales and payments saved since then still count.
+        $cutoff = $asOf ? $today->toDateString() : max($today->toDateString(), today()->toDateString());
 
         // Receipts are the credit sales in Sales: never typed here.
         $receipts = $this->sales->creditSales($cutoff)->sortBy([['date', 'asc'], ['id', 'asc']])->values()->each(function ($r) use ($customers) {
