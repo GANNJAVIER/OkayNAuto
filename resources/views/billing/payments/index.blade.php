@@ -45,7 +45,10 @@
             </x-slot:head>
             @forelse ($payments as $payment)
                 <tr>
-                    <td><a href="{{ route('billing.payments.show', $payment->id) }}">{{ $payment->reference }}</a></td>
+                    <td>
+                        <a href="{{ route('billing.payments.show', $payment->id) }}">{{ $payment->reference }}</a>
+                        @if ($payment->status === 'voided')<span class="badge text-bg-secondary ms-1">Voided</span>@endif
+                    </td>
                     <td>@date($payment->date)</td>
                     <td><a href="{{ route('billing.customers.show', $payment->customer_id) }}">{{ $payment->customer }}</a></td>
                     <td>

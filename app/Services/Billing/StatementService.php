@@ -2,9 +2,12 @@
 
 namespace App\Services\Billing;
 
+use App\Enums\AuditEvent;
+use App\Services\Admin\AuditLogService;
 use App\Support\DocumentNumber;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Statements of Account (SOA).
@@ -25,8 +28,10 @@ use Illuminate\Support\Collection;
  * Each shows the previous balance, the charges (credit sales) and payments in
  * the period, the running balance, and the receipts still unpaid at the end.
  *
- * Frontend-first: built from Ledger's sample records. Keep the method names
- * and returned shapes in the backend phase.
+ * Built from Ledger (credit sales, payments and refunds as stored, phase 4);
+ * statements themselves are not stored. An issued month-end statement can be
+ * corrected by the owner only (statement_corrections), with a reason; the
+ * correction prints on the statement.
  */
 class StatementService
 {
@@ -34,7 +39,7 @@ class StatementService
 
     public const AS_OF = 'as_of';
 
-    public function __construct(private Ledger $ledger, private CustomerService $customers) {}
+    public function __construct(private Ledger $ledger, private CustomerService $customers, private AuditLogService $audit) {}
 
     /**
      * Statement period for the request: a completed month (final) or the
@@ -121,7 +126,11 @@ class StatementService
         $balance = $statement->previous_balance;
 
         $statement->customer = $customer;
-        $statement->number = DocumentNumber::make('SOA', $customerId, 3).'-'.Carbon::parse($period['end'])->format('Ymd');
+        $statement->number = self::number($customerId, $period['end']);
+        // The owner's corrections to this issued month-end statement, oldest first.
+        $statement->corrections = $period['type'] === self::FINAL
+            ? $this->corrections($customerId, substr($period['end'], 0, 7))
+            : collect();
         $statement->due_date = Ledger::dueDate($period['end']);
         // A month-end statement is issued the day after the cutoff; an as-of one the day it is printed.
         $statement->issued_on = $period['type'] === self::FINAL
@@ -137,6 +146,52 @@ class StatementService
         $statement->aging = $this->customers->aging($open);
 
         return $statement;
+    }
+
+    /**
+     * Statement number: customer and closing day ("SOA-002-20261130").
+     */
+    public static function number(int $customerId, string $end): string
+    {
+        return DocumentNumber::make('SOA', $customerId, 3).'-'.Carbon::parse($end)->format('Ymd');
+    }
+
+    /**
+     * Owner only: records a correction to an issued month-end statement, with
+     * its reason, in statement_corrections and the audit trail. It prints on
+     * the statement, so a corrected copy can be handed to the customer.
+     */
+    public function correct(int $customerId, string $month, string $correction, string $reason): object
+    {
+        $customer = $this->customers->find($customerId);
+        $end = Carbon::parse($month.'-01')->endOfMonth()->toDateString();
+        $number = self::number($customerId, $end);
+
+        DB::transaction(function () use ($customer, $month, $number, $correction, $reason) {
+            DB::table('statement_corrections')->insert([
+                'customer_id' => $customer->id, 'month' => $month, 'statement_number' => $number,
+                'correction' => trim($correction), 'reason' => trim($reason), 'corrected_by' => auth()->id(), 'corrected_at' => now(),
+            ]);
+            $this->audit->record('Billing', AuditEvent::Updated, 'Corrected statement of account', $number,
+                $customer->name.', '.Carbon::parse($month.'-01')->format('F Y').': '.trim($correction), [], trim($reason));
+        });
+
+        return $customer;
+    }
+
+    /**
+     * Corrections to one customer's month-end statement, oldest first.
+     */
+    private function corrections(int $customerId, string $month): Collection
+    {
+        $names = DB::table('users')->pluck('name', 'id');
+
+        return DB::table('statement_corrections')->where('customer_id', $customerId)->where('month', $month)
+            ->orderBy('corrected_at')->orderBy('id')->get()
+            ->map(fn ($c) => (object) [
+                'at' => substr((string) $c->corrected_at, 0, 16), 'by' => $names[$c->corrected_by] ?? 'System',
+                'correction' => $c->correction, 'reason' => $c->reason,
+            ]);
     }
 
     /**
@@ -203,8 +258,9 @@ class StatementService
     {
         $charges = $this->ledger->receipts($date)->where('customer_id', $customerId)->sum('amount');
         $payments = $this->ledger->payments($date)->where('customer_id', $customerId)->sum('amount');
+        $refunds = $this->ledger->refunds($date)->where('customer_id', $customerId)->sum('amount');
 
-        return round($charges - $payments, 2);
+        return round($charges - $payments + $refunds, 2);
     }
 
     /**
@@ -229,6 +285,13 @@ class StatementService
             'charge' => 0.0, 'payment' => $p->amount,
         ]);
 
-        return $charges->concat($payments)->sortBy([['date', 'asc'], ['order', 'asc']])->values();
+        // An advance paid back raises the balance again, like a charge.
+        $refunds = $this->ledger->refunds($period['end'])->filter($inPeriod)->map(fn ($r) => (object) [
+            'date' => $r->date, 'order' => 2, 'reference' => 'Refund',
+            'description' => 'Advance refunded, '.mb_strtolower($r->method->label()).($r->reference_no ? " ({$r->reference_no})" : ''),
+            'charge' => $r->amount, 'payment' => 0.0,
+        ]);
+
+        return $charges->concat($payments)->concat($refunds)->sortBy([['date', 'asc'], ['order', 'asc']])->values();
     }
 }

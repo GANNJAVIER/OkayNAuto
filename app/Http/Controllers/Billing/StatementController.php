@@ -54,10 +54,10 @@ class StatementController extends Controller
             'correction.required' => 'Describe what is wrong on the statement and what it should say.',
         ], ['reason' => 'reason for the correction']);
 
-        $statement = $this->statements->forCustomer($customer, $this->statements->period(StatementService::FINAL, $data['month'], null));
+        $found = $this->statements->correct($customer, $data['month'], $data['correction'], $data['reason']);
 
-        return $this->pending('billing.statements.show', ['customer' => $customer, 'type' => StatementService::FINAL, 'month' => $data['month']])
-            ->with('success', "Correction to {$statement->customer->name}'s {$this->statements->months()[$data['month']]} statement recorded.");
+        return redirect()->route('billing.statements.show', ['customer' => $customer, 'type' => StatementService::FINAL, 'month' => $data['month']])
+            ->with('success', "Correction to {$found->name}'s {$this->statements->months()[$data['month']]} statement recorded.");
     }
 
     /**

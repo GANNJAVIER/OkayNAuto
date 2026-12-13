@@ -74,7 +74,8 @@ class ComponentRenderTest extends TestCase
     {
         $tiles = file_get_contents(resource_path('scss/components/_tiles.scss'));
         foreach (Navigation::modules() as $module) {
-            $this->assertMatchesRegularExpression("/^\s+{$module['tint']}: #/m", $tiles, "{$module['label']} tint");
+            // Keys may be quoted ("blue": #…) or not (blue: #…).
+            $this->assertMatchesRegularExpression("/^\s+\"?{$module['tint']}\"?: #/m", $tiles, "{$module['label']} tint");
         }
     }
 

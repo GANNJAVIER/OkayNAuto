@@ -8,10 +8,10 @@ use App\Services\Billing\CustomerService;
 use App\Services\Billing\PaymentService;
 use App\Support\Format;
 use App\Support\Pages;
-use App\Support\SampleData;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 class PaymentController extends Controller
@@ -44,7 +44,7 @@ class PaymentController extends Controller
     {
         $data = $request->validate([
             'customer_id' => ['required', Rule::in(array_keys($customers->options()))],
-            'date' => ['required', 'date', 'before_or_equal:'.SampleData::TODAY],
+            'date' => ['required', 'date', 'before_or_equal:today'],
             'amount' => ['required', 'numeric', 'min:0.01', 'max:10000000'],
             'method' => ['required', Rule::enum(PaymentMethod::class)],
             'reference_no' => ['nullable', 'required_unless:method,cash', 'string', 'max:40'],
@@ -55,8 +55,12 @@ class PaymentController extends Controller
             'reference_no.required_unless' => 'Enter the check number.',
         ], ['reference_no' => 'check number']);
 
-        return $this->pending('billing.payments.index')
-            ->with('success', 'Payment of '.Format::money($data['amount']).' recorded for '.$customers->options()[$data['customer_id']].'.');
+        $payment = $this->payments->record($data);
+
+        return redirect()->route('billing.payments.show', $payment->id)
+            ->with('success', "{$payment->reference}: payment of ".Format::money($payment->amount)." from {$payment->customer} recorded."
+                .($payment->allocations->isNotEmpty() ? ' Applied to '.$payment->allocations->pluck('reference')->join(', ').'.' : '')
+                .($payment->advance > 0 ? ' '.Format::money($payment->advance).' kept as an advance.' : ''));
     }
 
     public function show(int $payment): View
@@ -67,8 +71,8 @@ class PaymentController extends Controller
     }
 
     /**
-     * Correct a payment entered wrongly (amount, method or reference). The
-     * original stays in the history; the corrected payment is applied again,
+     * Correct a payment entered wrongly (amount, method or reference). What it
+     * said before stays in its history; the corrected payment is applied again,
      * oldest receipts first. Owner or senior staff (Roles: billing_payment_correct).
      */
     public function update(Request $request, int $payment): RedirectResponse
@@ -84,8 +88,11 @@ class PaymentController extends Controller
             'reference_no.required_unless' => 'Enter the check number.',
             'reason.required' => 'Say why the payment is being corrected. It is kept in the audit trail.',
         ], ['reference_no' => 'check number', 'reason' => 'reason for the correction']);
+        self::ensureOwnerApproved($request);
 
-        return $this->pending('billing.payments.show', [$record->id])
+        $this->payments->correct($record->id, $data);
+
+        return redirect()->route('billing.payments.show', $record->id)
             ->with('success', "Payment {$record->reference} corrected to ".Format::money($data['amount']).'.');
     }
 
@@ -97,9 +104,23 @@ class PaymentController extends Controller
     {
         $record = $this->payments->find($payment);
 
-        $request->validate(['reason' => ['required', 'string', 'max:255']], [], ['reason' => 'reason for voiding']);
+        $data = $request->validate(['reason' => ['required', 'string', 'max:255']], [], ['reason' => 'reason for voiding']);
+        self::ensureOwnerApproved($request);
 
-        return $this->pending('billing.payments.show', [$record->id])
+        $this->payments->void($record->id, $data['reason']);
+
+        return redirect()->route('billing.payments.show', $record->id)
             ->with('success', "Payment {$record->reference} voided.");
+    }
+
+    /**
+     * Roles at "Owner approval" for payment corrections (Roles & Permissions)
+     * confirm the owner approved it at the counter (a tick box on the form).
+     */
+    public static function ensureOwnerApproved(Request $request): void
+    {
+        if ($request->user()->needsApproval('billing_payment_correct') && ! $request->boolean('owner_approved')) {
+            throw ValidationException::withMessages(['owner_approved' => "This needs the owner's approval. Ask the owner, then tick the box."]);
+        }
     }
 }

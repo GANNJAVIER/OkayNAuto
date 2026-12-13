@@ -195,6 +195,8 @@ class UserPagesTest extends TestCase
 
         // Joel signs in with the temporary password and has to choose his own.
         $this->signOut()->post('/login', ['username' => 'joel', 'password' => 'Temp2026x'])->assertRedirect(route('account.password.edit'));
+        // Back to the owner in a fresh session (auth.session would sign out a session that switches users).
+        $this->signOut()->flushSession();
         $this->actingAs($this->user('owner'));
 
         // Unlock: only a locked account, and then the old password works again.

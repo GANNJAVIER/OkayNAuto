@@ -5,6 +5,7 @@ namespace App\Services\Billing;
 use App\Enums\BalanceStatus;
 use App\Enums\PaymentMethod;
 use App\Services\Sales\SaleRecords;
+use App\Support\DocumentNumber;
 use App\Support\SampleData;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
@@ -14,10 +15,10 @@ use Illuminate\Support\Facades\DB;
  * The billing records every Billing service reads: trusted customers, their
  * credit sales (receipts) and the payments they made.
  *
- * Customers are the customers table (phase 3) and receipts the credit sales
- * (tables sales and sale_items). Payments are still sample data until Billing's
- * phase 4 (customer_payments and payment_allocations); keep the method names
- * and returned shapes.
+ * Customers are the customers table (phase 3), receipts the credit sales
+ * (tables sales and sale_items), and payments and refunds the customer_payments
+ * and customer_refunds tables (phase 4). Which receipts a payment paid is
+ * worked out here, never stored.
  * Receipts are not stored here: they are the credit sales in
  * Services/Sales/SaleRecords (same number, customer, date and total), read
  * through SaleRecords::creditSales().
@@ -33,14 +34,23 @@ class Ledger
     /** The customers table, read once per request (scoped in AppServiceProvider). */
     private ?Collection $customers = null;
 
+    /** @var array{payments: Collection, refunds: Collection}|null payments and refunds as stored */
+    private ?array $rows = null;
+
+    /** @var array<string, array<string, Collection>> replays by cut-off day */
+    private array $ledgers = [];
+
     public function __construct(private SaleRecords $sales) {}
 
     /**
-     * Forget what was read, after a customer is saved.
+     * Forget what was read, after a customer, sale, payment or refund is saved.
      */
     public function refresh(): void
     {
         $this->customers = null;
+        $this->rows = null;
+        $this->ledgers = [];
+        $this->sales->refresh();
     }
 
     public function today(): Carbon
@@ -102,12 +112,30 @@ class Ledger
     }
 
     /**
-     * Every customer payment up to the given day (default today), newest first,
-     * with the receipts it was applied to and the advance left over.
+     * Every posted customer payment up to the given day (default today), newest
+     * first, with the receipts it paid (oldest first, including later credit
+     * sales its advance paid), the advance still unused and how much of it was
+     * refunded. Voided payments are left out: see voidedPayments().
      */
     public function payments(?string $asOf = null): Collection
     {
         return $this->ledger($asOf)['payments'];
+    }
+
+    /**
+     * Voided payments, newest first: kept in the history, counted for nothing.
+     */
+    public function voidedPayments(): Collection
+    {
+        return $this->ledger()['voided'];
+    }
+
+    /**
+     * Refunds of advances up to the given day (default today), newest first.
+     */
+    public function refunds(?string $asOf = null): Collection
+    {
+        return $this->ledger($asOf)['refunds'];
     }
 
     /**
@@ -137,18 +165,28 @@ class Ledger
     }
 
     /**
-     * Replays every payment up to $asOf in date order against the receipts
-     * that were open on that day, so the oldest-first rule always holds.
+     * Replays everything up to $asOf in date order, per customer: each credit
+     * sale (receipt) is first paid from any advance the customer has, each
+     * payment pays the open receipts oldest first and keeps what is left as an
+     * advance, and each refund pays an advance back (oldest advance first).
+     * On the same day: receipts, then payments, then refunds. Voided payments
+     * count for nothing. Read once per request and cut-off day.
      *
-     * @return array{receipts: Collection, payments: Collection}
+     * @return array{receipts: Collection, payments: Collection, voided: Collection, refunds: Collection}
      */
     private function ledger(?string $asOf = null): array
     {
-        $customers = $this->customers()->keyBy('id');
         $today = $asOf ? Carbon::parse($asOf) : $this->today();
         // Until phase 5 "today" is the sample day (Dec 7) for due dates and aging,
         // but sales and payments saved since then still count.
         $cutoff = $asOf ? $today->toDateString() : max($today->toDateString(), today()->toDateString());
+        $key = ($asOf ? 'at ' : 'now ').$cutoff;
+        if (isset($this->ledgers[$key])) {
+            return $this->ledgers[$key];
+        }
+
+        $customers = $this->customers()->keyBy('id');
+        $rows = $this->rows();
 
         // Receipts are the credit sales in Sales: never typed here.
         $receipts = $this->sales->creditSales($cutoff)->sortBy([['date', 'asc'], ['id', 'asc']])->values()->each(function ($r) use ($customers) {
@@ -158,28 +196,68 @@ class Ledger
             $r->balance = $r->amount;
         });
 
-        $payments = SampleData::collect([
-            ['id' => 30, 'reference' => 'OR-0030', 'customer_id' => 2, 'date' => '2026-09-05', 'amount' => 2400.00, 'method' => PaymentMethod::Cash, 'reference_no' => null, 'received_by' => 'Ana Reyes', 'notes' => null],
-            ['id' => 40, 'reference' => 'OR-0040', 'customer_id' => 1, 'date' => '2026-11-10', 'amount' => 5200.00, 'method' => PaymentMethod::Check, 'reference_no' => 'BPI 0041823', 'received_by' => 'Store Owner', 'notes' => null],
-            ['id' => 48, 'reference' => 'OR-0048', 'customer_id' => 1, 'date' => '2026-12-01', 'amount' => 4000.00, 'method' => PaymentMethod::Check, 'reference_no' => 'BDO 0077120', 'received_by' => 'Store Owner', 'notes' => 'Partial payment'],
-            ['id' => 52, 'reference' => 'OR-0052', 'customer_id' => 4, 'date' => '2026-12-05', 'amount' => 5000.00, 'method' => PaymentMethod::Cash, 'reference_no' => null, 'received_by' => 'Ana Reyes', 'notes' => 'Paid ahead for next orders'],
-        ])->filter(fn ($p) => $p->date <= $cutoff)->sortBy([['date', 'asc'], ['id', 'asc']])->values();
+        $all = $rows['payments']->filter(fn ($p) => $p->date <= $cutoff)->map(function ($p) use ($customers) {
+            $p = clone $p;
+            $p->customer = $customers[$p->customer_id]->name;
+            $p->advance = 0.0;   // credit left over, still unused
+            $p->refunded = 0.0;  // advance paid back to the customer
+            $p->allocations = collect();
 
-        foreach ($payments as $payment) {
-            $open = $receipts->filter(fn ($r) => $r->customer_id === $payment->customer_id && $r->date <= $payment->date && $r->balance > 0);
-            $split = self::allocate($open, $payment->amount);
+            return $p;
+        });
+        $payments = $all->where('status', 'posted')->values();
+        $refunds = $rows['refunds']->filter(fn ($r) => $r->date <= $cutoff)->map(function ($r) use ($customers) {
+            $r = clone $r;
+            $r->customer = $customers[$r->customer_id]->name;
+            $r->uncovered = 0.0; // refunded beyond the advance (never, unless a payment was corrected or voided after)
 
-            $payment->customer = $customers[$payment->customer_id]->name;
-            $payment->advance = $split['advance'];
-            $payment->allocations = collect($split['allocations'])->map(function ($a) use ($receipts) {
-                $receipt = $receipts->firstWhere('id', $a['receipt_id']);
-                $receipt->paid = round($receipt->paid + $a['amount'], 2);
-                $receipt->balance = round($receipt->amount - $receipt->paid, 2);
+            return $r;
+        })->values();
 
-                return (object) ['receipt_id' => $receipt->id, 'reference' => $receipt->reference, 'date' => $receipt->date, 'amount' => $a['amount']];
-            });
-            $payment->applied = $payment->allocations->sum('amount');
+        $events = collect()
+            ->concat($receipts->map(fn ($r) => ['date' => $r->date, 'order' => 0, 'id' => $r->id, 'item' => $r]))
+            ->concat($payments->map(fn ($p) => ['date' => $p->date, 'order' => 1, 'id' => $p->id, 'item' => $p]))
+            ->concat($refunds->map(fn ($r) => ['date' => $r->date, 'order' => 2, 'id' => $r->id, 'item' => $r]))
+            ->sortBy([['date', 'asc'], ['order', 'asc'], ['id', 'asc']]);
+
+        $apply = function (object $payment, object $receipt, float $amount) {
+            $receipt->paid = round($receipt->paid + $amount, 2);
+            $receipt->balance = round($receipt->amount - $receipt->paid, 2);
+            $payment->allocations->push((object) ['receipt_id' => $receipt->id, 'reference' => $receipt->reference, 'date' => $receipt->date, 'amount' => $amount]);
+        };
+
+        foreach ($events as $event) {
+            $item = $event['item'];
+            $credit = $payments->filter(fn ($p) => $p->customer_id === $item->customer_id && $p->advance > 0 && $p->date <= $event['date']);
+
+            if ($event['order'] === 0) {         // a credit sale: paid from the customer's advance first
+                foreach ($credit as $payment) {
+                    $used = round(min($payment->advance, $item->balance), 2);
+                    if ($used > 0) {
+                        $apply($payment, $item, $used);
+                        $payment->advance = round($payment->advance - $used, 2);
+                    }
+                }
+            } elseif ($event['order'] === 1) {   // a payment: oldest open receipts first
+                $open = $receipts->filter(fn ($r) => $r->customer_id === $item->customer_id && $r->date <= $item->date && $r->balance > 0);
+                $split = self::allocate($open, $item->amount);
+                foreach ($split['allocations'] as $a) {
+                    $apply($item, $receipts->firstWhere('id', $a['receipt_id']), $a['amount']);
+                }
+                $item->advance = $split['advance'];
+            } else {                             // a refund: pays back the oldest advance first
+                $left = $item->amount;
+                foreach ($credit as $payment) {
+                    $used = round(min($payment->advance, $left), 2);
+                    $payment->advance = round($payment->advance - $used, 2);
+                    $payment->refunded = round($payment->refunded + $used, 2);
+                    $left = round($left - $used, 2);
+                }
+                $item->uncovered = max($left, 0.0);
+            }
         }
+
+        $all->each(fn ($p) => $p->applied = round($p->allocations->sum('amount'), 2));
 
         $receipts->each(function ($r) use ($today) {
             $due = Carbon::parse($r->due_date);
@@ -192,6 +270,64 @@ class Ledger
             };
         });
 
-        return ['receipts' => $receipts, 'payments' => $payments->reverse()->values()];
+        $newestFirst = fn (Collection $rows) => $rows->sortBy([['date', 'desc'], ['id', 'desc']])->values();
+
+        return $this->ledgers[$key] = [
+            'receipts' => $receipts,
+            'payments' => $newestFirst($payments),
+            'voided' => $newestFirst($all->where('status', 'voided')),
+            'refunds' => $newestFirst($refunds),
+        ];
+    }
+
+    /**
+     * Payments (with their corrections) and refunds as stored, oldest first.
+     *
+     * @return array{payments: Collection, refunds: Collection}
+     */
+    private function rows(): array
+    {
+        if ($this->rows !== null) {
+            return $this->rows;
+        }
+
+        $names = DB::table('users')->pluck('name', 'id');
+        $name = fn ($id) => $id === null ? null : ($names[$id] ?? 'System');
+        $corrections = DB::table('customer_payment_corrections')->orderBy('corrected_at')->orderBy('id')->get()->groupBy('customer_payment_id');
+
+        $payments = DB::table('customer_payments')->orderBy('paid_on')->orderBy('id')->get()->map(fn ($p) => (object) [
+            'id' => (int) $p->id,
+            'reference' => DocumentNumber::make('OR', (int) $p->id),
+            'customer_id' => (int) $p->customer_id,
+            'date' => (string) $p->paid_on,
+            'amount' => (float) $p->amount,
+            'method' => PaymentMethod::from($p->method),
+            'reference_no' => $p->reference_no,
+            'received_by' => $name($p->received_by),
+            'recorded_at' => substr((string) $p->recorded_at, 0, 16),
+            'notes' => $p->notes,
+            'status' => $p->status,
+            'voided_at' => $p->voided_at === null ? null : substr((string) $p->voided_at, 0, 16),
+            'voided_by' => $name($p->voided_by),
+            'void_reason' => $p->void_reason,
+            'corrections' => $corrections->get($p->id, collect())->map(fn ($c) => (object) [
+                'at' => substr((string) $c->corrected_at, 0, 16), 'by' => $name($c->corrected_by), 'reason' => $c->reason,
+                'old_amount' => (float) $c->old_amount, 'old_method' => PaymentMethod::from($c->old_method), 'old_reference_no' => $c->old_reference_no,
+                'new_amount' => (float) $c->new_amount, 'new_method' => PaymentMethod::from($c->new_method), 'new_reference_no' => $c->new_reference_no,
+            ])->values(),
+        ]);
+
+        $refunds = DB::table('customer_refunds')->orderBy('refunded_on')->orderBy('id')->get()->map(fn ($r) => (object) [
+            'id' => (int) $r->id,
+            'customer_id' => (int) $r->customer_id,
+            'date' => (string) $r->refunded_on,
+            'amount' => (float) $r->amount,
+            'method' => PaymentMethod::from($r->method),
+            'reference_no' => $r->reference_no,
+            'reason' => $r->reason,
+            'refunded_by' => $name($r->refunded_by),
+        ]);
+
+        return $this->rows = ['payments' => $payments, 'refunds' => $refunds];
     }
 }

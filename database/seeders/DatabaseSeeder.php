@@ -34,6 +34,8 @@ class DatabaseSeeder extends Seeder
             PurchasingSeeder::class,
             // Phase 3: trusted customers, sales and returns.
             SalesSeeder::class,
+            // Phase 4: customer payments.
+            BillingSeeder::class,
             StockMovementSeeder::class,
         ]);
     }

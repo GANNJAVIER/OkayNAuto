@@ -83,13 +83,13 @@ class ClientRulesTest extends TestCase
             ->assertSee(route('billing.payments.void', 52), false)
             ->assertSee('id="correct-payment"', false);
 
-        $this->post('/billing/payments/52/void', [])->assertSessionHasErrors('reason');
-        $this->post('/billing/payments/52/void', ['reason' => 'Recorded twice'])->assertSessionHasNoErrors()->assertSessionHas('success');
+        $this->post('/billing/payments/48/void', [])->assertSessionHasErrors('reason');
+        $this->post('/billing/payments/48/void', ['reason' => 'Recorded twice'])->assertSessionHasNoErrors()->assertSessionHas('success', 'Payment OR-0048 voided.');
 
-        $this->put('/billing/payments/52', ['amount' => 0, 'method' => 'check'])
+        $this->put('/billing/payments/40', ['amount' => 0, 'method' => 'check'])
             ->assertSessionHasErrors(['amount', 'reference_no', 'reason']);
-        $this->put('/billing/payments/52', ['amount' => 5000, 'method' => 'cash', 'reason' => 'Amount typed wrong'])
-            ->assertSessionHasNoErrors()->assertSessionHas('success');
+        $this->put('/billing/payments/40', ['amount' => 5000, 'method' => 'cash', 'reason' => 'Amount typed wrong'])
+            ->assertSessionHasNoErrors()->assertSessionHas('success', 'Payment OR-0040 corrected to ₱5,000.00.');
 
         // "Excess payments may be credited or refunded": Santos Auto Repair paid ₱2,000.00 ahead.
         $this->withoutVite()->get('/billing/customers/4')->assertOk()->assertSee('Refund the advance');

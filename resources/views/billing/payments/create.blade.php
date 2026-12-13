@@ -38,7 +38,7 @@
             <div class="row g-3">
                 <div class="col-lg-4">
                     <x-card title="Payment" class="h-100">
-                        <x-form.input name="date" type="date" label="Date" :value="\App\Support\SampleData::TODAY" required />
+                        <x-form.input name="date" type="date" label="Date" :value="today()->toDateString()" :max="today()->toDateString()" required />
                         <x-form.input name="amount" type="number" label="Amount received" required min="0.01" step="0.01"
                             :prepend="config('okaynauto.currency.symbol')" data-payment-amount />
                         <x-form.select name="method" label="Method" required

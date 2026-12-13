@@ -148,6 +148,18 @@
             {{ collect(\App\Enums\PaymentMethod::cases())->map->label()->join(', ', ' or ') }}
             at the store. Payments are applied to the oldest unpaid receipts first; anything extra is kept as an advance or refunded on request.
         </p>
+
+        {{-- The owner's corrections to this issued statement: they print on the corrected copy. --}}
+        @if ($statement->corrections->isNotEmpty())
+            <div class="border-top mt-3 pt-3" data-statement-corrections>
+                <div class="fw-semibold mb-1">Corrections to this statement</div>
+                <ul class="small mb-0 ps-3">
+                    @foreach ($statement->corrections as $correction)
+                        <li>@date($correction->at), {{ $correction->by }}: {{ $correction->correction }} <span class="text-secondary">(Reason: {{ $correction->reason }})</span></li>
+                    @endforeach
+                </ul>
+            </div>
+        @endif
     </x-card>
 
     @if ($statement->type === 'final')

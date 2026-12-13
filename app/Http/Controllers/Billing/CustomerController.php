@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Billing;
 use App\Enums\PaymentMethod;
 use App\Http\Controllers\Controller;
 use App\Services\Billing\CustomerService;
+use App\Services\Billing\PaymentService;
 use App\Support\Format;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -85,10 +86,9 @@ class CustomerController extends Controller
     /**
      * Refund part or all of a customer's advance (money paid beyond what they
      * owed). Leaving it unrefunded keeps it as credit for later purchases.
-     * Owner or senior staff (Roles: billing_payment_correct). Saved in phase 4
-     * (Billing), with the customer payments it comes from.
+     * Owner or senior staff (Roles: billing_payment_correct).
      */
-    public function refund(Request $request, int $customer): RedirectResponse
+    public function refund(Request $request, int $customer, PaymentService $payments): RedirectResponse
     {
         $found = $this->customers->find($customer);
 
@@ -105,8 +105,11 @@ class CustomerController extends Controller
             'amount.max' => 'The refund cannot be more than the advance of '.Format::money($found->advance).'.',
             'reference_no.required_unless' => 'Enter the check number.',
         ], ['reference_no' => 'check number', 'reason' => 'reason for the refund']);
+        PaymentController::ensureOwnerApproved($request);
 
-        return $this->pending('billing.customers.show', ['customer' => $customer])
+        $payments->refund($found->id, $data);
+
+        return redirect()->route('billing.customers.show', $customer)
             ->with('success', 'Refund of '.Format::money($data['amount'])." to {$found->name} recorded.");
     }
 

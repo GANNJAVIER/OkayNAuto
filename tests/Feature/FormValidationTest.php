@@ -38,7 +38,8 @@ class FormValidationTest extends TestCase
     {
         $this->post('/billing/payments', [])->assertSessionHasErrors(['customer_id', 'date', 'amount', 'method']);
 
-        $this->post('/billing/payments', ['customer_id' => 99, 'date' => '2026-12-08', 'amount' => 0, 'method' => 'check'])
+        // A future date is refused.
+        $this->post('/billing/payments', ['customer_id' => 99, 'date' => today()->addDay()->toDateString(), 'amount' => 0, 'method' => 'check'])
             ->assertSessionHasErrors(['customer_id', 'date', 'amount', 'reference_no']);
     }
 
