@@ -7,6 +7,8 @@ use App\Enums\BalanceStatus;
 use App\Services\Admin\AuditLogService;
 use App\Services\Admin\SettingService;
 use App\Support\Format;
+use App\Support\Lock;
+use App\Support\Procedure;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -142,12 +144,9 @@ class CustomerService
         $user = auth()->user();
         $id = DB::transaction(function () use ($data, $user) {
             $this->ensureNameFree($data['name']);
-            $id = DB::table('customers')->insertGetId(self::fields($data) + [
-                'approved_on' => today()->toDateString(),
-                'approved_by' => $user?->isOwner() ? $user->id : null,
-                'added_by' => $user?->id,
-                'created_at' => now(), 'updated_at' => now(),
-            ]);
+            $id = Procedure::call('customer_add', ['actor' => $user?->id] + self::fields($data) + [
+                'approved_by' => $user?->isOwner() ? $user->id : null, 'id' => null,
+            ], 'name')->p_id;
             $this->audit->record('Billing', AuditEvent::Created, 'Added trusted customer', trim($data['name']),
                 trim($data['phone']).($user?->isOwner() ? '' : '. Owner approval confirmed by '.$user?->name.'.'), [
                     ['field' => 'Credit', 'old' => null, 'new' => 'Allowed, no credit limit'],
@@ -168,7 +167,7 @@ class CustomerService
     public function update(int $id, array $data): void
     {
         DB::transaction(function () use ($id, $data) {
-            $before = DB::table('customers')->where('id', $id)->lockForUpdate()->first() ?? abort(404);
+            $before = Lock::row('customers', $id) ?? abort(404);
             $this->ensureNameFree($data['name'], $id);
             $after = self::fields($data);
 
@@ -181,7 +180,7 @@ class CustomerService
                 return;
             }
 
-            DB::table('customers')->where('id', $id)->update($after + ['updated_at' => now()]);
+            Procedure::call('customer_change', ['actor' => auth()->id(), 'id' => $id] + $after, 'name');
             $this->audit->record('Billing', AuditEvent::Updated, 'Edited customer', $after['name'], null, $changes);
         });
         $this->ledger->refresh();
@@ -199,8 +198,8 @@ class CustomerService
         }
 
         DB::transaction(function () use ($customer) {
-            DB::table('customers')->where('id', $customer->id)->lockForUpdate()->first();
-            DB::table('customers')->where('id', $customer->id)->update(['credit_exception_at' => now(), 'credit_exception_by' => auth()->id(), 'updated_at' => now()]);
+            Lock::row('customers', $customer->id);
+            Procedure::call('customer_credit_exception_allow', ['actor' => auth()->id(), 'id' => $customer->id]);
             $this->audit->record('Billing', AuditEvent::Approved, 'Allowed credit while on hold', $customer->name,
                 'One credit sale allowed with '.Format::money($customer->overdue).' overdue.', [
                     ['field' => 'Credit', 'old' => 'On hold', 'new' => 'One credit sale allowed'],

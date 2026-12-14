@@ -5,6 +5,7 @@ namespace App\Services\Inventory;
 use App\Enums\AuditEvent;
 use App\Enums\StockStatus;
 use App\Services\Admin\AuditLogService;
+use App\Support\Procedure;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
@@ -88,7 +89,7 @@ class CategoryService
     public function create(string $name): void
     {
         DB::transaction(function () use ($name) {
-            DB::table('categories')->insert(['name' => trim($name), 'created_by' => auth()->id(), 'created_at' => now(), 'updated_at' => now()]);
+            Procedure::call('category_add', ['actor' => auth()->id(), 'name' => trim($name)], 'name');
             $this->audit->record('Inventory', AuditEvent::Created, 'Added category', trim($name));
         });
     }

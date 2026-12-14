@@ -201,7 +201,7 @@ class UserPagesTest extends TestCase
 
         // Unlock: only a locked account, and then the old password works again.
         $this->post('/admin/users/3/unlock')->assertSessionHas('error', "Joel Bautista's account is not locked.");
-        DB::table('users')->where('id', 2)->update(['status' => 'locked', 'failed_attempts' => 5, 'locked_at' => now()]);
+        $this->asFixtures(fn () => DB::table('users')->where('id', 2)->update(['status' => 'locked', 'failed_attempts' => 5, 'locked_at' => now()]));
         $this->post('/admin/users/2/unlock')->assertRedirect(route('admin.users.show', 2))
             ->assertSessionHas('success', "Maricel Dela Cruz's account unlocked. They can sign in with their current password.");
         $this->assertDatabaseHas('users', ['id' => 2, 'status' => 'active', 'failed_attempts' => 0]);

@@ -8,6 +8,7 @@ use App\Services\Admin\AuditLogService;
 use App\Services\Admin\RoleService;
 use App\Services\Admin\SettingService;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
@@ -183,9 +184,13 @@ class AdminPagesTest extends TestCase
 
     public function test_backups_page(): void
     {
+        // Failures of the last 7 days are announced at the top.
+        $this->asFixtures(fn () => DB::table('backups')->insert(['file_name' => 'backup-recent.dump', 'type' => 'automatic',
+            'status' => 'failed', 'error' => 'Backup drive D: was not connected.', 'started_at' => now()->subDay()]));
+
         $this->get('/admin/backups')->assertOk()
             ->assertSeeInOrder(['failed:', 'Backup drive D: was not connected.'], false)
-            ->assertSeeInOrder(['Last good backup', 'Dec 06, 7:00 PM', 'Next automatic backup', 'Dec 07, 7:00 PM'])
+            ->assertSeeInOrder(['Last good backup', 'Dec 06, 7:00 PM', 'Next automatic backup', now()->format('M d').', 7:00 PM'])
             ->assertSeeInOrder(['backup-20261206-1900.dump', 'Newest', 'backup-20261205-1900.dump'])
             ->assertSee('Not enough disk space')
             ->assertSee('Safety copy')
@@ -198,27 +203,25 @@ class AdminPagesTest extends TestCase
 
     public function test_back_up_now_and_schedule(): void
     {
+        // Making real backups and saving the schedule: BackupRestoreTest.
         $this->post('/admin/backups', ['note' => str_repeat('x', 201)])->assertSessionHasErrors(['note']);
-        $this->post('/admin/backups', ['note' => 'Before year-end count'])
-            ->assertRedirect(route('admin.backups.index'))->assertSessionHas('success');
 
         $this->put('/admin/backups/schedule', ['enabled' => '1', 'time' => '25:00', 'keep' => 1, 'location' => '', 'copy_to_usb' => '1'])
             ->assertSessionHasErrors(['time', 'keep', 'location', 'usb_location']);
-        $this->put('/admin/backups/schedule', ['enabled' => '0', 'location' => 'D:\\Backups', 'copy_to_usb' => '0'])
-            ->assertSessionHasNoErrors()->assertSessionHas('success', 'Backup schedule saved.');
     }
 
     public function test_restore_needs_the_word_and_a_reason(): void
     {
         $this->post('/admin/backups/10/restore', ['confirmation' => 'restore'])
             ->assertSessionHasErrors(['confirmation' => 'Type RESTORE in capital letters to confirm the restore.', 'reason']);
+        // The sample backups are history rows only: their files do not exist.
         $this->post('/admin/backups/10/restore', ['confirmation' => 'RESTORE', 'reason' => 'Wrong prices imported'])
-            ->assertRedirect(route('admin.backups.index'))->assertSessionHas('success');
+            ->assertSessionHasErrors(['form']);
 
         // Failed backups cannot be restored or downloaded.
         $this->post('/admin/backups/6/restore', ['confirmation' => 'RESTORE', 'reason' => 'x'])->assertSessionHas('error');
         $this->get('/admin/backups/6/download')->assertSessionHas('error');
-        $this->get('/admin/backups/10/download')->assertSessionHas('info');
+        $this->get('/admin/backups/10/download')->assertSessionHas('error');
         $this->post('/admin/backups/99/restore')->assertNotFound();
     }
 
@@ -229,11 +232,11 @@ class AdminPagesTest extends TestCase
             'upload_confirmation' => 'RESTORE',
         ])->assertSessionHasErrors(['backup_file', 'upload_reason']);
 
+        // A file named .dump that is not a backup is refused before anything changes.
         $this->post('/admin/backups/upload', [
             'backup_file' => UploadedFile::fake()->create('backup-20261206-1900.dump', 2048),
             'upload_confirmation' => 'RESTORE', 'upload_reason' => 'Server disk replaced',
-        ])->assertRedirect(route('admin.backups.index'))
-            ->assertSessionHas('success', 'Restoring backup-20261206-1900.dump. A safety copy of the current data is made first.');
+        ])->assertSessionHasErrors(['backup_file' => 'This is not an OkayNAuto backup file (made by Back up now or the daily backup).']);
     }
 
     public function test_newest_good_backup_cannot_be_deleted(): void

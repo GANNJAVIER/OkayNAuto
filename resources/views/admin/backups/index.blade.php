@@ -5,7 +5,7 @@
 @php
     $phrase = \App\Services\Admin\BackupService::RESTORE_PHRASE;
     $completed = $backups->where('status', \App\Enums\BackupStatus::Completed);
-    $freePercent = round($storage['free_mb'] / $storage['total_mb'] * 100);
+    $freePercent = $storage['total_mb'] ? round($storage['free_mb'] / $storage['total_mb'] * 100) : null;
 @endphp
 
 @section('content')
@@ -49,8 +49,9 @@
                 <x-stat-card label="Backups kept" :value="$completed->count()" icon="archive" variant="info" :hint="'The newest '.$schedule->keep.' are kept'" />
             </div>
             <div class="col-sm-6 col-xl-3">
-                <x-stat-card label="Free space on drive" :value="number_format($storage['free_mb'] / 1024, 1).' GB'" icon="hdd"
-                    :variant="$freePercent < 10 ? 'danger' : 'secondary'" :hint="$freePercent.'% free · backups use '.$storage['used_mb'].' MB'" />
+                <x-stat-card label="Free space on drive" :value="$freePercent === null ? 'Not found' : number_format($storage['free_mb'] / 1024, 1).' GB'" icon="hdd"
+                    :variant="$freePercent === null || $freePercent < 10 ? 'danger' : 'secondary'"
+                    :hint="$freePercent === null ? 'The backup folder\'s drive is not connected' : $freePercent.'% free · backups use '.$storage['used_mb'].' MB'" />
             </div>
         </div>
 
@@ -94,7 +95,7 @@
                                                     <button type="button" class="dropdown-item"
                                                         data-confirm-action="{{ route('admin.backups.restore', $backup->id) }}"
                                                         data-confirm-title="Restore {{ $backup->file }}?"
-                                                        data-confirm-message="Everything recorded after {{ \App\Support\Format::date($backup->created_at, 'M d, Y g:i A') }} (sales, payments, stock changes, new users) will be replaced by this backup. A safety copy of the current data is made first, and everyone is signed out until the restore finishes."
+                                                        data-confirm-message="Everything recorded after {{ \App\Support\Format::date($backup->created_at, 'M d, Y g:i A') }} (sales, payments, stock changes, new users) will be replaced by this backup. A safety copy of the current data is made first. Other users' screens wait until the restore finishes."
                                                         data-confirm-button="Restore backup" data-confirm-variant="danger" data-confirm-reason data-confirm-phrase="{{ $phrase }}">
                                                         <i class="bi bi-arrow-counterclockwise me-2"></i>Restore…
                                                     </button>
@@ -206,7 +207,7 @@
         <form method="POST" action="{{ route('admin.backups.store') }}" id="backup-now-form" novalidate>
             @csrf
             <input type="hidden" name="_modal" value="backup-now">
-            <p>A full copy of the database is saved to <span class="font-monospace small">{{ $schedule->location }}</span>. It takes about a minute; staff can keep working.</p>
+            <p>A full copy of the database is saved to <span class="font-monospace small">{{ $schedule->location }}</span>. It takes under a minute; staff can keep working.</p>
             <x-form.input name="note" id="backup-note" label="Note" maxlength="200" placeholder="Optional, e.g. Before the year-end count" />
         </form>
         <x-slot:footer>
@@ -221,10 +222,10 @@
             <input type="hidden" name="_modal" value="restore-upload">
             <div class="alert alert-danger small d-flex gap-2">
                 <i class="bi bi-exclamation-triangle"></i>
-                <div>All current data is replaced by the file's data. A safety copy is made first, and everyone is signed out until the restore finishes.</div>
+                <div>All current data is replaced by the file's data. A safety copy is made first. Other users' screens wait until the restore finishes.</div>
             </div>
-            <x-form.input name="backup_file" id="restore-file" label="Backup file" type="file" accept=".dump,.backup,.sql" required
-                :help="'An OkayNAuto backup (.dump, .backup or .sql), up to '.\App\Services\Admin\BackupService::MAX_UPLOAD_MB.' MB. For example, a copy from the USB drive.'" />
+            <x-form.input name="backup_file" id="restore-file" label="Backup file" type="file" accept=".dump,.backup" required
+                :help="'An OkayNAuto backup (.dump or .backup), up to '.\App\Services\Admin\BackupService::MAX_UPLOAD_MB.' MB. For example, a copy from the USB drive.'" />
             <x-form.textarea name="upload_reason" id="restore-reason" label="Reason" rows="2" required placeholder="Why is the data being restored? It is kept in the audit trail." />
             <x-form.input name="upload_confirmation" id="restore-phrase" :label="'Type '.$phrase.' to confirm'" required autocomplete="off" spellcheck="false" :placeholder="$phrase" />
         </form>

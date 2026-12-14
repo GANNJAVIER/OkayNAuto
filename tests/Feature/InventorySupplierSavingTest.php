@@ -84,7 +84,7 @@ class InventorySupplierSavingTest extends TestCase
             ->assertSessionHasErrors(['sku' => 'Another product already uses this SKU.']);
 
         $this->expectException(QueryException::class);
-        DB::table('products')->insert(['sku' => 'Oil-1040-1L', 'name' => 'Copy', 'category_id' => 1, 'unit' => 'bottle', 'cost' => 1, 'markup' => 25, 'stock' => 0]);
+        $this->asFixtures(fn () => DB::table('products')->insert(['sku' => 'Oil-1040-1L', 'name' => 'Copy', 'category_id' => 1, 'unit' => 'bottle', 'cost' => 1, 'markup' => 25, 'stock' => 0]));
     }
 
     public function test_only_the_owner_adds_or_edits_products(): void
@@ -135,7 +135,7 @@ class InventorySupplierSavingTest extends TestCase
 
         // Even past the form, the database refuses it.
         $this->expectException(QueryException::class);
-        DB::table('products')->where('id', 5)->update(['stock' => -1]);
+        $this->asFixtures(fn () => DB::table('products')->where('id', 5)->update(['stock' => -1]));
     }
 
     public function test_cashier_cannot_adjust_stock(): void

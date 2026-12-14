@@ -6,6 +6,7 @@ use App\Enums\AuditEvent;
 use App\Enums\PermissionLevel;
 use App\Enums\Role;
 use App\Enums\UserStatus;
+use App\Support\Procedure;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
@@ -170,10 +171,7 @@ class RoleService
                 if ($new === $old) {
                     continue;
                 }
-                DB::table('role_permissions')->updateOrInsert(
-                    ['role' => $role->value, 'permission' => $key],
-                    ['level' => $new->value, 'updated_by' => auth()->id(), 'updated_at' => now()],
-                );
+                Procedure::call('role_permission_save', ['actor' => auth()->id(), 'role' => $role, 'permission' => $key, 'level' => $new]);
                 $changes[] = ['field' => $permission['action'], 'old' => $old->label(), 'new' => $new->label()];
             }
 

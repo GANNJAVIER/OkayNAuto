@@ -4,6 +4,7 @@ namespace App\Services\Admin;
 
 use App\Enums\AuditEvent;
 use App\Enums\Role;
+use App\Support\Procedure;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -19,7 +20,8 @@ class AuditLogService
 {
     /**
      * Adds one entry. The user is whoever is signed in (null: done by the
-     * system), and the IP address and device come from the current request.
+     * system; $bySystem for work the system does on its own, such as the daily
+     * backup), and the IP address and device come from the current request.
      *
      * @param  array<int, array{field: string, old: ?string, new: ?string}>  $changes
      */
@@ -32,18 +34,18 @@ class AuditLogService
         array $changes = [],
         ?string $reason = null,
         ?int $userId = null,
+        bool $bySystem = false,
     ): void {
         $request = app()->runningInConsole() && ! app()->runningUnitTests() ? null : request();
 
-        DB::table('audit_logs')->insert([
-            'at' => now(),
-            'user_id' => $userId ?? auth()->id(),
+        Procedure::call('audit_log_add', [
+            'user_id' => $bySystem ? null : ($userId ?? auth()->id()),
             'module' => $module,
-            'event' => $event->value,
+            'event' => $event,
             'action' => mb_substr($action, 0, 120),
             'reference' => $reference === null ? null : mb_substr($reference, 0, 80),
             'description' => $description,
-            'changes' => $changes ? json_encode(array_values($changes)) : null,
+            'changes' => $changes ? array_values($changes) : null,
             'reason' => $reason === null ? null : mb_substr($reason, 0, 500),
             'ip' => $request?->ip(),
             'device' => $request ? self::device($request->userAgent()) : 'Store server',

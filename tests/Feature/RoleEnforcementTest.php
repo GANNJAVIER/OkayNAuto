@@ -179,7 +179,7 @@ class RoleEnforcementTest extends TestCase
     public function test_owner_only_permissions_stay_with_the_owner(): void
     {
         // Even a stored level cannot give an owner-only permission to another role.
-        DB::table('role_permissions')->where('role', 'inventory_billing')->where('permission', 'reports_profit')->update(['level' => 'allowed']);
+        $this->asFixtures(fn () => DB::table('role_permissions')->where('role', 'inventory_billing')->where('permission', 'reports_profit')->update(['level' => 'allowed']));
         $this->assertSame(PermissionLevel::None, app(RoleService::class)->level(Role::InventoryBilling, 'reports_profit'));
         $this->actingAs($this->user('ana.reyes'))->withoutVite()->get('/reports/sales')->assertOk()->assertDontSee('Gross profit');
     }
@@ -187,7 +187,7 @@ class RoleEnforcementTest extends TestCase
     public function test_a_deactivated_or_locked_account_is_signed_out_on_its_next_click(): void
     {
         $this->actingAs($this->user('maricel'))->withoutVite()->get('/sales')->assertOk();
-        DB::table('users')->where('username', 'maricel')->update(['status' => 'inactive']);
+        $this->asFixtures(fn () => DB::table('users')->where('username', 'maricel')->update(['status' => 'inactive']));
 
         $this->actingAs($this->user('maricel'))->get('/sales')->assertRedirect(route('login'))
             ->assertSessionHasErrors(['username' => 'Your account was deactivated. Ask the owner if you need access.']);

@@ -155,7 +155,7 @@ class PurchasingSavingTest extends TestCase
         $this->receiveOn62(['invoice' => 'INV-A-1207'])->assertSessionHasNoErrors();
 
         $this->expectException(QueryException::class);
-        DB::table('supplier_invoices')->insert(['delivery_id' => 31, 'supplier_id' => 2, 'invoice' => 'inv-b-8900', 'invoice_date' => '2026-12-07', 'amount' => 1]);
+        $this->asFixtures(fn () => DB::table('supplier_invoices')->insert(['delivery_id' => 31, 'supplier_id' => 2, 'invoice' => 'inv-b-8900', 'invoice_date' => '2026-12-07', 'amount' => 1]));
     }
 
     public function test_received_order_takes_no_more_deliveries(): void
@@ -252,6 +252,6 @@ class PurchasingSavingTest extends TestCase
         $this->get('/suppliers/payables/2')->assertSee('Check bounced')->assertSeeInOrder(['Balance', '₱42,750.00']);
 
         $this->expectException(QueryException::class);
-        DB::table('supplier_payments')->insert(['supplier_invoice_id' => 1, 'paid_on' => '2026-12-07', 'amount' => 0, 'method' => 'check', 'reference' => 'X', 'recorded_by' => 1, 'recorded_at' => now()]);
+        $this->asFixtures(fn () => DB::table('supplier_payments')->insert(['supplier_invoice_id' => 1, 'paid_on' => '2026-12-07', 'amount' => 0, 'method' => 'check', 'reference' => 'X', 'recorded_by' => 1, 'recorded_at' => now()]));
     }
 }

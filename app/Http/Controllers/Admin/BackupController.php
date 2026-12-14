@@ -3,21 +3,21 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Enums\BackupStatus;
+use App\Enums\BackupType;
 use App\Http\Controllers\Controller;
 use App\Services\Admin\BackupService;
-use App\Support\SampleData;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Carbon;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 /**
  * Database backups: back up now, schedule, download, restore (from a listed
  * backup or an uploaded file) and delete old backups.
  *
- * Phase 1: every action validates and checks its rules, then answers with
- * pending(). A restore always asks for the word RESTORE and a reason.
- * The page accepts ?preview=empty|error.
+ * Backups are pg_dump files and restores run pg_restore (BackupService). A
+ * restore always asks for the word RESTORE and a reason, and makes a safety
+ * copy of the current data first. The page accepts ?preview=empty|error.
  */
 class BackupController extends Controller
 {
@@ -27,7 +27,7 @@ class BackupController extends Controller
     {
         $preview = $request->query('preview');
         $all = $this->backups->backups();
-        $weekStart = Carbon::parse(SampleData::TODAY)->subDays(6)->toDateString();
+        $weekStart = today()->subDays(6)->toDateString();
 
         return view('admin.backups.index', [
             'backups' => $preview === 'empty' ? collect() : $all,
@@ -45,15 +45,17 @@ class BackupController extends Controller
 
     public function store(Request $request): RedirectResponse
     {
-        $request->validate(['note' => ['nullable', 'string', 'max:200']]);
+        $data = $request->validate(['note' => ['nullable', 'string', 'max:200']]);
+        $backup = $this->backups->backUp(BackupType::Manual, $data['note'] ?? null);
 
-        return $this->pending('admin.backups.index')
-            ->with('success', 'Backup started. It takes about a minute and will appear in the list when it is done.');
+        return $backup->status === BackupStatus::Failed
+            ? to_route('admin.backups.index')->with('error', "The backup failed: {$backup->error}")
+            : to_route('admin.backups.index')->with('success', "Backed up to {$backup->file} ({$backup->size_mb} MB).");
     }
 
     public function updateSchedule(Request $request): RedirectResponse
     {
-        $request->validate([
+        $data = $request->validate([
             'enabled' => ['boolean'],
             'time' => ['required_if:enabled,1', 'nullable', 'date_format:H:i'],
             'keep' => ['required_if:enabled,1', 'nullable', 'integer', 'between:3,90'],
@@ -66,18 +68,27 @@ class BackupController extends Controller
             'usb_location.required_if' => 'Enter the USB drive folder, or turn off the USB copy.',
         ], ['keep' => 'backups to keep', 'location' => 'backup folder', 'usb_location' => 'USB folder']);
 
-        return $this->pending('admin.backups.index')->with('success', 'Backup schedule saved.');
+        $this->backups->saveSchedule([
+            'enabled' => $request->boolean('enabled'), 'time' => $data['time'] ?? null,
+            'keep' => isset($data['keep']) ? (int) $data['keep'] : null, 'location' => $data['location'],
+            'copy_to_usb' => $request->boolean('copy_to_usb'), 'usb_location' => $data['usb_location'] ?? null,
+        ]);
+
+        return to_route('admin.backups.index')->with('success', 'Backup schedule saved.');
     }
 
-    public function download(int $backup): RedirectResponse
+    public function download(int $backup): RedirectResponse|BinaryFileResponse
     {
         $record = $this->findOrFail($backup);
 
         if ($record->status === BackupStatus::Failed) {
             return back()->with('error', "{$record->file} failed, so there is no file to download.");
         }
+        if (! is_file($record->path)) {
+            return back()->with('error', "{$record->file} is no longer in {$record->folder}.");
+        }
 
-        return $this->pending('admin.backups.index');
+        return response()->download($record->path, $record->file, ['Content-Type' => 'application/octet-stream']);
     }
 
     public function restore(Request $request, int $backup): RedirectResponse
@@ -88,24 +99,22 @@ class BackupController extends Controller
             return back()->with('error', "{$record->file} failed and cannot be restored.");
         }
 
-        $request->validate($this->restoreRules('confirmation', 'reason'), $this->restoreMessages('confirmation'));
+        $data = $request->validate($this->restoreRules('confirmation', 'reason'), $this->restoreMessages('confirmation'));
 
-        return $this->pending('admin.backups.index')
-            ->with('success', "Restoring {$record->file}. A safety copy of the current data is made first, and everyone is signed out until it finishes.");
+        return $this->restored($this->backups->restore($record->id, $data['reason']));
     }
 
     public function upload(Request $request): RedirectResponse
     {
-        $request->validate([
-            'backup_file' => ['required', 'file', 'extensions:dump,backup,sql', 'max:'.(BackupService::MAX_UPLOAD_MB * 1024)],
+        $data = $request->validate([
+            'backup_file' => ['required', 'file', 'extensions:dump,backup', 'max:'.(BackupService::MAX_UPLOAD_MB * 1024)],
             ...$this->restoreRules('upload_confirmation', 'upload_reason'),
         ], [
-            'backup_file.extensions' => 'Choose an OkayNAuto backup file (.dump, .backup or .sql).',
+            'backup_file.extensions' => 'Choose an OkayNAuto backup file (.dump or .backup).',
             ...$this->restoreMessages('upload_confirmation'),
         ], ['backup_file' => 'backup file', 'upload_reason' => 'reason']);
 
-        return $this->pending('admin.backups.index')
-            ->with('success', "Restoring {$request->file('backup_file')->getClientOriginalName()}. A safety copy of the current data is made first.");
+        return $this->restored($this->backups->restoreUpload($request->file('backup_file'), $data['upload_reason']));
     }
 
     public function destroy(int $backup): RedirectResponse
@@ -115,8 +124,16 @@ class BackupController extends Controller
         if ($record->is_latest) {
             return back()->with('error', "{$record->file} is the newest good backup and cannot be deleted.");
         }
+        $this->backups->delete($record->id);
 
-        return $this->pending('admin.backups.index')->with('success', "{$record->file} deleted.");
+        return to_route('admin.backups.index')->with('success', "{$record->file} deleted.");
+    }
+
+    private function restored(object $restore): RedirectResponse
+    {
+        return $restore->status === BackupStatus::Failed
+            ? to_route('admin.backups.index')->with('error', "The restore of {$restore->file} failed and nothing was changed: {$restore->error}")
+            : to_route('admin.backups.index')->with('success', "Restored {$restore->file}. The data from before the restore is kept in {$restore->safety}.");
     }
 
     private function findOrFail(int $id): object

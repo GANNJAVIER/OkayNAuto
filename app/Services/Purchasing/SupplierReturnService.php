@@ -11,6 +11,8 @@ use App\Services\Inventory\StockLedger;
 use App\Services\Suppliers\SupplierService;
 use App\Support\DocumentNumber;
 use App\Support\Format;
+use App\Support\Lock;
+use App\Support\Procedure;
 use App\Support\SampleData;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -139,15 +141,14 @@ class SupplierReturnService
 
             $number = DocumentNumber::next('SRN');
             $id = DocumentNumber::id($number);
-            DB::table('supplier_returns')->insert([
-                'id' => $id, 'delivery_id' => $deliveryId, 'returned_at' => now(), 'returned_by' => auth()->id(),
-                'resolution' => $resolution, 'reason' => trim($reason),
-            ]);
+            Procedure::call('supplier_return_add', [
+                'actor' => auth()->id(), 'id' => $id, 'delivery_id' => $deliveryId, 'resolution' => $resolution, 'reason' => trim($reason),
+                'lines' => $items->map(fn ($quantity, $productId) => [
+                    'product_id' => (int) $productId, 'quantity' => $quantity, 'unit_cost' => (float) $lines[$productId]->unit_cost,
+                ])->values()->all(),
+            ], 'items');
             foreach ($items as $productId => $quantity) {
                 $cost = (float) $lines[$productId]->unit_cost;
-                DB::table('supplier_return_lines')->insert([
-                    'supplier_return_id' => $id, 'product_id' => (int) $productId, 'quantity' => $quantity, 'unit_cost' => $cost,
-                ]);
                 StockLedger::post((int) $productId, MovementType::StockOut, 'Supplier return', $number, -$quantity, trim($reason), $cost, "items.$productId");
             }
 
@@ -171,13 +172,13 @@ class SupplierReturnService
     public function markReplaced(int $id): object
     {
         DB::transaction(function () use ($id) {
-            DB::table('supplier_returns')->where('id', $id)->lockForUpdate()->first() ?? abort(404);
+            Lock::row('supplier_returns', $id) ?? abort(404);
             $return = $this->find($id);
             if ($return->status !== SupplierReturnStatus::AwaitingReplacement) {
                 throw ValidationException::withMessages(['return' => "{$return->number} is not waiting for a replacement."]);
             }
 
-            DB::table('supplier_returns')->where('id', $id)->update(['replaced_at' => now(), 'replaced_by' => auth()->id()]);
+            Procedure::call('supplier_return_replaced', ['actor' => auth()->id(), 'id' => $id], 'return');
             StockLedger::lock($return->lines->pluck('product_id')->all());
             foreach ($return->lines as $line) {
                 StockLedger::post($line->product_id, MovementType::StockIn, 'Supplier replacement', $return->number, $line->quantity,

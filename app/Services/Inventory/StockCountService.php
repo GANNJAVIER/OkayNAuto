@@ -7,6 +7,7 @@ use App\Enums\CountStatus;
 use App\Enums\MovementType;
 use App\Services\Admin\AuditLogService;
 use App\Support\DocumentNumber;
+use App\Support\Procedure;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
@@ -75,21 +76,17 @@ class StockCountService
             $stock = StockLedger::lock($sheet->pluck('id')->all());
             $reference = DocumentNumber::next('PC');
             $id = DocumentNumber::id($reference);
-            $now = now();
 
-            DB::table('stock_counts')->insert([
-                'id' => $id, 'date' => $now->toDateString(), 'scope' => $category ?? 'All products', 'counted_by' => auth()->id(),
-                'status' => ($complete ? CountStatus::Completed : CountStatus::InProgress)->value,
-                'started_at' => $now, 'completed_at' => $complete ? $now : null, 'notes' => $notes,
-            ]);
+            Procedure::call('stock_count_add', [
+                'actor' => auth()->id(), 'id' => $id, 'scope' => $category ?? 'All products', 'complete' => $complete, 'notes' => $notes,
+                'lines' => $sheet->map(fn ($product) => [
+                    'product_id' => $product->id, 'recorded' => $stock[$product->id], 'counted' => $counted[$product->id] ?? null, 'unit_cost' => $product->cost,
+                ])->values()->all(),
+            ], 'counted');
 
             $variances = 0;
             foreach ($sheet as $product) {
                 $qty = $counted[$product->id] ?? null;
-                DB::table('stock_count_lines')->insert([
-                    'stock_count_id' => $id, 'product_id' => $product->id, 'recorded' => $stock[$product->id],
-                    'counted' => $qty, 'unit_cost' => $product->cost,
-                ]);
                 if ($complete && $qty !== null && $qty !== $stock[$product->id]) {
                     StockLedger::post($product->id, MovementType::Adjustment, 'Physical count', $reference, $qty - $stock[$product->id], 'Count variance');
                     $variances++;

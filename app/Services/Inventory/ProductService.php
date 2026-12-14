@@ -9,6 +9,8 @@ use App\Services\Admin\AuditLogService;
 use App\Services\Admin\UserService;
 use App\Support\DocumentNumber;
 use App\Support\Format;
+use App\Support\Lock;
+use App\Support\Procedure;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -110,13 +112,11 @@ class ProductService
         $id = DB::transaction(function () use ($data) {
             $cost = round((float) $data['cost'], 2);
             $markup = (int) $data['markup'];
-            $id = DB::table('products')->insertGetId([
-                'sku' => trim($data['sku']), 'name' => trim($data['name']), 'category_id' => $this->categoryId($data['category']),
-                'brand' => $data['brand'] ?? null, 'unit' => trim($data['unit']), 'cost' => $cost, 'markup' => $markup, 'stock' => 0,
-                'created_by' => auth()->id(), 'updated_by' => auth()->id(), 'created_at' => now(), 'updated_at' => now(),
-            ]);
-            $this->saveConversions($id, $data['conversions'] ?? []);
-            $this->addPrice($id, 'Product added', null, $cost, $markup);
+            $id = Procedure::call('product_add', [
+                'actor' => auth()->id(), 'sku' => trim($data['sku']), 'name' => trim($data['name']), 'category_id' => $this->categoryId($data['category']),
+                'brand' => $data['brand'] ?? null, 'unit' => trim($data['unit']), 'cost' => $cost, 'markup' => $markup,
+                'price' => self::priceFor($cost, $markup), 'conversions' => self::conversions($data['conversions'] ?? []), 'id' => null,
+            ])->p_id;
 
             $stock = (int) $data['stock'];
             if ($stock > 0) {
@@ -146,7 +146,7 @@ class ProductService
     public function update(int $id, array $data): void
     {
         DB::transaction(function () use ($id, $data) {
-            DB::table('products')->where('id', $id)->lockForUpdate()->first() ?? abort(404);
+            Lock::row('products', $id) ?? abort(404);
             $old = $this->find($id);
             $cost = round((float) $data['cost'], 2);
             $markup = (int) $data['markup'];
@@ -166,20 +166,22 @@ class ProductService
             $changes = collect($fields)->filter(fn ($pair) => (string) $pair[0] !== (string) $pair[1])
                 ->map(fn ($pair, $field) => ['field' => $field, 'old' => $pair[0], 'new' => $pair[1]])->values()->all();
 
-            DB::table('products')->where('id', $id)->update([
-                'sku' => trim($data['sku']), 'name' => trim($data['name']), 'category_id' => $this->categoryId($data['category']),
-                'brand' => $data['brand'] ?? null, 'unit' => trim($data['unit']), 'cost' => $cost, 'markup' => $markup,
-                'updated_by' => auth()->id(), 'updated_at' => now(),
-            ]);
-            DB::table('product_conversions')->where('product_id', $id)->delete();
-            $this->saveConversions($id, $data['conversions'] ?? []);
-
             $costChanged = $cost != $old->cost;
             $markupChanged = $markup !== $old->markup;
-            if ($costChanged || $markupChanged) {
-                $change = $costChanged && $markupChanged ? 'Cost and markup changed' : ($costChanged ? 'Cost changed' : 'Markup changed');
-                $this->addPrice($id, $change, 'Edited on the product page', $cost, $markup);
-            }
+            Procedure::call('product_change', [
+                'actor' => auth()->id(), 'id' => $id, 'sku' => trim($data['sku']), 'name' => trim($data['name']),
+                'category_id' => $this->categoryId($data['category']), 'brand' => $data['brand'] ?? null, 'unit' => trim($data['unit']),
+                'cost' => $cost, 'markup' => $markup, 'price' => self::priceFor($cost, $markup),
+                'conversions' => self::conversions($data['conversions'] ?? []),
+                // A new cost or markup adds a price-history entry.
+                'price_change' => match (true) {
+                    $costChanged && $markupChanged => 'Cost and markup changed',
+                    $costChanged => 'Cost changed',
+                    $markupChanged => 'Markup changed',
+                    default => null,
+                },
+                'price_note' => 'Edited on the product page',
+            ]);
 
             if ($changes) {
                 $this->audit->record('Inventory', AuditEvent::Updated, 'Updated product', trim($data['sku']), trim($data['name']), $changes);
@@ -191,21 +193,20 @@ class ProductService
     /**
      * A delivery at a new cost: the product's cost becomes the delivered cost
      * (markup kept, so the selling price follows) and the price history gets an
-     * entry. Call inside the caller's transaction, with the product locked.
+     * entry. Call inside the caller's transaction, with the product locked,
+     * after the delivery is saved (the procedure checks the delivery's cost).
      *
      * @return float the old cost
      */
-    public function changeCost(int $id, float $cost, string $note): float
+    public function changeCost(int $id, float $cost, string $note, int $deliveryId): float
     {
         $row = DB::table('products')->where('id', $id)->first(['cost', 'markup']) ?? abort(404);
-        $old = (float) $row->cost;
         $cost = round($cost, 2);
-
-        if (abs($old - $cost) >= 0.005) {
-            DB::table('products')->where('id', $id)->update(['cost' => $cost, 'updated_by' => auth()->id(), 'updated_at' => now()]);
-            $this->addPrice($id, 'Cost changed', $note, $cost, (int) $row->markup);
-            $this->all = null;
-        }
+        $old = (float) Procedure::call('product_delivered_cost', [
+            'actor' => auth()->id(), 'delivery_id' => $deliveryId, 'product_id' => $id, 'cost' => $cost,
+            'price' => self::priceFor($cost, (int) $row->markup), 'note' => $note, 'old_cost' => null,
+        ])->p_old_cost;
+        $this->all = null;
 
         return $old;
     }
@@ -314,22 +315,13 @@ class ProductService
     }
 
     /**
+     * The form's packs as the procedures take them, in order.
+     *
      * @param  array<int, array{unit: string, quantity: int|string}>  $rows
+     * @return array<int, array{unit: string, quantity: int}>
      */
-    private function saveConversions(int $productId, array $rows): void
+    private static function conversions(array $rows): array
     {
-        foreach (array_values($rows) as $row) {
-            DB::table('product_conversions')->insert([
-                'product_id' => $productId, 'unit' => trim($row['unit']), 'quantity' => (int) $row['quantity'],
-            ]);
-        }
-    }
-
-    private function addPrice(int $productId, string $change, ?string $note, float $cost, int $markup): void
-    {
-        DB::table('product_prices')->insert([
-            'product_id' => $productId, 'at' => now(), 'change' => $change, 'note' => $note,
-            'cost' => $cost, 'markup' => $markup, 'price' => self::priceFor($cost, $markup), 'user_id' => auth()->id(),
-        ]);
+        return array_map(fn ($row) => ['unit' => trim($row['unit']), 'quantity' => (int) $row['quantity']], array_values($rows));
     }
 }

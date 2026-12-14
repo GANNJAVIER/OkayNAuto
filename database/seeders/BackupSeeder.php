@@ -2,14 +2,15 @@
 
 namespace Database\Seeders;
 
+use App\Services\Admin\BackupService;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
 /**
  * Phase 5 sample records: the backup history, the one restore and the daily
- * schedule the Backup & Restore screen was built with. The files themselves
- * are not created: they are only history rows until backups run for real.
+ * schedule the Backup & Restore screen was built with. Their files do not
+ * exist, so they cannot be downloaded or restored; Back up now makes real ones.
  */
 class BackupSeeder extends Seeder
 {
@@ -57,7 +58,8 @@ class BackupSeeder extends Seeder
 
         DB::table('backup_schedule')->insert([
             'id' => 1, 'enabled' => true, 'run_at' => '19:00', 'keep' => 14,
-            'location' => 'D:\\OkayNAuto\\Backups', 'copy_to_usb' => true, 'usb_location' => 'E:\\OkayNAuto',
+            // A folder on this computer, so Back up now works at once; the store sets its backup drive in the schedule.
+            'location' => BackupService::defaultFolder(), 'copy_to_usb' => false, 'usb_location' => 'E:\\OkayNAuto',
             'updated_by' => $owner, 'updated_at' => '2026-11-30 18:35',
         ]);
     }

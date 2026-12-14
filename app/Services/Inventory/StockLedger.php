@@ -3,6 +3,8 @@
 namespace App\Services\Inventory;
 
 use App\Enums\MovementType;
+use App\Support\Lock;
+use App\Support\Procedure;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -33,7 +35,9 @@ class StockLedger
         $ids = array_values(array_unique($productIds));
         sort($ids);
 
-        return DB::table('products')->whereIn('id', $ids)->orderBy('id')->lockForUpdate()
+        Lock::rows('products', $ids);
+
+        return DB::table('products')->whereIn('id', $ids)->orderBy('id')
             ->pluck('stock', 'id')->map(fn ($stock) => (int) $stock)->all();
     }
 
@@ -61,17 +65,16 @@ class StockLedger
             throw ValidationException::withMessages([$field => "Only {$before} in stock: the stock cannot go below zero."]);
         }
 
-        DB::table('stock_movements')->insert([
+        Procedure::call('stock_post', [
+            'actor' => auth()->id(),
             'product_id' => $productId,
-            'at' => now(),
-            'type' => $type->value,
+            'type' => $type,
             'source' => $source,
             'reference' => $reference,
             'quantity' => $quantity,
             'unit_cost' => $unitCost, // null: the trigger uses the product's cost
             'notes' => $notes === null ? null : mb_substr($notes, 0, 255),
-            'user_id' => auth()->id(),
-        ]);
+        ], $field);
 
         return ['before' => $before, 'after' => $after];
     }

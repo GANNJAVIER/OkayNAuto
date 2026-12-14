@@ -2,9 +2,12 @@
 
 namespace Tests;
 
+use App\Http\Middleware\UseDatabaseRole;
 use App\Models\User;
+use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Testing\TestResponse;
 
 /**
@@ -12,6 +15,11 @@ use Illuminate\Testing\TestResponse;
  * and seeded with the sample records once per run, and each test's changes
  * are rolled back afterwards (RefreshDatabase). Tests are signed in as the
  * sample owner; use actingAs() for another account, or signOut() for a guest.
+ *
+ * Like the website, a test may only read the tables and run the procedures of
+ * the signed-in user's role (actingAs() switches the database role as the
+ * UseDatabaseRole middleware does). Test data that the screens cannot make is
+ * written inside asFixtures(), as the test-only role okn_test_fixtures.
  */
 abstract class TestCase extends BaseTestCase
 {
@@ -31,11 +39,67 @@ abstract class TestCase extends BaseTestCase
         ];
     }
 
+    /** The test-only role that may write test data (granted once per run, in the test database only). */
+    public const FIXTURES = 'okn_test_fixtures';
+
+    private static bool $fixturesGranted = false;
+
     protected function setUp(): void
     {
         parent::setUp();
 
+        $this->grantFixtures();
         $this->actingAs($this->user('owner'));
+    }
+
+    /**
+     * Signs in, and acts as that user's database role from now on (UseDatabaseRole).
+     */
+    public function actingAs(Authenticatable $user, $guard = null)
+    {
+        parent::actingAs($user, $guard);
+        $role = $user instanceof User ? UseDatabaseRole::ROLES[$user->role->value] : null;
+        DB::statement($role ? "SET ROLE $role" : 'RESET ROLE');
+
+        return $this;
+    }
+
+    /**
+     * Writes test data directly, as okn_test_fixtures (the website itself cannot).
+     *
+     * @template T
+     *
+     * @param  callable(): T  $write
+     * @return T
+     */
+    protected function asFixtures(callable $write): mixed
+    {
+        $role = DB::selectOne('SELECT current_user AS name')->name;
+        DB::statement('SET ROLE '.self::FIXTURES);
+        // A refused write aborts the transaction; rolling it back (or back to its
+        // savepoint) also undoes the SET ROLE, so the role is set back only on success.
+        $result = $write();
+        DB::statement($role === config('database.connections.pgsql.username') ? 'RESET ROLE' : "SET ROLE \"$role\"");
+
+        return $result;
+    }
+
+    private function grantFixtures(): void
+    {
+        if (self::$fixturesGranted) {
+            return;
+        }
+        $owner = DB::connection('pgsql_owner');
+        $web = config('database.connections.pgsql.username');
+        $fixtures = self::FIXTURES;
+        if (! $owner->selectOne('SELECT 1 AS ok FROM pg_roles WHERE rolname = ?', [$fixtures])) {
+            $owner->statement("CREATE ROLE $fixtures NOLOGIN");
+        }
+        $owner->statement("GRANT okn_app TO $fixtures");
+        $owner->statement("GRANT INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO $fixtures");
+        $owner->statement("GRANT USAGE ON ALL SEQUENCES IN SCHEMA public TO $fixtures");
+        $owner->statement("GRANT $fixtures TO \"$web\" WITH INHERIT FALSE, SET TRUE");
+        self::$fixturesGranted = true;
     }
 
     protected function user(string $username): User

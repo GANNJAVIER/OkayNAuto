@@ -434,6 +434,7 @@ One backup file (pg_dump), including failed attempts.
 | `error` | varchar(500) | yes |  |  |
 | `note` | varchar(500) | yes |  |  |
 | `created_by` | bigint | yes |  | FK → `users` |
+| `folder` | varchar(255) | yes |  |  |
 
 Checks:
 - `CHECK (((finished_at IS NULL) OR (finished_at >= started_at)))`

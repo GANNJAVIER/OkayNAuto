@@ -12,6 +12,8 @@ use App\Services\Inventory\ProductService;
 use App\Services\Purchasing\PurchaseRecords;
 use App\Support\DocumentNumber;
 use App\Support\Format;
+use App\Support\Lock;
+use App\Support\Procedure;
 use App\Support\SampleData;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
@@ -237,13 +239,13 @@ class SupplierService
     public function create(array $data): int
     {
         $id = DB::transaction(function () use ($data) {
-            $last = DB::table('suppliers')->lockForUpdate()->orderByDesc('id')->value('code');
+            Lock::rows('suppliers', null); // every supplier: two new ones never get the same code
+            $last = DB::table('suppliers')->orderByDesc('id')->value('code');
             $code = $last ? 'SUP-'.str_increment(substr($last, 4)) : 'SUP-A';
-            $id = DB::table('suppliers')->insertGetId($this->columns($data) + [
-                'code' => $code, 'status' => SupplierStatus::Active->value, 'since' => today()->toDateString(),
-                'created_by' => auth()->id(), 'updated_by' => auth()->id(), 'created_at' => now(), 'updated_at' => now(),
-            ]);
-            $agents = $this->saveAgents($id, $data);
+            [$agentRows, $agents] = $this->agents($data);
+            $id = Procedure::call('supplier_add', ['actor' => auth()->id(), 'code' => $code] + $this->columns($data) + [
+                'agents' => $agentRows, 'id' => null,
+            ])->p_id;
 
             $this->audit->record('Suppliers', AuditEvent::Created, 'Added supplier', $code, trim($data['name']), [
                 ['field' => 'Payment terms', 'old' => null, 'new' => PaymentTerm::from($data['payment_term'])->label()],
@@ -265,14 +267,13 @@ class SupplierService
     public function update(int $id, array $data): void
     {
         DB::transaction(function () use ($id, $data) {
-            $row = DB::table('suppliers')->where('id', $id)->lockForUpdate()->first() ?? abort(404);
+            $row = Lock::row('suppliers', $id) ?? abort(404);
             $before = collect($this->supplierRows())->firstWhere('id', $id);
             $agentsBefore = collect($before['agents'])->map(fn ($a) => $a['name'].($a['primary'] ? ' (primary)' : ''))->implode(', ');
             $new = $this->columns($data);
 
-            DB::table('suppliers')->where('id', $id)->update($new + ['updated_by' => auth()->id(), 'updated_at' => now()]);
-            DB::table('supplier_agents')->where('supplier_id', $id)->delete();
-            $agentsAfter = $this->saveAgents($id, $data);
+            [$agentRows, $agentsAfter] = $this->agents($data);
+            Procedure::call('supplier_change', ['actor' => auth()->id(), 'id' => $id] + $new + ['agents' => $agentRows]);
 
             $labels = ['name' => 'Name', 'payment_term' => 'Payment terms', 'phone' => 'Phone', 'email' => 'Email', 'address' => 'Address', 'tin' => 'TIN', 'notes' => 'Notes'];
             $show = fn (string $key, ?string $value) => $key === 'payment_term' && $value ? PaymentTerm::from($value)->label() : $value;
@@ -301,7 +302,7 @@ class SupplierService
     public function recordPayment(int $payableId, array $data): string
     {
         $number = DB::transaction(function () use ($payableId, $data) {
-            DB::table('supplier_invoices')->where('id', $payableId)->lockForUpdate()->first() ?? abort(404);
+            Lock::row('supplier_invoices', $payableId) ?? abort(404);
             $this->payableRows = null;
             $payable = $this->findPayable($payableId);
             $amount = round((float) $data['amount'], 2);
@@ -311,11 +312,10 @@ class SupplierService
             }
 
             $number = DocumentNumber::next('PAY');
-            DB::table('supplier_payments')->insert([
-                'id' => DocumentNumber::id($number), 'supplier_invoice_id' => $payableId, 'paid_on' => $data['paid_on'], 'amount' => $amount,
+            Procedure::call('supplier_payment_add', [
+                'actor' => auth()->id(), 'id' => DocumentNumber::id($number), 'invoice_id' => $payableId, 'paid_on' => $data['paid_on'], 'amount' => $amount,
                 'method' => $data['method'], 'reference' => trim($data['reference']), 'note' => filled($data['note'] ?? null) ? trim($data['note']) : null,
-                'recorded_by' => auth()->id(), 'recorded_at' => now(), 'status' => 'posted',
-            ]);
+            ], 'amount');
 
             $this->audit->record('Suppliers', AuditEvent::Created, 'Recorded supplier payment', $number,
                 Format::money($amount)." to {$payable->supplier} for {$payable->invoice}", [
@@ -336,18 +336,17 @@ class SupplierService
     public function voidPayment(int $payableId, string $number, string $reason): void
     {
         DB::transaction(function () use ($payableId, $number, $reason) {
-            DB::table('supplier_invoices')->where('id', $payableId)->lockForUpdate()->first() ?? abort(404);
+            Lock::row('supplier_invoices', $payableId) ?? abort(404);
+            Lock::rows('supplier_payments', [DocumentNumber::id($number)]);
             $payment = DB::table('supplier_payments')->where('id', DocumentNumber::id($number))
-                ->where('supplier_invoice_id', $payableId)->lockForUpdate()->first() ?? abort(404);
+                ->where('supplier_invoice_id', $payableId)->first() ?? abort(404);
             if ($payment->status !== 'posted') {
                 throw ValidationException::withMessages(['reason' => "Payment {$number} is already voided."]);
             }
             $this->payableRows = null;
             $payable = $this->findPayable($payableId);
 
-            DB::table('supplier_payments')->where('id', $payment->id)->update([
-                'status' => 'voided', 'voided_at' => now(), 'voided_by' => auth()->id(), 'void_reason' => trim($reason),
-            ]);
+            Procedure::call('supplier_payment_void', ['actor' => auth()->id(), 'id' => $payment->id, 'reason' => trim($reason)], 'reason');
 
             $this->audit->record('Suppliers', AuditEvent::Voided, 'Voided supplier payment', $number,
                 Format::money((float) $payment->amount)." to {$payable->supplier} for {$payable->invoice}", [
@@ -373,11 +372,11 @@ class SupplierService
     public function toggleStatus(int $id): SupplierStatus
     {
         $status = DB::transaction(function () use ($id) {
-            $row = DB::table('suppliers')->where('id', $id)->lockForUpdate()->first() ?? abort(404);
+            $row = Lock::row('suppliers', $id) ?? abort(404);
             $old = SupplierStatus::from($row->status);
             $new = $old === SupplierStatus::Active ? SupplierStatus::Inactive : SupplierStatus::Active;
 
-            DB::table('suppliers')->where('id', $id)->update(['status' => $new->value, 'updated_by' => auth()->id(), 'updated_at' => now()]);
+            Procedure::call('supplier_status_set', ['actor' => auth()->id(), 'id' => $id, 'status' => $new]);
             $this->audit->record('Suppliers', $new === SupplierStatus::Inactive ? AuditEvent::Voided : AuditEvent::Updated,
                 $new === SupplierStatus::Inactive ? 'Deactivated supplier' : 'Reactivated supplier', $row->code, $row->name,
                 [['field' => 'Status', 'old' => $old->label(), 'new' => $new->label()]]);
@@ -410,24 +409,30 @@ class SupplierService
      * @param  array<string, mixed>  $data
      * @return string the agents for the audit trail: "Ramon Dizon (primary), Liza Cortez"
      */
-    private function saveAgents(int $supplierId, array $data): string
+    /**
+     * The form's agent rows as supplier_add / supplier_change take them, and their
+     * names for the audit trail ("Ana Cruz (primary), Ben Lim").
+     *
+     * @return array{0: array<int, array<string, mixed>>, 1: string}
+     */
+    private function agents(array $data): array
     {
         $agents = array_values(array_filter((array) ($data['agents'] ?? []), fn ($a) => filled($a['name'] ?? null)));
         $keys = array_keys(array_filter((array) ($data['agents'] ?? []), fn ($a) => filled($a['name'] ?? null)));
         $primary = array_search((string) ($data['primary_agent'] ?? ''), array_map('strval', $keys), true);
         $primary = $primary === false ? 0 : $primary;
+        $rows = [];
         $names = [];
 
         foreach ($agents as $i => $agent) {
-            DB::table('supplier_agents')->insert([
-                'supplier_id' => $supplierId, 'name' => trim($agent['name']), 'role' => $agent['role'] ?? null,
-                'phone' => $agent['phone'] ?? null, 'messenger' => $agent['messenger'] ?? null,
-                'is_primary' => $i === $primary, 'position' => $i,
-            ]);
+            $rows[] = [
+                'name' => trim($agent['name']), 'role' => $agent['role'] ?? null, 'phone' => $agent['phone'] ?? null,
+                'messenger' => $agent['messenger'] ?? null, 'is_primary' => $i === $primary,
+            ];
             $names[] = trim($agent['name']).($i === $primary ? ' (primary)' : '');
         }
 
-        return implode(', ', $names);
+        return [$rows, implode(', ', $names)];
     }
 
     /**

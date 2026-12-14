@@ -12,6 +12,8 @@ use App\Services\Inventory\ProductService;
 use App\Services\Inventory\StockLedger;
 use App\Support\DocumentNumber;
 use App\Support\Format;
+use App\Support\Lock;
+use App\Support\Procedure;
 use App\Support\SampleData;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Carbon;
@@ -209,7 +211,7 @@ class SaleService
         $id = DB::transaction(function () use ($data, $user, $credit) {
             $customer = null;
             if (! empty($data['customer_id'])) {
-                DB::table('customers')->where('id', $data['customer_id'])->lockForUpdate()->first()
+                Lock::row('customers', (int) $data['customer_id'])
                     ?? throw ValidationException::withMessages(['customer_id' => 'Choose a customer from the list.']);
                 $this->customers->refresh();
                 $customer = $this->customers->list()->firstWhere('id', (int) $data['customer_id']);
@@ -239,14 +241,15 @@ class SaleService
 
             $number = DocumentNumber::next('SR');
             $id = DocumentNumber::id($number);
-            DB::table('sales')->insert([
-                'id' => $id, 'sold_at' => now(), 'customer_id' => $customer?->id, 'payment_type' => $data['payment_type'],
-                'cashier_id' => $user->id, 'tendered' => $credit ? null : round((float) $data['tendered'], 2),
+            $usedException = $credit && $customer->credit_hold;
+            Procedure::call('sale_add', [
+                'actor' => $user->id, 'id' => $id, 'payment_type' => $data['payment_type'], 'customer_id' => $customer?->id,
+                'lines' => $lines->all(), 'tendered' => $credit ? null : round((float) $data['tendered'], 2),
                 'discount' => $discount, 'discount_reason' => $discount > 0 ? trim((string) $data['discount_reason']) : null,
                 // A cashier's discount is approved by the owner at the counter (ticked on the form): no approver id then.
                 'discount_approved_by' => $discount > 0 && ! $user->needsApproval('sales_discount') ? $user->id : null,
-            ]);
-            DB::table('sale_items')->insert($lines->map(fn ($l) => ['sale_id' => $id] + $l)->all());
+                'use_credit_exception' => $usedException,
+            ], 'items');
 
             foreach ($lines as $l) {
                 if ($l['released'] > 0) {
@@ -254,11 +257,6 @@ class SaleService
                     StockLedger::post($l['product_id'], MovementType::StockOut, 'Sale', $number, -$l['released'],
                         $pending ? "{$pending} pending: not enough stock" : null, $l['unit_cost']);
                 }
-            }
-
-            $usedException = $credit && $customer->credit_hold;
-            if ($usedException) {
-                DB::table('customers')->where('id', $customer->id)->update(['credit_exception_at' => null, 'credit_exception_by' => null, 'updated_at' => now()]);
             }
 
             $pending = $lines->sum(fn ($l) => $l['quantity'] - $l['released']);
@@ -311,8 +309,7 @@ class SaleService
             foreach ($picked as $productId => $quantity) {
                 $line = $lines[$productId];
                 StockLedger::post($productId, MovementType::StockOut, 'Sale', $sale->number, -$quantity, 'Pending item released', (float) $line->unit_cost, "release.{$productId}");
-                DB::table('sale_items')->where('sale_id', $sale->id)->where('product_id', $productId)->increment('released', $quantity);
-                DB::table('sale_releases')->insert(['sale_id' => $sale->id, 'product_id' => $productId, 'quantity' => $quantity, 'released_at' => now(), 'released_by' => auth()->id()]);
+                Procedure::call('sale_release', ['actor' => auth()->id(), 'sale_id' => $sale->id, 'product_id' => $productId, 'quantity' => $quantity], "release.{$productId}");
             }
 
             $left = $sale->pending_qty - $picked->sum();
@@ -345,7 +342,7 @@ class SaleService
                 throw ValidationException::withMessages(['reason' => "Items of {$sale->number} were already returned, so it cannot be cancelled. Return the rest instead."]);
             }
 
-            DB::table('sales')->where('id', $sale->id)->update(['cancel_requested_at' => now(), 'cancel_requested_by' => auth()->id(), 'cancel_reason' => trim($reason)]);
+            Procedure::call('sale_cancel_request', ['actor' => auth()->id(), 'id' => $sale->id, 'reason' => trim($reason)], 'reason');
             $this->audit->record('Sales', AuditEvent::Updated, 'Requested sale cancellation', $sale->number,
                 Format::money($sale->total)." {$sale->payment_type->value} sale. Waiting for owner approval.", [], trim($reason));
         });
@@ -364,7 +361,7 @@ class SaleService
             $this->lockSale($saleId);
             $sale = $this->requested($saleId);
 
-            DB::table('sales')->where('id', $sale->id)->update(['cancel_decided_at' => now(), 'cancel_decided_by' => auth()->id(), 'cancel_approved' => true]);
+            Procedure::call('sale_cancel_decide', ['actor' => auth()->id(), 'id' => $sale->id, 'approved' => true], 'reason');
             $released = $sale->items->where('released', '>', 0);
             StockLedger::lock($released->pluck('product_id')->all());
             foreach ($released as $line) {
@@ -390,9 +387,7 @@ class SaleService
             $this->lockSale($saleId);
             $sale = $this->requested($saleId);
 
-            DB::table('sales')->where('id', $sale->id)->update([
-                'cancel_decided_at' => now(), 'cancel_decided_by' => auth()->id(), 'cancel_approved' => false, 'cancel_decision_reason' => trim($reason),
-            ]);
+            Procedure::call('sale_cancel_decide', ['actor' => auth()->id(), 'id' => $sale->id, 'approved' => false, 'reason' => trim($reason)], 'reason');
             $this->audit->record('Sales', AuditEvent::Rejected, 'Rejected sale cancellation', $sale->number,
                 "Requested by {$sale->cancellation->requested_by} at ".Carbon::parse($sale->cancellation->requested_at)->format('g:i A').'.', [], trim($reason));
         });
@@ -424,7 +419,7 @@ class SaleService
      */
     private function lockSale(int $saleId): void
     {
-        DB::table('sales')->where('id', $saleId)->lockForUpdate()->first() ?? abort(404, 'Sale not found.');
+        Lock::row('sales', $saleId) ?? abort(404, 'Sale not found.');
         $this->refresh();
     }
 

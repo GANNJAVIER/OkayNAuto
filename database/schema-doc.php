@@ -15,6 +15,9 @@ use Illuminate\Support\Facades\DB;
 require __DIR__.'/../vendor/autoload.php';
 $app = require __DIR__.'/../bootstrap/app.php';
 $app->make(Kernel::class)->bootstrap();
+// Read as the owner of the tables: information_schema.triggers hides the triggers of tables the
+// website's login may only read, and since every write became a stored procedure that is all of them.
+DB::setDefaultConnection('pgsql_owner');
 
 // Laravel's own tables: not part of the store's data model.
 $framework = ['cache', 'cache_locks', 'failed_jobs', 'job_batches', 'jobs', 'migrations', 'sessions', 'password_reset_tokens'];

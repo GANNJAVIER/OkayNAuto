@@ -5,6 +5,7 @@ namespace App\Services\Billing;
 use App\Enums\AuditEvent;
 use App\Services\Admin\AuditLogService;
 use App\Support\DocumentNumber;
+use App\Support\Procedure;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -168,10 +169,10 @@ class StatementService
         $number = self::number($customerId, $end);
 
         DB::transaction(function () use ($customer, $month, $number, $correction, $reason) {
-            DB::table('statement_corrections')->insert([
-                'customer_id' => $customer->id, 'month' => $month, 'statement_number' => $number,
-                'correction' => trim($correction), 'reason' => trim($reason), 'corrected_by' => auth()->id(), 'corrected_at' => now(),
-            ]);
+            Procedure::call('statement_correction_add', [
+                'actor' => auth()->id(), 'customer_id' => $customer->id, 'month' => $month, 'number' => $number,
+                'correction' => trim($correction), 'reason' => trim($reason),
+            ], 'correction');
             $this->audit->record('Billing', AuditEvent::Updated, 'Corrected statement of account', $number,
                 $customer->name.', '.Carbon::parse($month.'-01')->format('F Y').': '.trim($correction), [], trim($reason));
         });

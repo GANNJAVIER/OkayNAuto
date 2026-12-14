@@ -34,19 +34,14 @@ final class DocumentNumber
     /**
      * Takes the next number for a prefix: next('SR') → "SR-0168".
      *
-     * One INSERT … ON CONFLICT … RETURNING statement: PostgreSQL locks the
+     * The procedure document_number_next (INSERT … ON CONFLICT): PostgreSQL locks the
      * prefix's row while it counts, so two counters saving at the same moment
      * always get different numbers. Call it inside the transaction that saves
      * the document; if that transaction fails, the number is not used up.
      */
     public static function next(string $prefix): string
     {
-        $number = DB::selectOne(
-            'INSERT INTO document_sequences (prefix, last_number) VALUES (?, 1)
-             ON CONFLICT (prefix) DO UPDATE SET last_number = document_sequences.last_number + 1
-             RETURNING last_number',
-            [$prefix],
-        )->last_number;
+        $number = Procedure::call('document_number_next', ['prefix' => $prefix, 'number' => null])->p_number;
 
         return self::make($prefix, (int) $number);
     }

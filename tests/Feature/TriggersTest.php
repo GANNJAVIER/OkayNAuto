@@ -19,9 +19,9 @@ class TriggersTest extends TestCase
     public function test_a_stock_movement_changes_the_stock_and_fills_in_its_cost(): void
     {
         // Engine oil: 48 in stock at ₱240.00.
-        DB::table('stock_movements')->insert([
+        $this->asFixtures(fn () => DB::table('stock_movements')->insert([
             'product_id' => 1, 'type' => 'adjustment', 'source' => 'Adjustment', 'reference' => 'ADJ-9001', 'quantity' => -3,
-        ]);
+        ]));
 
         $movement = DB::table('stock_movements')->where('reference', 'ADJ-9001')->first();
         $this->assertSame(45, DB::table('products')->where('id', 1)->value('stock'));
@@ -31,9 +31,9 @@ class TriggersTest extends TestCase
 
     public function test_the_database_refuses_stock_below_zero_even_without_the_app(): void
     {
-        $this->assertRefused(DB::connection(), fn () => DB::table('stock_movements')->insert([
+        $this->assertRefused(DB::connection(), fn () => $this->asFixtures(fn () => DB::table('stock_movements')->insert([
             'product_id' => 1, 'type' => 'adjustment', 'source' => 'Adjustment', 'reference' => 'ADJ-9002', 'quantity' => -49,
-        ]), 'Only 48 in stock: the stock cannot go below zero.');
+        ])), 'Only 48 in stock: the stock cannot go below zero.');
         $this->assertSame(48, DB::table('products')->where('id', 1)->value('stock'));
     }
 
@@ -55,8 +55,8 @@ class TriggersTest extends TestCase
 
     public function test_the_low_stock_level_follows_settings(): void
     {
-        DB::table('settings')->where('section', 'inventory')
-            ->update(['values' => DB::raw("jsonb_set(values, '{low_stock_default}', '50')")]);
+        $this->asFixtures(fn () => DB::table('settings')->where('section', 'inventory')
+            ->update(['values' => DB::raw("jsonb_set(values, '{low_stock_default}', '50')")]));
 
         DB::transaction(fn () => StockLedger::post(1, MovementType::Adjustment, 'Adjustment', 'ADJ-9006', -1));
         $this->assertSame(50, DB::table('stock_alerts')->where('product_id', 1)->value('low_stock_level'));
@@ -64,14 +64,14 @@ class TriggersTest extends TestCase
 
     public function test_dates_cannot_be_in_the_future(): void
     {
-        $this->assertRefused(DB::connection(), fn () => DB::table('customer_payments')->insert([
+        $this->assertRefused(DB::connection(), fn () => $this->asFixtures(fn () => DB::table('customer_payments')->insert([
             'customer_id' => 1, 'paid_on' => now()->addDay()->toDateString(), 'amount' => 100, 'method' => 'cash', 'received_by' => 1,
-        ]), 'cannot be in the future');
-        $this->assertRefused(DB::connection(), fn () => DB::table('sales')->where('id', 160)->update(['sold_at' => now()->addHour()]),
+        ])), 'cannot be in the future');
+        $this->assertRefused(DB::connection(), fn () => $this->asFixtures(fn () => DB::table('sales')->where('id', 160)->update(['sold_at' => now()->addHour()])),
             'A sale cannot be dated in the future');
-        $this->assertRefused(DB::connection(), fn () => DB::table('deliveries')->insert([
+        $this->assertRefused(DB::connection(), fn () => $this->asFixtures(fn () => DB::table('deliveries')->insert([
             'purchase_order_id' => 45, 'received_at' => now()->addDay(), 'received_by' => 1,
-        ]), 'A delivery cannot be received in the future');
+        ])), 'A delivery cannot be received in the future');
     }
 
     public function test_voided_payments_and_cancelled_sales_are_final_even_for_the_owner(): void
@@ -118,12 +118,12 @@ class TriggersTest extends TestCase
     public function test_the_audit_trail_shows_direct_changes(): void
     {
         // The same row the trigger writes (it is rolled back on the owner's connection above, so add it here).
-        $id = DB::table('audit_logs')->insertGetId([
+        $id = $this->asFixtures(fn () => DB::table('audit_logs')->insertGetId([
             'at' => now(), 'user_id' => null, 'module' => 'Database', 'event' => 'security',
             'action' => 'Changed products directly in the database', 'reference' => 'products #1',
             'description' => 'UPDATE on products by database login okaynauto (pgAdmin 4), not through the website.',
             'changes' => json_encode([['field' => 'cost', 'old' => '240.00', 'new' => '199.50']]), 'device' => 'pgAdmin 4',
-        ]);
+        ]));
 
         $this->get('/admin/audit-logs?module=Database')->assertOk()->assertSee('Changed products directly in the database');
         $this->get("/admin/audit-logs/$id")->assertOk()->assertSee('not through the website')->assertSeeInOrder(['240.00', '199.50']);

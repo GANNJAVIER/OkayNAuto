@@ -59,4 +59,9 @@ return [
     // customers pay the full amount at the counter.
     'default_markup' => 25,           // percent, for a new product
 
+    // Folder of PostgreSQL's pg_dump and pg_restore, for Backup & Restore. Empty: the
+    // newest C:\Program Files\PostgreSQL\<version>\bin, else the PATH
+    // (App\Services\Admin\BackupService::tool()).
+    'pg_bin' => env('PG_BIN'),
+
 ];

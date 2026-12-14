@@ -7,6 +7,8 @@ use App\Enums\PaymentMethod;
 use App\Services\Admin\AuditLogService;
 use App\Support\DocumentNumber;
 use App\Support\Format;
+use App\Support\Lock;
+use App\Support\Procedure;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -109,10 +111,10 @@ class PaymentService
 
             $number = DocumentNumber::next('OR');
             $id = DocumentNumber::id($number);
-            DB::table('customer_payments')->insert([
-                'id' => $id, 'customer_id' => $customer->id, 'paid_on' => $data['date'], 'amount' => $amount, 'method' => $method->value,
-                'reference_no' => $check, 'notes' => $notes, 'received_by' => auth()->id(), 'recorded_at' => now(),
-            ]);
+            Procedure::call('customer_payment_add', [
+                'actor' => auth()->id(), 'id' => $id, 'customer_id' => $customer->id, 'paid_on' => $data['date'], 'amount' => $amount,
+                'method' => $method, 'reference_no' => $check, 'notes' => $notes,
+            ], 'amount');
 
             $this->audit->record('Billing', AuditEvent::Created, 'Recorded customer payment', $number,
                 Format::money($amount).' '.mb_strtolower($method->label()).($check ? " ({$check})" : '')." from {$customer->name}.", [
@@ -147,13 +149,8 @@ class PaymentService
                 throw ValidationException::withMessages(['amount' => 'Nothing was changed: enter what the payment should say.']);
             }
 
-            DB::table('customer_payments')->where('id', $id)->update($after);
-            DB::table('customer_payment_corrections')->insert([
-                'customer_payment_id' => $id,
-                'old_amount' => $before->amount, 'old_method' => $before->method, 'old_reference_no' => $before->reference_no,
-                'new_amount' => $after['amount'], 'new_method' => $after['method'], 'new_reference_no' => $after['reference_no'],
-                'reason' => trim($data['reason']), 'corrected_by' => auth()->id(), 'corrected_at' => now(),
-            ]);
+            // What it said before is kept by the procedure (customer_payment_corrections).
+            Procedure::call('customer_payment_correct', ['actor' => auth()->id(), 'id' => $id] + $after + ['reason' => trim($data['reason'])], 'amount');
             $this->ensureRefundsCovered((int) $before->customer_id, 'amount');
 
             $label = fn (string $m) => PaymentMethod::from($m)->label();
@@ -181,9 +178,7 @@ class PaymentService
             $customerId = (int) $payment->customer_id;
             $balance = $this->balanceOf($customerId);
 
-            DB::table('customer_payments')->where('id', $id)->update([
-                'status' => 'voided', 'voided_at' => now(), 'voided_by' => auth()->id(), 'void_reason' => trim($reason),
-            ]);
+            Procedure::call('customer_payment_void', ['actor' => auth()->id(), 'id' => $id, 'reason' => trim($reason)], 'reason');
             $this->ensureRefundsCovered($customerId, 'reason');
 
             $this->audit->record('Billing', AuditEvent::Voided, 'Voided customer payment', DocumentNumber::make('OR', $id),
@@ -217,10 +212,10 @@ class PaymentService
 
             $method = PaymentMethod::from($data['method']);
             $check = $method === PaymentMethod::Cash ? null : trim((string) $data['reference_no']);
-            DB::table('customer_refunds')->insert([
-                'customer_id' => $customerId, 'refunded_on' => today()->toDateString(), 'amount' => $amount, 'method' => $method->value,
-                'reference_no' => $check, 'reason' => trim($data['reason']), 'refunded_by' => auth()->id(), 'created_at' => now(),
-            ]);
+            Procedure::call('customer_refund_add', [
+                'actor' => auth()->id(), 'customer_id' => $customerId, 'amount' => $amount, 'method' => $method,
+                'reference_no' => $check, 'reason' => trim($data['reason']),
+            ], 'amount');
 
             $this->audit->record('Billing', AuditEvent::Created, 'Refunded advance', $customer->name,
                 Format::money($amount).' '.mb_strtolower($method->label()).($check ? " ({$check})" : '')." paid back to {$customer->name}.", [
@@ -259,7 +254,7 @@ class PaymentService
      */
     private function lockCustomer(int $customerId): object
     {
-        DB::table('customers')->where('id', $customerId)->lockForUpdate()->first()
+        Lock::row('customers', $customerId)
             ?? throw ValidationException::withMessages(['customer_id' => 'Choose the customer who paid.']);
         $this->ledger->refresh();
 
@@ -273,7 +268,7 @@ class PaymentService
     {
         $payment = DB::table('customer_payments')->where('id', $id)->first() ?? abort(404);
         $this->lockCustomer((int) $payment->customer_id);
-        $payment = DB::table('customer_payments')->where('id', $id)->lockForUpdate()->first();
+        $payment = Lock::row('customer_payments', $id);
         if ($payment->status !== 'posted') {
             throw ValidationException::withMessages(['reason' => DocumentNumber::make('OR', $id).' is already voided.']);
         }

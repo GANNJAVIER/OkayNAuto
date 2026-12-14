@@ -497,14 +497,33 @@ The views get the signed-in account as `$currentUser` (a `User` model: `name`, `
   so the next new row gets a new id. Money columns are `numeric(12,2)`, never floats.
 - **Services own the data.** A service reads with the query builder (or a model) and returns plain objects in the shape
   the views already use (dates as `"Y-m-d H:i"` through `UserService::time()`, statuses as enums). Every change is a
-  service method that runs in `DB::transaction()`, locks the rows it changes (`lockForUpdate()`) and writes the audit
-  trail. Controllers validate, call the method, and redirect with the success message; no `pending()`.
+  service method that runs in `DB::transaction()`, locks the rows it changes (`Lock::rows()` / `Lock::row()`),
+  saves through a stored procedure (`Procedure::call()`, below) and writes the audit trail. Controllers validate, call the method, and redirect with the success message; no `pending()`.
 - **Database roles (least privilege).** The website signs in as `okaynauto_web` (connection `pgsql`), never as the
   owner of the tables (`pgsql_owner`: migrations, seeders and the tests' database setup only). `UseDatabaseRole` runs
   each request as the signed-in user's role (`okn_owner`, `okn_cashier`, `okn_inventory_billing`; guests stay on
   `okn_app`). The website cannot create, alter, drop or truncate anything, and `audit_logs`, `stock_movements` and
   `sign_in_attempts` are append-only for it. A new table gets the website's privileges automatically (default
   privileges); a new function or procedure gets none until its migration GRANTs EXECUTE to the roles that need it.
+- **Every write is a stored procedure** (`2026_12_15_000500_create_write_procedures.php`). The website's roles
+  can only SELECT from the tables: INSERT, UPDATE and DELETE go through procedures such as `sale_add`,
+  `customer_payment_add` or `user_change`, called as `Procedure::call('category_add', ['actor' => auth()->id(),
+  'name' => $name], 'name')` (named arguments, `p_` added; arrays go in as JSON; INOUT arguments come back as
+  `->p_id`, `->p_number`). Each procedure is SECURITY DEFINER with `search_path = public, pg_temp`, checks its
+  input and the acting user (`okn_actor()`), and refuses with `okn_fail('message', 'field')` (SQLSTATE `OKN01`, the
+  form field in HINT); unique violations are caught and answered in words. `Procedure::call()` turns a refusal, or a
+  trigger's check_violation, into a `ValidationException`, so the form shows it under that field (or the third
+  argument). The procedure runs inside the service's transaction, so a refusal undoes everything the save did.
+  PHP still decides the document number, the locks and the audit text. **Locks:** `SELECT … FOR UPDATE` needs the
+  UPDATE privilege, which the website no longer has, so lock with `Lock::rows('products', $ids)` (`null` = the
+  whole table) or `Lock::row('sales', $id)` (locks, then reads); never `lockForUpdate()`. A new write is a new
+  procedure: REVOKE EXECUTE FROM PUBLIC and GRANT it only to the roles whose job it is (`routines()` in that
+  migration: owner-only ones such as `user_unlock`, `setting_save`, `product_add`, `sale_cancel_decide`).
+- **Backups** (`BackupService`, `…000600_create_backup_procedures.php`): `pg_dump` / `pg_restore` run with
+  `Process` as the owner login (`pgsql_owner`), the password in `PGPASSWORD`, never on the command line. This is the
+  one exception to "the website never uses the owner login": a restore must drop and recreate the owner's tables. Only
+  one backup or restore runs at a time (`Cache::lock`). Tests fake `pg_restore --clean` (it would wait on the test's
+  own transaction) and run `pg_dump` for real into a temporary folder.
 - **Generated history.** `generate_sales_history()` (owner only; `php artisan okaynauto:generate-history`) adds
   1,000,000 receipts with ids from 1,000,001; credit sales among them stop before Jul 2026 and are all paid, and
   stock is not changed. A screen or report must never load all sales into PHP: page, filter and total in SQL.
@@ -540,7 +559,9 @@ The views get the signed-in account as `$currentUser` (a `User` model: `name`, `
   `okaynauto.markup_rates`, `okaynauto.billing_due_days`, the store name and the sign-out time follow Settings.
 - **Tests** run on the `okaynauto_test` PostgreSQL database with the seeded sample records; each test is signed in as
   the owner (`$this->actingAs($this->user('maricel'))` for another account, `$this->signOut()` for a guest) and its
-  changes are rolled back. Each wired form gets tests that it saves, refuses bad input, refuses the wrong role and
+  changes are rolled back. `actingAs()` also switches the database role, as on the website. A test that
+  sets up rows directly (not through a page) wraps the writes in `$this->asFixtures(fn () => …)`, which runs them as
+  `okn_test_fixtures`, a test-only role with write privileges in `okaynauto_test` only. Each wired form gets tests that it saves, refuses bad input, refuses the wrong role and
   writes its audit entry. PostgreSQL id sequences are not rolled back: find a new row by its code or SKU, not a fixed id.
 - **Services read many times per page** (`ProductService`, `SupplierService`, `PurchaseRecords`, `SaleRecords`, Billing's
   `Ledger`, `SettingService`, `RoleService`) are `scoped` in `AppServiceProvider` and keep a memo of their rows; a save clears it (`refresh()`).

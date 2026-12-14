@@ -12,6 +12,8 @@ use App\Services\Admin\AuditLogService;
 use App\Services\Inventory\StockLedger;
 use App\Support\DocumentNumber;
 use App\Support\Format;
+use App\Support\Lock;
+use App\Support\Procedure;
 use App\Support\SampleData;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -164,7 +166,7 @@ class ReturnService
     public function create(int $saleId, array $items, string $reason, bool $ownerApproved): object
     {
         $id = DB::transaction(function () use ($saleId, $items, $reason, $ownerApproved) {
-            DB::table('sales')->where('id', $saleId)->lockForUpdate()->first() ?? abort(404, 'Sale not found.');
+            Lock::row('sales', $saleId) ?? abort(404, 'Sale not found.');
             $this->sales->refresh();
             $this->returns = null;
             $sale = $this->sales->find($saleId);
@@ -193,14 +195,12 @@ class ReturnService
 
             $number = DocumentNumber::next('RT');
             $id = DocumentNumber::id($number);
-            DB::table('sale_returns')->insert([
-                'id' => $id, 'sale_id' => $sale->id, 'returned_at' => now(), 'processed_by' => auth()->id(),
-                'reason' => trim($reason), 'owner_approved' => $late && $ownerApproved,
-            ]);
-            DB::table('sale_return_items')->insert($picked->map(fn ($i) => [
-                'sale_return_id' => $id, 'product_id' => $i['product_id'], 'quantity' => $i['quantity'],
-                'condition' => $i['condition']->value, 'resolution' => $i['resolution']->value,
-            ])->all());
+            Procedure::call('sale_return_add', [
+                'actor' => auth()->id(), 'id' => $id, 'sale_id' => $sale->id, 'reason' => trim($reason), 'owner_approved' => $late && $ownerApproved,
+                'items' => $picked->map(fn ($i) => [
+                    'product_id' => $i['product_id'], 'quantity' => $i['quantity'], 'condition' => $i['condition']->value, 'resolution' => $i['resolution']->value,
+                ])->values()->all(),
+            ], 'items');
 
             StockLedger::lock($picked->pluck('product_id')->all());
             foreach ($picked as $i) {

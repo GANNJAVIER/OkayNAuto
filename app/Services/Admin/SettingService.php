@@ -3,6 +3,7 @@
 namespace App\Services\Admin;
 
 use App\Enums\AuditEvent;
+use App\Support\Procedure;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -123,9 +124,7 @@ class SettingService
         $new = array_intersect_key($values, $old) + $old;
 
         DB::transaction(function () use ($section, $old, $new) {
-            DB::table('settings')->updateOrInsert(['section' => $section], [
-                'values' => json_encode($new), 'updated_by' => auth()->id(), 'updated_at' => now(),
-            ]);
+            Procedure::call('setting_save', ['actor' => auth()->id(), 'section' => $section, 'values' => (object) $new]);
 
             $changes = [];
             foreach ($new as $key => $value) {

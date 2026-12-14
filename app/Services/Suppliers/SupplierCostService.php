@@ -8,6 +8,7 @@ use App\Services\Admin\AuditLogService;
 use App\Services\Inventory\ProductService;
 use App\Services\Purchasing\PurchaseService;
 use App\Support\Format;
+use App\Support\Procedure;
 use App\Support\SampleData;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -218,10 +219,7 @@ class SupplierCostService
     public function removeProduct(int $supplierId, int $productId): void
     {
         DB::transaction(function () use ($supplierId, $productId) {
-            DB::table('supplier_products')->updateOrInsert(
-                ['supplier_id' => $supplierId, 'product_id' => $productId],
-                ['removed_at' => now(), 'updated_by' => auth()->id(), 'updated_at' => now()],
-            );
+            Procedure::call('supplier_product_remove', ['actor' => auth()->id(), 'supplier_id' => $supplierId, 'product_id' => $productId]);
             $this->audit->record('Suppliers', AuditEvent::Voided, 'Removed product from supplier', $this->code($supplierId),
                 $this->productName($productId).' from '.$this->supplierName($supplierId));
         });
@@ -229,10 +227,7 @@ class SupplierCostService
 
     private function saveQuote(int $supplierId, int $productId, float $cost): void
     {
-        DB::table('supplier_products')->updateOrInsert(
-            ['supplier_id' => $supplierId, 'product_id' => $productId],
-            ['quoted_cost' => round($cost, 2), 'quoted_on' => today()->toDateString(), 'removed_at' => null, 'updated_by' => auth()->id(), 'updated_at' => now()],
-        );
+        Procedure::call('supplier_product_quote', ['actor' => auth()->id(), 'supplier_id' => $supplierId, 'product_id' => $productId, 'cost' => round($cost, 2)], 'cost');
     }
 
     private function code(int $supplierId): string

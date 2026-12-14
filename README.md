@@ -18,8 +18,7 @@ A locally deployed web system for a single store. Stack: **Laravel 13 · Postgre
 > owner's one-time credit for a customer on credit hold. Phase 4 put Billing on the database: customer payments (applied to
 > the oldest receipts first; any excess is an advance that pays the next credit sales), correcting or voiding a payment,
 > refunding an advance, month-end statements built from the saved sales and payments, and the owner's corrections to an
-> issued statement. Backups still show sample data and answer their forms with "not connected to the database yet"
-> until phase 5. Roles & Permissions are
+> issued statement. Backup & Restore makes and restores real pg_dump backups (phase 5). Roles & Permissions are
 > enforced: each role sees only its menu, pages and buttons (others get a "no access" page), and cost and profit are the
 > owner's. Next: phase 5 (see the [backend plan](https://claude.ai/artifact/EXZbdupjqBDMBHSVq5D5cY)).
 > Every screen fits a phone (390px) and a tablet (768px), every field has a label for screen readers, all text
@@ -43,7 +42,7 @@ A locally deployed web system for a single store. Stack: **Laravel 13 · Postgre
 | 5 | Sales | **On the database (phase 3).** **New Sale** (product search, cart, cash with change or credit for trusted customers, credit hold check (no credit limit for trusted customers; walk-ins pay in full), discount with reason and owner approval, short stock recorded as pending items), **Sales History** (today's totals, cash/credit/pending/cancellation filters, date and search filters), **Receipt** (release pending items; cancellation request, owner approve/reject; owner-only cost and profit), **Returns & Exchanges** (list, return from a receipt within 7 days with refund at the receipt price or exchange, only sellable items restocked). Credit sales are the receipts in Customers & Billing (one list, `SaleRecords`, read by both; each line keeps the unit price and unit cost of the moment of the sale); the dashboard's sales figures come from this module (`SalesFigures`). A sale locks the product rows, sells what is on hand and keeps the rest pending (two cashiers selling the last item never take stock below zero); sales, releases, cancellation requests and the owner's decisions, and returns save in one transaction each, move stock through the stock ledger and write the audit trail |
 | 6 | Customers & Billing | **On the database (phases 3 and 4).** **Customers**: list with balances, overdue and credit hold; profile with aging, unpaid receipts and payments; add and edit; the owner allows one credit sale for a customer on hold; refund an advance. **Statements of Account** (final month-end and as-of, printable, with issue date and how to pay; owner-only correction of an issued SOA, printed on that month's statement). **Customer Payments** (cash or check; list, receive payment applied to the oldest receipts first, any excess kept as an advance that pays the next credit sales; payment details; correct a payment (the old values stay in its history) or void it (it stays listed, marked voided, and counts for nothing); a payment whose advance was already refunded cannot be cut below the refund). Payments are not stored as allocations: the ledger (`Ledger`) replays sales, payments and refunds by date, so a correction or void re-applies everything after it. Billing is monthly: the month-end SOA is handed to the customer and due 7 days after the month ends; an unpaid month rolls into the next SOA (e.g. an October – November SOA). The dashboard receivables come from this module. Payments, corrections, voids, refunds and SOA corrections save in one transaction each and write the audit trail; Inventory/Billing staff at "Owner approval" tick that the owner approved a correction, void or refund |
 | 7 | Reports | Built (frontend, sample data): **Overview** (this month's net sales and gross profit, receivables, payables) and six report pages, each with stat cards, tables with totals, Print / PDF and Export CSV for Excel on every table. **Sales & Profit** (by day, week or month with chart; products sold; cash and credit; returns), **Inventory** (current stock and value, low stock, stock in/out by product, movements, count variances), **Purchasing** (by supplier, orders, deliveries, supplier returns), **Suppliers** (unpaid invoices by due date, supplier list, price comparison), **Receivables** (balances, aging by customer with chart, payment history, collections by method), **Billing** (month-end statements by month). Dates come from the shared period picker (default: this month). Reports own no data: every table reads the owning module's service, and sales numbers come only from `SalesFigures` |
-| 8 | Administration | **On the database (phase 0):** Users, Roles & Permissions, Audit Trail and Settings; every save is in one transaction and writes the audit trail (who, when, IP, device, before and after, reason), and the audit trail cannot be changed or deleted (a database trigger). Backups are still frontend-first. **Users**: list, add/edit with role picker, user page (activity, sign-in history, access), reset password, unlock, deactivate/reactivate; your own role and the last active owner are protected. **Roles & Permissions**: role cards, permission matrix, edit Cashier and Inventory/Billing levels (Allowed / Owner approval / No access), reset to defaults; Owner is always full access and owner-only permissions cannot be given away. The levels are enforced at once on every page, menu link, button and cost or profit figure; creating purchase orders starts as owner-only until the client decides. **Audit Trail**: read-only log grouped by day with user, module, event and date filters, Export CSV of the filtered entries (opens in Excel), entry page with before/after changes and related entries. **Backup & Restore**: back up now, daily schedule with USB copy, history with failed backups, download, restore (type RESTORE + reason, safety copy first), restore from file, delete (not the newest good backup), restore history. **Settings**: store information, sales & receipts, pricing (markup choices), billing & credit, inventory, security, each saved on its own; saved values apply to every request (`ApplySettings`) |
+| 8 | Administration | **On the database (phase 0):** Users, Roles & Permissions, Audit Trail and Settings; every save is in one transaction and writes the audit trail (who, when, IP, device, before and after, reason), and the audit trail cannot be changed or deleted (a database trigger). Backups are real `pg_dump` files and restores run `pg_restore` in one transaction (phase 5; see Backup & Restore below). **Users**: list, add/edit with role picker, user page (activity, sign-in history, access), reset password, unlock, deactivate/reactivate; your own role and the last active owner are protected. **Roles & Permissions**: role cards, permission matrix, edit Cashier and Inventory/Billing levels (Allowed / Owner approval / No access), reset to defaults; Owner is always full access and owner-only permissions cannot be given away. The levels are enforced at once on every page, menu link, button and cost or profit figure; creating purchase orders starts as owner-only until the client decides. **Audit Trail**: read-only log grouped by day with user, module, event and date filters, Export CSV of the filtered entries (opens in Excel), entry page with before/after changes and related entries. **Backup & Restore**: back up now, daily schedule with USB copy, history with failed backups, download, restore (type RESTORE + reason, safety copy first), restore from file, delete (not the newest good backup), restore history. **Settings**: store information, sales & receipts, pricing (markup choices), billing & credit, inventory, security, each saved on its own; saved values apply to every request (`ApplySettings`) |
 
 ## Requirements
 
@@ -109,6 +108,11 @@ Run `php artisan migrate` without `--seed`: the sample accounts and records are 
 account is created on install and its password set by the owner (phase 5 adds the command). Then run
 `php artisan config:cache` and `php artisan view:cache`, and before each install run `composer audit` and `npm audit`.
 Do not start XAMPP's Apache on that computer: it would serve project files such as `.env` to the network.
+
+Backups: in Administration > Backup & Restore, set the backup folder (on a second drive) and the USB folder, then keep
+`php artisan schedule:work` running on the store computer (for example as a Windows Task Scheduler task at sign-in):
+it starts the daily automatic backup at the set time. If PostgreSQL is not in `C:\Program Files\PostgreSQL`, set
+`PG_BIN` in `.env` to the folder of `pg_dump.exe`.
 
 ## Tests and code style
 
@@ -186,3 +190,32 @@ psql -h ::1 -U okaynauto -d okaynauto -f database/demo/index-timings.sql
 It runs each query with its index, then drops the index inside a transaction, runs it again and rolls back (with the
 1,000,000 receipts: the newest page 0.2 ms with the index, 250 ms without; the totals row 0.24 s from the stored totals,
 2.4 s adding up the lines).
+
+## Saving: stored procedures
+
+The website never writes to a table itself. Its database roles may only read the tables; every INSERT, UPDATE and
+DELETE is a stored procedure (`database/migrations/2026_12_15_000500_create_write_procedures.php`, 51 procedures such as
+`sale_add`, `customer_payment_add`, `delivery_add`, `user_change`). Each one checks its input and the acting user,
+refuses with a message the form shows under the right field, and runs inside the saving transaction, so a refusal
+undoes the whole save. Each role runs only the procedures of its job: a cashier cannot run `user_unlock` or
+`setting_save`. The PHP side calls them through `App\Support\Procedure::call()`. To show it:
+
+```
+psql -h ::1 -U okaynauto -d okaynauto -f database/demo/write-procedures.sql
+```
+
+It plays the cashier role: direct writes are denied, a procedure saves, bad input is refused in words, a failed sale
+leaves nothing behind, and an owner-only procedure is denied. Everything is rolled back at the end.
+
+## Backup & Restore
+
+Administration > Backup & Restore (owner only) makes real backups: **Back up now** and the daily automatic backup run
+`pg_dump` into the backup folder (custom format, about 23 MB and 5 seconds with the 1,000,000 receipts) and copy the file
+to the USB folder when that is on; the schedule keeps the newest automatic backups and deletes older ones. **Restore**
+(a listed backup, or a `.dump` file from the USB drive) first checks the file is an OkayNAuto backup, makes a safety copy
+of the current data, then runs `pg_restore --clean --single-transaction`: if anything fails, nothing changes (about
+30 seconds with the 1,000,000 receipts). The backup history and the audit entries made since the copy are kept. Backup
+and restore run as the owner of the tables (`DB_OWNER_*`), because a restore drops and recreates them: this is the only
+part of the website that uses that login. Their history is written through owner-only stored procedures
+(`database/migrations/2026_12_15_000600_create_backup_procedures.php`). `php artisan okaynauto:backup --now` makes an
+automatic backup by hand. The sample backups in the history have no files, so they cannot be downloaded or restored.

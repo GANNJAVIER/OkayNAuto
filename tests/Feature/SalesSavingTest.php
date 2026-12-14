@@ -73,7 +73,7 @@ class SalesSavingTest extends TestCase
         $this->assertSame('₱1,110.00.', $audit->description);
 
         // A later cost change does not move the stored price and cost.
-        DB::table('products')->where('id', 1)->update(['cost' => 500]);
+        $this->asFixtures(fn () => DB::table('products')->where('id', 1)->update(['cost' => 500]));
         $sale = app(SaleService::class)->find(168);
         $this->assertSame(240.0, $sale->items->firstWhere('product_id', 1)->unit_cost);
         $this->assertSame(1110.0, $sale->total);
@@ -161,8 +161,11 @@ class SalesSavingTest extends TestCase
         DB::enableQueryLog();
         $this->actingAs($this->user('maricel'));
         $this->sell(['tendered' => 5000, 'items' => [['product_id' => 4, 'quantity' => 3]]])->assertSessionHasNoErrors();
-        $locks = collect(DB::getQueryLog())->pluck('query')->filter(fn ($q) => str_contains($q, 'from "products"') && str_contains($q, 'for update'));
-        $this->assertNotEmpty($locks, 'The sale must lock the product rows (SELECT … FOR UPDATE) before reading stock.');
+        $log = collect(DB::getQueryLog());
+        $lock = $log->search(fn ($q) => str_contains($q['query'], 'CALL row_lock') && $q['bindings'][0] === 'products');
+        $read = $log->search(fn ($q) => str_contains($q['query'], 'from "products"') && str_contains($q['query'], '"stock"'));
+        $this->assertNotFalse($lock, 'The sale must lock the product rows (row_lock: SELECT … FOR UPDATE) before reading stock.');
+        $this->assertLessThan($read, $lock, 'The lock comes before the stock is read.');
 
         $this->actingAs($this->user('owner'));
         $this->sell(['tendered' => 5000, 'items' => [['product_id' => 4, 'quantity' => 3]]])->assertSessionHasNoErrors()
@@ -176,7 +179,7 @@ class SalesSavingTest extends TestCase
 
         // The database refuses negative stock whatever the code does.
         $this->expectException(QueryException::class);
-        DB::table('products')->where('id', 4)->update(['stock' => -1]);
+        $this->asFixtures(fn () => DB::table('products')->where('id', 4)->update(['stock' => -1]));
     }
 
     public function test_credit_hold_blocks_credit_until_the_owner_allows_one_sale(): void
@@ -377,6 +380,6 @@ class SalesSavingTest extends TestCase
 
         // The database keeps names unique whatever the capitals.
         $this->expectException(QueryException::class);
-        DB::table('customers')->insert(['name' => 'OCAMPO FLEET', 'phone' => '1', 'approved_on' => today()]);
+        $this->asFixtures(fn () => DB::table('customers')->insert(['name' => 'OCAMPO FLEET', 'phone' => '1', 'approved_on' => today()]));
     }
 }

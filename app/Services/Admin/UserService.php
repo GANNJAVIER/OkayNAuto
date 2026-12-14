@@ -7,6 +7,8 @@ use App\Enums\Role;
 use App\Enums\SignInResult;
 use App\Enums\UserStatus;
 use App\Models\User;
+use App\Support\Lock;
+use App\Support\Procedure;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -106,10 +108,10 @@ class UserService
         $username = mb_strtolower(trim($username));
 
         return DB::transaction(function () use ($username, $password, $ip, $device) {
-            $user = User::query()->whereRaw('lower(username) = ?', [$username])->lockForUpdate()->first();
-            $record = fn (SignInResult $result) => DB::table('sign_in_attempts')->insert([
-                'user_id' => $user?->id, 'username' => mb_substr($username, 0, 50), 'result' => $result->value,
-                'ip' => $ip, 'device' => $device, 'at' => now(),
+            $id = User::query()->whereRaw('lower(username) = ?', [$username])->value('id');
+            $user = $id ? User::query()->find(self::lock((int) $id)) : null;
+            $record = fn (SignInResult $result) => Procedure::call('sign_in_attempt_add', [
+                'username' => mb_substr($username, 0, 50), 'user_id' => $user?->id, 'result' => $result, 'ip' => $ip, 'device' => $device,
             ]);
 
             if (! $user) {
@@ -129,18 +131,12 @@ class UserService
             }
 
             if (! Hash::check($password, $user->password)) {
-                $user->failed_attempts++;
-                $locked = $user->failed_attempts >= $this->maxFailedAttempts();
-                if ($locked) {
-                    $user->status = UserStatus::Locked;
-                    $user->locked_at = now();
-                }
-                $user->save();
+                $failed = Procedure::call('user_sign_in_failed', ['user_id' => $user->id, 'max' => $this->maxFailedAttempts(), 'locked' => null, 'attempts' => null]);
                 $record(SignInResult::WrongPassword);
 
-                if ($locked) {
+                if ($failed->p_locked) {
                     $this->audit->record('Users', AuditEvent::Security, 'Account locked', $user->username,
-                        "{$user->failed_attempts} wrong passwords in a row.", userId: $user->id);
+                        "{$failed->p_attempts} wrong passwords in a row.", userId: $user->id);
 
                     return [SignInResult::Locked, null];
                 }
@@ -148,10 +144,10 @@ class UserService
                 return [SignInResult::WrongPassword, null];
             }
 
-            if (Hash::needsRehash($user->password)) {
-                $user->password = $password;
-            }
-            $user->forceFill(['failed_attempts' => 0, 'last_login_at' => now(), 'last_login_device' => $device])->save();
+            Procedure::call('user_sign_in_succeeded', [
+                'user_id' => $user->id, 'device' => $device, 'password_hash' => Hash::needsRehash($user->password) ? Hash::make($password) : null,
+            ]);
+            $user->refresh();
             $record(SignInResult::Success);
             $this->audit->record('Users', AuditEvent::Security, 'Signed in', $user->username, userId: $user->id);
 
@@ -184,13 +180,12 @@ class UserService
     public function create(array $data): User
     {
         return DB::transaction(function () use ($data) {
-            $user = new User;
-            $user->forceFill([
-                'name' => $data['name'], 'username' => mb_strtolower($data['username']), 'role' => Role::from($data['role']),
-                'status' => UserStatus::Active, 'phone' => $data['phone'] ?? null, 'email' => $data['email'] ?? null,
-                'notes' => $data['notes'] ?? null, 'password' => $data['password'],
-                'must_change_password' => (bool) ($data['must_change_password'] ?? true), 'created_by' => auth()->id(),
-            ])->save();
+            $id = Procedure::call('user_add', [
+                'actor' => auth()->id(), 'name' => $data['name'], 'username' => mb_strtolower($data['username']), 'role' => $data['role'],
+                'phone' => $data['phone'] ?? null, 'email' => $data['email'] ?? null, 'notes' => $data['notes'] ?? null,
+                'password_hash' => Hash::make($data['password']), 'must_change' => (bool) ($data['must_change_password'] ?? true), 'id' => null,
+            ])->p_id;
+            $user = User::query()->findOrFail($id);
 
             $this->audit->record('Users', AuditEvent::Created, 'Created user account', $user->username, $user->name, [
                 ['field' => 'Role', 'old' => null, 'new' => $user->role->label()],
@@ -207,7 +202,7 @@ class UserService
     public function update(int $id, array $data): void
     {
         DB::transaction(function () use ($id, $data) {
-            $user = User::query()->lockForUpdate()->findOrFail($id);
+            $user = User::query()->findOrFail(self::lock($id));
             $labels = ['name' => 'Full name', 'username' => 'Username', 'role' => 'Role', 'phone' => 'Phone', 'email' => 'Email', 'notes' => 'Notes'];
             $new = [
                 'name' => $data['name'], 'username' => mb_strtolower($data['username']), 'role' => Role::from($data['role']),
@@ -226,7 +221,7 @@ class UserService
                 return;
             }
 
-            $user->forceFill($new)->save();
+            Procedure::call('user_change', ['actor' => auth()->id(), 'id' => $user->id] + $new);
             $this->audit->record('Users', AuditEvent::Updated, 'Changed user account', $user->username, $user->name, $changes);
         });
     }
@@ -234,11 +229,9 @@ class UserService
     public function deactivate(int $id, string $reason): void
     {
         DB::transaction(function () use ($id, $reason) {
-            $user = User::query()->lockForUpdate()->findOrFail($id);
+            $user = User::query()->findOrFail(self::lock($id));
             $old = $user->status;
-            $user->forceFill([
-                'status' => UserStatus::Inactive, 'deactivated_at' => now(), 'deactivated_by' => auth()->id(), 'deactivation_reason' => $reason,
-            ])->save();
+            Procedure::call('user_deactivate', ['actor' => auth()->id(), 'id' => $user->id, 'reason' => $reason], 'reason');
             $this->audit->record('Users', AuditEvent::Voided, 'Deactivated user account', $user->username, $user->name,
                 [['field' => 'Status', 'old' => $old->label(), 'new' => UserStatus::Inactive->label()]], $reason);
         });
@@ -247,11 +240,8 @@ class UserService
     public function reactivate(int $id): void
     {
         DB::transaction(function () use ($id) {
-            $user = User::query()->lockForUpdate()->findOrFail($id);
-            $user->forceFill([
-                'status' => UserStatus::Active, 'failed_attempts' => 0, 'locked_at' => null,
-                'deactivated_at' => null, 'deactivated_by' => null, 'deactivation_reason' => null,
-            ])->save();
+            $user = User::query()->findOrFail(self::lock($id));
+            Procedure::call('user_reactivate', ['actor' => auth()->id(), 'id' => $user->id]);
             $this->audit->record('Users', AuditEvent::Updated, 'Reactivated user account', $user->username, $user->name,
                 [['field' => 'Status', 'old' => UserStatus::Inactive->label(), 'new' => UserStatus::Active->label()]]);
         });
@@ -260,8 +250,8 @@ class UserService
     public function unlock(int $id): void
     {
         DB::transaction(function () use ($id) {
-            $user = User::query()->lockForUpdate()->findOrFail($id);
-            $user->forceFill(['status' => UserStatus::Active, 'failed_attempts' => 0, 'locked_at' => null])->save();
+            $user = User::query()->findOrFail(self::lock($id));
+            Procedure::call('user_unlock', ['actor' => auth()->id(), 'id' => $user->id]);
             $this->audit->record('Users', AuditEvent::Security, 'Unlocked user account', $user->username, $user->name,
                 [['field' => 'Status', 'old' => UserStatus::Locked->label(), 'new' => UserStatus::Active->label()]]);
         });
@@ -273,12 +263,11 @@ class UserService
     public function setTemporaryPassword(int $id, string $password, bool $mustChange): void
     {
         DB::transaction(function () use ($id, $password, $mustChange) {
-            $user = User::query()->lockForUpdate()->findOrFail($id);
+            $user = User::query()->findOrFail(self::lock($id));
             $wasLocked = $user->status === UserStatus::Locked;
-            $user->forceFill([
-                'password' => $password, 'must_change_password' => $mustChange, 'password_changed_at' => now(),
-                'failed_attempts' => 0, 'locked_at' => null, 'status' => UserStatus::Active,
-            ])->save();
+            Procedure::call('user_password_set', [
+                'actor' => auth()->id(), 'id' => $user->id, 'password_hash' => Hash::make($password), 'must_change' => $mustChange,
+            ], 'password');
             $this->audit->record('Users', AuditEvent::Security, 'Set temporary password', $user->username, $user->name,
                 $wasLocked ? [['field' => 'Status', 'old' => UserStatus::Locked->label(), 'new' => UserStatus::Active->label()]] : []);
         });
@@ -290,9 +279,20 @@ class UserService
     public function changeOwnPassword(User $user, string $password): void
     {
         DB::transaction(function () use ($user, $password) {
-            $user->forceFill(['password' => $password, 'must_change_password' => false, 'password_changed_at' => now()])->save();
+            Procedure::call('user_password_change_own', ['user_id' => $user->id, 'password_hash' => Hash::make($password)], 'password');
+            $user->refresh();
             $this->audit->record('Users', AuditEvent::Security, 'Changed own password', $user->username, userId: $user->id);
         });
+    }
+
+    /**
+     * Locks the user's row for this transaction (procedure row_lock) and gives the id back.
+     */
+    private static function lock(int $id): int
+    {
+        Lock::rows('users', [$id]);
+
+        return $id;
     }
 
     private function all(): Collection

@@ -13,6 +13,8 @@ use App\Services\Inventory\StockLedger;
 use App\Services\Suppliers\SupplierService;
 use App\Support\DocumentNumber;
 use App\Support\Format;
+use App\Support\Lock;
+use App\Support\Procedure;
 use App\Support\SampleData;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -217,12 +219,10 @@ class PurchaseService
                 'product_id' => (int) $l['product_id'], 'quantity' => (int) $l['quantity'], 'unit_cost' => round((float) $l['unit_cost'], 2),
             ])->values();
 
-            DB::table('purchase_orders')->insert([
-                'id' => $id, 'supplier_id' => (int) $data['supplier_id'], 'date' => today()->toDateString(), 'ordered_at' => now(),
-                'expected' => $data['expected'] ?? null, 'notes' => filled($data['notes'] ?? null) ? trim($data['notes']) : null,
-                'ordered_by' => auth()->id(),
-            ]);
-            DB::table('purchase_order_lines')->insert($lines->map(fn ($l) => ['purchase_order_id' => $id] + $l)->all());
+            Procedure::call('purchase_order_add', [
+                'actor' => auth()->id(), 'id' => $id, 'supplier_id' => (int) $data['supplier_id'], 'expected' => $data['expected'] ?? null,
+                'notes' => filled($data['notes'] ?? null) ? trim($data['notes']) : null, 'lines' => $lines->all(),
+            ], 'lines');
 
             $total = $lines->sum(fn ($l) => $l['quantity'] * $l['unit_cost']);
             $this->audit->record('Purchasing', AuditEvent::Created, 'Created purchase order', $number,
@@ -245,7 +245,7 @@ class PurchaseService
     public function cancelOrder(int $id, string $reason): object
     {
         DB::transaction(function () use ($id, $reason) {
-            DB::table('purchase_orders')->where('id', $id)->lockForUpdate()->first() ?? abort(404);
+            Lock::row('purchase_orders', $id) ?? abort(404);
             $this->records->refresh();
             $order = $this->findOrder($id);
 
@@ -253,9 +253,7 @@ class PurchaseService
                 throw ValidationException::withMessages(['reason' => "{$order->number} is {$order->status->label()}: there is nothing left to cancel."]);
             }
 
-            DB::table('purchase_orders')->where('id', $id)->update([
-                'cancelled_at' => now(), 'cancelled_by' => auth()->id(), 'cancel_reason' => trim($reason),
-            ]);
+            Procedure::call('purchase_order_cancel', ['actor' => auth()->id(), 'id' => $id, 'reason' => trim($reason)], 'reason');
 
             $nothingArrived = $order->status === PurchaseOrderStatus::Ordered;
             $this->audit->record('Purchasing', AuditEvent::Voided, $nothingArrived ? 'Cancelled purchase order' : 'Closed rest of purchase order',
@@ -280,7 +278,7 @@ class PurchaseService
     public function receiveDelivery(int $orderId, array $data): object
     {
         $id = DB::transaction(function () use ($orderId, $data) {
-            DB::table('purchase_orders')->where('id', $orderId)->lockForUpdate()->first() ?? abort(404);
+            Lock::row('purchase_orders', $orderId) ?? abort(404);
             $this->records->refresh();
             $order = $this->findOrder($orderId);
             if (! $order->status->isOpen()) {
@@ -304,16 +302,13 @@ class PurchaseService
 
             $number = DocumentNumber::next('DR');
             $id = DocumentNumber::id($number);
-            DB::table('deliveries')->insert([
-                'id' => $id, 'purchase_order_id' => $orderId, 'received_at' => $data['date'].' '.now()->format('H:i:s'),
-                'received_by' => auth()->id(), 'notes' => filled($data['notes'] ?? null) ? trim($data['notes']) : null,
-            ]);
-            DB::table('delivery_lines')->insert($lines->map(fn ($l) => ['delivery_id' => $id] + $l)->all());
             $invoiceTotal = round((float) $data['invoice_total'], 2);
-            DB::table('supplier_invoices')->insert([
-                'delivery_id' => $id, 'supplier_id' => $order->supplier_id, 'invoice' => trim($data['invoice']), 'invoice_date' => $data['date'],
-                'amount' => $invoiceTotal, 'adjustment_note' => filled($data['adjustment_note'] ?? null) ? trim($data['adjustment_note']) : null,
-            ]);
+            Procedure::call('delivery_add', [
+                'actor' => auth()->id(), 'id' => $id, 'order_id' => $orderId, 'received_at' => $data['date'].' '.now()->format('H:i:s'),
+                'notes' => filled($data['notes'] ?? null) ? trim($data['notes']) : null, 'lines' => $lines->all(),
+                'invoice' => trim($data['invoice']), 'invoice_date' => $data['date'], 'invoice_amount' => $invoiceTotal,
+                'adjustment_note' => filled($data['adjustment_note'] ?? null) ? trim($data['adjustment_note']) : null,
+            ], 'lines');
 
             StockLedger::lock($lines->pluck('product_id')->all());
             $costChanges = [];
@@ -322,7 +317,7 @@ class PurchaseService
                 if ($l['accepted'] > 0) {
                     $rejected = $l['rejected'] ? "{$l['rejected']} rejected: ".mb_strtolower(RejectReason::from($l['reject_reason'])->label()) : null;
                     StockLedger::post($l['product_id'], MovementType::StockIn, 'Delivery', $number, $l['accepted'], $rejected, $l['unit_cost']);
-                    $old = $this->products->changeCost($l['product_id'], $l['unit_cost'], "Delivery {$number} from {$order->supplier}");
+                    $old = $this->products->changeCost($l['product_id'], $l['unit_cost'], "Delivery {$number} from {$order->supplier}", $id);
                     if (abs($old - $l['unit_cost']) >= 0.005) {
                         $costChanges[] = ['field' => "Cost of {$line->name}", 'old' => Format::money($old), 'new' => Format::money($l['unit_cost'])];
                     }

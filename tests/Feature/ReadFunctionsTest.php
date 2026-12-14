@@ -25,14 +25,14 @@ class ReadFunctionsTest extends TestCase
         $sale = DB::table('sales')->where('cancel_approved', true)->value('id'); // even a cancelled sale
         $before = DB::table('sales')->find($sale);
         $product = DB::table('products')->whereNotIn('id', DB::table('sale_items')->where('sale_id', $sale)->select('product_id'))->value('id');
-        DB::table('sale_items')->insert(['sale_id' => $sale, 'product_id' => $product, 'quantity' => 2, 'unit_price' => 100, 'unit_cost' => 60, 'released' => 2]);
-        DB::table('sale_items')->where('sale_id', $sale)->where('product_id', $product)->update(['quantity' => 3]);
+        $this->asFixtures(fn () => DB::table('sale_items')->insert(['sale_id' => $sale, 'product_id' => $product, 'quantity' => 2, 'unit_price' => 100, 'unit_cost' => 60, 'released' => 2]));
+        $this->asFixtures(fn () => DB::table('sale_items')->where('sale_id', $sale)->where('product_id', $product)->update(['quantity' => 3]));
         $after = DB::table('sales')->find($sale);
         $this->assertSame($before->item_count + 3, $after->item_count);
         $this->assertEquals($before->subtotal + 300, $after->subtotal);
         $this->assertEquals($before->cost + 180, $after->cost);
 
-        DB::table('sale_items')->where('sale_id', $sale)->where('product_id', $product)->delete();
+        $this->asFixtures(fn () => DB::table('sale_items')->where('sale_id', $sale)->where('product_id', $product)->delete());
         $this->assertEquals($before->subtotal, DB::table('sales')->where('id', $sale)->value('subtotal'));
         $this->assertSame(0, $this->salesWithWrongTotals());
     }
