@@ -195,10 +195,10 @@ class InventorySupplierSavingTest extends TestCase
             'primary_agent' => 1,
         ])->assertSessionHasNoErrors();
 
-        $supplier = DB::table('suppliers')->where('code', 'SUP-F')->first();
+        $supplier = DB::table('suppliers')->where('code', 'SUP-K')->first();
         $this->assertSame('Pasig Auto Supply', $supplier->name);
         $this->assertSame(['Rico Tan' => false, 'Mia Lim' => true], DB::table('supplier_agents')->where('supplier_id', $supplier->id)->orderBy('position')->pluck('is_primary', 'name')->all());
-        $this->audit('Added supplier', 'SUP-F');
+        $this->audit('Added supplier', 'SUP-K');
 
         // It shows on every screen that lists suppliers.
         $this->withoutVite();
@@ -237,7 +237,7 @@ class InventorySupplierSavingTest extends TestCase
         $this->patch('/suppliers/2/status')->assertForbidden();
         $this->post('/suppliers/1/products', ['product_id' => 7, 'cost' => 50])->assertForbidden();
         $this->assertDatabaseHas('suppliers', ['id' => 2, 'status' => 'active']);
-        $this->assertDatabaseCount('suppliers', 5);
+        $this->assertDatabaseCount('suppliers', 10);
     }
 
     public function test_supplier_products_add_change_and_remove(): void

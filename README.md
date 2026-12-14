@@ -163,3 +163,26 @@ plan for moving from sample data to PostgreSQL (section 1).
 entity-relationship diagram (Mermaid, shown as a diagram on GitHub). It is generated from the live database: after a
 migration, run `php artisan migrate:fresh --seed`, then `php database/schema-doc.php`. **[docs/DATA-FLOW.md](docs/DATA-FLOW.md)**
 lists the external entities, processes and the tables each one reads and writes, for the data-flow diagrams.
+
+## Generated sales history (1,000,000 receipts)
+
+`php artisan okaynauto:generate-history` loads 1,000,000 receipts from Jan 1, 2024 to now with PostgreSQL's
+`generate_series()` (stored procedure `generate_sales_history`, in
+`database/migrations/2026_12_15_000300_create_sales_history_generator.php`). They use the existing five trusted
+customers, ten suppliers' products, cashiers and owner, and leave today's balances and stock untouched. It takes about
+two minutes and adds about 400 MB. The generated receipts are numbered from SR-1000001, so the app's own numbers never
+meet them; `--remove` takes them out again, and `--total=5000` makes a smaller set. It is not part of
+`migrate:fresh --seed` and the tests do not need it.
+
+With the history loaded every screen still opens in about a second (Statements and the Billing report, which replay
+every credit sale, in about three): the Sales History, dashboard, reports and Billing page, filter and total inside
+PostgreSQL with stored functions and indexes (`database/migrations/2026_12_15_000400_create_read_functions.php`), and
+each sale keeps its own totals (trigger `sale_items_totals`). To show the indexes at work:
+
+```
+psql -h ::1 -U okaynauto -d okaynauto -f database/demo/index-timings.sql
+```
+
+It runs each query with its index, then drops the index inside a transaction, runs it again and rolls back (with the
+1,000,000 receipts: the newest page 0.2 ms with the index, 250 ms without; the totals row 0.24 s from the stored totals,
+2.4 s adding up the lines).

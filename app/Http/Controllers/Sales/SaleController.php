@@ -28,11 +28,14 @@ class SaleController extends Controller
         $filters = $request->only(['q', 'type', 'status', 'from', 'to']);
         $preview = $request->query('preview');
 
-        $sales = $preview === 'empty' ? collect() : $this->sales->list($filters);
+        // One page of sales, and the totals row of every page, from the database.
+        [$sales, $totals] = $preview === 'empty'
+            ? [Pages::of(collect()), (object) ['counted' => 0, 'items' => 0, 'total' => 0.0]]
+            : $this->sales->page($filters, (int) config('okaynauto.per_page'));
 
         return view('sales.index', [
-            'sales' => Pages::of($sales),
-            'allSales' => $sales, // the totals row counts every page
+            'sales' => $sales,
+            'totals' => $totals,
             'summary' => $this->sales->summary(),
             'filtered' => array_filter($filters) !== [],
             'loadError' => $preview === 'error',

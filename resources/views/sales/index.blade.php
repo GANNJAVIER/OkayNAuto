@@ -125,13 +125,12 @@
                     </tr>
                 @endforelse
 
-                @if ($allSales->isNotEmpty())
-                    @php($counted = $allSales->where('status', '!=', SaleStatus::Cancelled))
+                @if ($sales->total() > 0)
                     <x-slot:foot>
                         <tr class="fw-semibold">
-                            <td colspan="3">Total ({{ $counted->count() }} {{ Str::plural('sale', $counted->count()) }}, cancelled not counted{{ $sales->hasPages() ? ', all pages' : '' }})</td>
-                            <td class="ona-num">{{ $counted->sum('item_count') }}</td>
-                            <td class="ona-num">@money($counted->sum('total'))</td>
+                            <td colspan="3">Total ({{ number_format($totals->counted) }} {{ Str::plural('sale', $totals->counted) }}, cancelled not counted{{ $sales->hasPages() ? ', all pages' : '' }})</td>
+                            <td class="ona-num">{{ number_format($totals->items) }}</td>
+                            <td class="ona-num">@money($totals->total)</td>
                             <td colspan="3"></td>
                         </tr>
                     </x-slot:foot>

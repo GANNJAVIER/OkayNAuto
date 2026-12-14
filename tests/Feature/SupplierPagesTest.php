@@ -119,8 +119,8 @@ class SupplierPagesTest extends TestCase
         $this->post('/suppliers', [
             'name' => 'New Supplier', 'payment_term' => 'net30', 'phone' => '0917-555-0100',
             'agents' => [['name' => '', 'role' => 'Sales agent', 'phone' => '', 'messenger' => '']],
-        ])->assertSessionHasNoErrors()->assertRedirect(route('suppliers.show', DB::table('suppliers')->where('code', 'SUP-F')->value('id')));
-        $this->assertDatabaseCount('supplier_agents', 6);
+        ])->assertSessionHasNoErrors()->assertRedirect(route('suppliers.show', DB::table('suppliers')->where('code', 'SUP-K')->value('id')));
+        $this->assertDatabaseCount('supplier_agents', 12);
 
         // A row with a phone but no name still needs the name, under its own index.
         $this->post('/suppliers', [
@@ -142,7 +142,7 @@ class SupplierPagesTest extends TestCase
     public function test_supplier_saves(): void
     {
         $this->post('/suppliers', ['name' => 'New Supplier', 'payment_term' => 'net30', 'phone' => '0917-555-0100'])
-            ->assertRedirect(route('suppliers.show', DB::table('suppliers')->where('code', 'SUP-F')->value('id')))
+            ->assertRedirect(route('suppliers.show', DB::table('suppliers')->where('code', 'SUP-K')->value('id')))
             ->assertSessionHas('success')
             ->assertSessionMissing('info');
 
@@ -229,7 +229,7 @@ class SupplierPagesTest extends TestCase
     {
         $this->get('/suppliers/price-comparison')
             ->assertOk()
-            ->assertSeeInOrder(['Engine Oil 10W-40 (1L)', 'Southpoint', '₱228.00', 'Lowest', 'Dec 01, 2026', 'Northstar', '₱232.00', '+₱4.00', 'Quote', 'Bayview', '₱240.00', '+₱12.00'])
+            ->assertSeeInOrder(['Engine Oil 10W-40 (1L)', 'Southpoint', '₱228.00', 'Lowest', 'Dec 01, 2026', 'Northstar', '₱232.00', '+₱4.00', 'Quote', 'Laguna Lakeside', '₱236.00', '+₱8.00', 'Quote', 'Bayview', '₱240.00', '+₱12.00'])
             ->assertSee('1 supplier only');
 
         $this->get('/suppliers/price-comparison?category=Batteries')

@@ -260,6 +260,9 @@ The views get the signed-in account as `$currentUser` (a `User` model: `name`, `
   (`App\Support\ChartSummary`: total, highest and lowest per series; each share of a doughnut) in the canvas's
   `aria-label`. The accessibility test fails for a chart without one.
 - Format money in JS with `formatPeso()` from `js/utils/format.js`.
+- Loading screen (`partials/page-loader`, `js/components/page-loader.js`): covers the page until its assets load, and
+  again when a link or form opens another page. Downloads, exports (`/export`, `/download`), new tabs and submits a
+  script cancels are skipped; add `data-no-loader` to any other link or form that does not leave the page.
 
 ## 10. Code style and checks
 
@@ -502,7 +505,24 @@ The views get the signed-in account as `$currentUser` (a `User` model: `name`, `
   `okn_app`). The website cannot create, alter, drop or truncate anything, and `audit_logs`, `stock_movements` and
   `sign_in_attempts` are append-only for it. A new table gets the website's privileges automatically (default
   privileges); a new function or procedure gets none until its migration GRANTs EXECUTE to the roles that need it.
-- **Triggers** (`2026_12_15_000200_create_triggers.php`): stock and low-stock alerts (section 15); payment, sale and
+- **Generated history.** `generate_sales_history()` (owner only; `php artisan okaynauto:generate-history`) adds
+  1,000,000 receipts with ids from 1,000,001; credit sales among them stop before Jul 2026 and are all paid, and
+  stock is not changed. A screen or report must never load all sales into PHP: page, filter and total in SQL.
+- **Reading sales: stored functions** (`2026_12_15_000400_create_read_functions.php`). `search_sales()` gives one page
+  of sale ids for the Sales History filters and `search_sales_totals()` its count and totals row
+  (`SaleService::page()`, a real `LengthAwarePaginator`); `sales_figures()`, `sales_by_product()` and
+  `sales_by_payment_type()` add up a date range for the dashboard and reports (`SalesFigures`);
+  `pending_and_cancellations()` the waiting work; `credit_receipts()` Billing's receipts (`SaleRecords::creditSales()`).
+  `SaleRecords::rows($ids)` loads only the sales asked for. `SaleService::list()` still returns every match: use it
+  only with filters that keep the list small (tests, a day). A new function GRANTs EXECUTE to `okn_app` and
+  `okn_readonly` and REVOKEs it from PUBLIC.
+- **Sale totals on the sale** (`2026_12_15_000250_add_sale_totals.php`): `sales.item_count`, `subtotal` (before the
+  discount) and `cost` are kept equal to the sale's lines by the trigger `sale_items_totals`; never write them
+  yourself. A bulk load that turns the triggers off must fill them in (the generator does).
+- **Indexes for the history**: `sales (sold_at DESC, id DESC)` for the newest page, partial indexes for credit sales,
+  waiting cancellations and pending lines, and `sale_items (sale_id) INCLUDE (…)` for reading lines.
+  `database/demo/index-timings.sql` shows each query with and without its index.
+- **Triggers** (`2026_12_15_000200_create_triggers.php`, `…000250_add_sale_totals.php`): stock and low-stock alerts (section 15); payment, sale and
   delivery dates cannot be in the future, and a voided payment or an approved cancellation cannot be changed, even by
   the owner in pgAdmin; a change made directly in the database (not by `okaynauto_web`) to a monitored table is added
   to the audit trail as module "Database", event security, with the changed fields. Seeders set

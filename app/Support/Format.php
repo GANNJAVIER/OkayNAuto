@@ -30,4 +30,20 @@ class Format
     {
         return number_format($value, $decimals);
     }
+
+    /**
+     * A list cut to its first few: "SR-0071, SR-0098, SR-0118 and 117 more". A payment
+     * of a month's credit sales can pay over a hundred receipts.
+     *
+     * @param  iterable<int, string>  $items
+     */
+    public static function list(iterable $items, int $show = 3): string
+    {
+        $items = collect($items)->values();
+        if ($items->count() <= $show + 1) {
+            return $items->join(', ');
+        }
+
+        return $items->take($show)->join(', ').' and '.number_format($items->count() - $show).' more';
+    }
 }

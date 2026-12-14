@@ -10,6 +10,8 @@
     @stack('styles')
 </head>
 <body>
+    @include('partials.page-loader')
+
     <div class="ona-shell">
         <x-sidebar />
 

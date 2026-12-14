@@ -59,7 +59,7 @@ class PaymentController extends Controller
 
         return redirect()->route('billing.payments.show', $payment->id)
             ->with('success', "{$payment->reference}: payment of ".Format::money($payment->amount)." from {$payment->customer} recorded."
-                .($payment->allocations->isNotEmpty() ? ' Applied to '.$payment->allocations->pluck('reference')->join(', ').'.' : '')
+                .($payment->allocations->isNotEmpty() ? ' Applied to '.Format::list($payment->allocations->pluck('reference')).'.' : '')
                 .($payment->advance > 0 ? ' '.Format::money($payment->advance).' kept as an advance.' : ''));
     }
 

@@ -189,9 +189,13 @@ class Ledger
         $rows = $this->rows();
 
         // Receipts are the credit sales in Sales: never typed here.
-        $receipts = $this->sales->creditSales($cutoff)->sortBy([['date', 'asc'], ['id', 'asc']])->values()->each(function ($r) use ($customers) {
+        // Thousands of receipts with the generated history: plain sorts and one due date per month.
+        $receipts = $this->sales->creditSales($cutoff)->all();
+        usort($receipts, fn ($a, $b) => [$a->date, $a->id] <=> [$b->date, $b->id]);
+        $dueDates = [];
+        $receipts = collect($receipts)->each(function ($r) use ($customers, &$dueDates) {
             $r->customer = $customers[$r->customer_id]->name;
-            $r->due_date = self::dueDate($r->date);
+            $r->due_date = $dueDates[substr($r->date, 0, 7)] ??= self::dueDate($r->date);
             $r->paid = 0.0;
             $r->balance = $r->amount;
         });
@@ -214,11 +218,13 @@ class Ledger
             return $r;
         })->values();
 
-        $events = collect()
-            ->concat($receipts->map(fn ($r) => ['date' => $r->date, 'order' => 0, 'id' => $r->id, 'item' => $r]))
-            ->concat($payments->map(fn ($p) => ['date' => $p->date, 'order' => 1, 'id' => $p->id, 'item' => $p]))
-            ->concat($refunds->map(fn ($r) => ['date' => $r->date, 'order' => 2, 'id' => $r->id, 'item' => $r]))
-            ->sortBy([['date', 'asc'], ['order', 'asc'], ['id', 'asc']]);
+        $events = [];
+        foreach ([0 => $receipts, 1 => $payments, 2 => $refunds] as $order => $items) {
+            foreach ($items as $item) {
+                $events[] = ['date' => $item->date, 'order' => $order, 'id' => $item->id, 'item' => $item];
+            }
+        }
+        usort($events, fn ($a, $b) => [$a['date'], $a['order'], $a['id']] <=> [$b['date'], $b['order'], $b['id']]);
 
         $apply = function (object $payment, object $receipt, float $amount) {
             $receipt->paid = round($receipt->paid + $amount, 2);
@@ -226,9 +232,15 @@ class Ledger
             $payment->allocations->push((object) ['receipt_id' => $receipt->id, 'reference' => $receipt->reference, 'date' => $receipt->date, 'amount' => $amount]);
         };
 
+        // Looked up by id and by customer: with the generated history there are thousands of receipts.
+        $receiptsById = $receipts->keyBy('id');
+        $receiptsOf = $receipts->groupBy('customer_id');
+        $paymentsOf = $payments->groupBy('customer_id');
+
         foreach ($events as $event) {
             $item = $event['item'];
-            $credit = $payments->filter(fn ($p) => $p->customer_id === $item->customer_id && $p->advance > 0 && $p->date <= $event['date']);
+            $credit = $event['order'] === 1 ? collect() : $paymentsOf->get($item->customer_id, collect())
+                ->filter(fn ($p) => $p->advance > 0 && $p->date <= $event['date']);
 
             if ($event['order'] === 0) {         // a credit sale: paid from the customer's advance first
                 foreach ($credit as $payment) {
@@ -239,10 +251,10 @@ class Ledger
                     }
                 }
             } elseif ($event['order'] === 1) {   // a payment: oldest open receipts first
-                $open = $receipts->filter(fn ($r) => $r->customer_id === $item->customer_id && $r->date <= $item->date && $r->balance > 0);
+                $open = $receiptsOf->get($item->customer_id, collect())->filter(fn ($r) => $r->date <= $item->date && $r->balance > 0);
                 $split = self::allocate($open, $item->amount);
                 foreach ($split['allocations'] as $a) {
-                    $apply($item, $receipts->firstWhere('id', $a['receipt_id']), $a['amount']);
+                    $apply($item, $receiptsById[$a['receipt_id']], $a['amount']);
                 }
                 $item->advance = $split['advance'];
             } else {                             // a refund: pays back the oldest advance first
@@ -260,8 +272,7 @@ class Ledger
         $all->each(fn ($p) => $p->applied = round($p->allocations->sum('amount'), 2));
 
         $receipts->each(function ($r) use ($today) {
-            $due = Carbon::parse($r->due_date);
-            $r->days_overdue = $r->balance > 0 && $due->lt($today) ? (int) $due->diffInDays($today) : 0;
+            $r->days_overdue = $r->balance > 0 && $r->due_date < $today->toDateString() ? (int) Carbon::parse($r->due_date)->diffInDays($today) : 0;
             $r->status = match (true) {
                 $r->balance <= 0 => BalanceStatus::Paid,
                 $r->days_overdue > 0 => BalanceStatus::Overdue,

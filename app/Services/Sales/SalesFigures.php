@@ -4,9 +4,10 @@ namespace App\Services\Sales;
 
 use App\Enums\PaymentType;
 use App\Enums\ReturnResolution;
-use App\Enums\SaleStatus;
+use App\Services\Inventory\ProductService;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 
 /**
  * The one calculation of the sales figures for a date range. The dashboard,
@@ -23,12 +24,17 @@ use Illuminate\Support\Collection;
  * - A returned item put back in stock takes its cost back out; the
  *   replacement given in an exchange adds its cost. A damaged item that is
  *   refunded stays in cost: the shop lost it.
+ *
+ * The sales are added up in the database by the stored functions
+ * sales_figures(), sales_by_product() and sales_by_payment_type() (migration
+ * create_read_functions), so a range of a million sales is one query. Returns
+ * are few and are added up here.
  */
 class SalesFigures
 {
     public function __construct(
-        private SaleService $sales,
         private ReturnService $returns,
+        private ProductService $products,
     ) {}
 
     /**
@@ -38,7 +44,7 @@ class SalesFigures
      */
     public function between(string $from, string $to): array
     {
-        return $this->totals($this->countedSales($from, $to), $this->returns->list(['from' => $from, 'to' => $to]));
+        return $this->totals($this->figures($from, $to)->first(), $this->returns->list(['from' => $from, 'to' => $to]));
     }
 
     /**
@@ -64,7 +70,7 @@ class SalesFigures
      */
     public function breakdown(string $from, string $to, string $by = 'day'): Collection
     {
-        $sales = $this->countedSales($from, $to);
+        $sales = $this->figures($from, $to, $by)->keyBy('part');
         $returns = $this->returns->list(['from' => $from, 'to' => $to]);
         $end = Carbon::parse($to);
         $parts = collect();
@@ -88,7 +94,7 @@ class SalesFigures
 
                 'from' => $a,
                 'to' => $b,
-            ] + $this->totals($sales->filter($inPart), $returns->filter($inPart))));
+            ] + $this->totals($sales->get(self::partOf($a, $by)), $returns->filter($inPart))));
         }
 
         return $parts;
@@ -103,19 +109,20 @@ class SalesFigures
      */
     public function byProduct(string $from, string $to): Collection
     {
-        return $this->countedSales($from, $to)
-            ->flatMap(fn ($s) => $s->items)
-            ->groupBy('product_id')
-            ->map(function (Collection $lines) {
-                $sales = round($lines->sum('total'), 2);
-                $cost = round($lines->sum(fn ($l) => $l->quantity * $l->unit_cost), 2);
+        $products = $this->products->list()->keyBy('id');
+
+        return collect(DB::select('SELECT * FROM sales_by_product(?::date, ?::date)', [$from, $to]))
+            ->map(function ($row) use ($products) {
+                $product = $products[(int) $row->product_id];
+                $sales = round((float) $row->sales, 2);
+                $cost = round((float) $row->cost, 2);
 
                 return (object) [
-                    'product_id' => $lines->first()->product_id,
-                    'product' => $lines->first()->name,
-                    'sku' => $lines->first()->sku,
-                    'unit' => $lines->first()->unit,
-                    'quantity' => $lines->sum('quantity'),
+                    'product_id' => (int) $row->product_id,
+                    'product' => $product->name,
+                    'sku' => $product->sku,
+                    'unit' => $product->unit,
+                    'quantity' => (int) $row->quantity,
                     'sales' => $sales,
                     'cost' => $cost,
                     'profit' => round($sales - $cost, 2),
@@ -133,36 +140,53 @@ class SalesFigures
      */
     public function byPaymentType(string $from, string $to): Collection
     {
-        $sales = $this->countedSales($from, $to);
+        $rows = collect(DB::select('SELECT * FROM sales_by_payment_type(?::date, ?::date)', [$from, $to]))->keyBy('payment_type');
 
         return collect(PaymentType::cases())->map(fn (PaymentType $type) => (object) [
             'type' => $type,
-            'sales' => $sales->where('payment_type', $type)->count(),
-            'amount' => round($sales->where('payment_type', $type)->sum('total'), 2),
+            'sales' => (int) ($rows[$type->value]->sales ?? 0),
+            'amount' => round((float) ($rows[$type->value]->amount ?? 0), 2),
         ]);
     }
 
     /**
-     * Sales that count (not cancelled) from $from to $to.
+     * Counted sales (not cancelled) from $from to $to, added up by the database:
+     * one row, or one per day, week or month (part = its first day).
+     *
+     * @param  'day'|'week'|'month'|null  $by
+     * @return Collection<int, object> part, sales, gross, discounts, cost
      */
-    private function countedSales(string $from, string $to): Collection
+    private function figures(string $from, string $to, ?string $by = null): Collection
     {
-        return $this->sales->list(['from' => $from, 'to' => $to])->where('status', '!==', SaleStatus::Cancelled)->values();
+        return collect(DB::select('SELECT * FROM sales_figures(?::date, ?::date, ?)', [$from, $to, $by]));
     }
 
     /**
+     * The first day of the day, week (Monday) or month a day is in, as sales_figures() groups.
+     */
+    private static function partOf(string $day, string $by): string
+    {
+        return match ($by) {
+            'week' => Carbon::parse($day)->startOfWeek(Carbon::MONDAY)->toDateString(),
+            'month' => Carbon::parse($day)->startOfMonth()->toDateString(),
+            default => $day,
+        };
+    }
+
+    /**
+     * @param  ?object  $sales  a row of sales_figures(), or null when nothing was sold
      * @return array{sales: int, gross: float, discounts: float, refunds: float, net: float, cost: float, profit: float, margin: ?float}
      */
-    private function totals(Collection $sales, Collection $returns): array
+    private function totals(?object $sales, Collection $returns): array
     {
-        $gross = round($sales->sum('subtotal'), 2);
-        $discounts = round($sales->sum('discount'), 2);
+        $gross = round((float) ($sales->gross ?? 0), 2);
+        $discounts = round((float) ($sales->discounts ?? 0), 2);
         $refunds = round($returns->sum('refund_total'), 2);
         $net = round($gross - $discounts - $refunds, 2);
-        $cost = round($sales->sum('cost') + $this->returnedCost($returns), 2);
+        $cost = round((float) ($sales->cost ?? 0) + $this->returnedCost($returns), 2);
 
         return [
-            'sales' => $sales->count(),
+            'sales' => (int) ($sales->sales ?? 0),
             'gross' => $gross,
             'discounts' => $discounts,
             'refunds' => $refunds,

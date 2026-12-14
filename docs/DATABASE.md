@@ -333,7 +333,7 @@ Indexes:
 - `CREATE INDEX users_role_status_index (role, status)`
 
 Triggers:
-- `users_audit_direct` (AFTER DELETE OR INSERT OR UPDATE)
+- `users_audit_direct` (AFTER UPDATE OR INSERT OR DELETE)
 
 ### sign_in_attempts
 
@@ -365,7 +365,7 @@ The level (allowed, owner approval, no access) one role has for one permission.
 | `updated_at` | timestamp | yes |  |  |
 
 Triggers:
-- `role_permissions_audit_direct` (AFTER DELETE OR INSERT OR UPDATE)
+- `role_permissions_audit_direct` (AFTER INSERT OR DELETE OR UPDATE)
 
 ### settings
 
@@ -534,7 +534,7 @@ Indexes:
 - `CREATE UNIQUE INDEX products_sku_unique (lower((sku)::text))`
 
 Triggers:
-- `products_audit_direct` (AFTER UPDATE OR INSERT OR DELETE)
+- `products_audit_direct` (AFTER INSERT OR DELETE OR UPDATE)
 
 ### product_conversions
 
@@ -594,7 +594,7 @@ Indexes:
 Triggers:
 - `stock_movement_apply` (AFTER INSERT)
 - `stock_movement_fill` (BEFORE INSERT)
-- `stock_movements_read_only` (BEFORE DELETE OR UPDATE)
+- `stock_movements_read_only` (BEFORE UPDATE OR DELETE)
 
 ### stock_counts
 
@@ -717,7 +717,7 @@ Indexes:
 - `CREATE INDEX supplier_invoices_supplier_id_invoice_date_index (supplier_id, invoice_date)`
 
 Triggers:
-- `supplier_invoices_audit_direct` (AFTER INSERT OR UPDATE OR DELETE)
+- `supplier_invoices_audit_direct` (AFTER UPDATE OR INSERT OR DELETE)
 
 ### supplier_payments
 
@@ -748,7 +748,7 @@ Indexes:
 
 Triggers:
 - `supplier_payment_guard` (BEFORE UPDATE OR INSERT)
-- `supplier_payments_audit_direct` (AFTER INSERT OR DELETE OR UPDATE)
+- `supplier_payments_audit_direct` (AFTER INSERT OR UPDATE OR DELETE)
 
 ## Purchasing (phase 2)
 
@@ -884,6 +884,9 @@ One receipt (cash or credit), with its discount and cancellation state.
 | `cancel_decided_by` | bigint | yes |  | FK → `users` |
 | `cancel_approved` | boolean | yes |  |  |
 | `cancel_decision_reason` | varchar(255) | yes |  |  |
+| `item_count` | integer |  | `0` |  |
+| `subtotal` | numeric(12,2) |  | `0` |  |
+| `cost` | numeric(12,2) |  | `0` |  |
 
 Checks:
 - `CHECK (((cancel_decided_at IS NULL) OR ((cancel_requested_at IS NOT NULL) AND (cancel_approved IS NOT NULL))))`
@@ -892,12 +895,15 @@ Checks:
 - `CHECK (((payment_type)::text = ANY ((ARRAY['cash'::character varying, 'credit'::character varying])::text[])))`
 
 Indexes:
+- `CREATE INDEX sales_cancel_waiting_index (id) WHERE ((cancel_requested_at IS NOT NULL) AND (cancel_decided_at IS NULL))`
+- `CREATE INDEX sales_credit_index (sold_at, id) WHERE ((payment_type)::text = 'credit'::text)`
 - `CREATE INDEX sales_customer_id_sold_at_index (customer_id, sold_at)`
+- `CREATE INDEX sales_sold_at_id_index (sold_at DESC, id DESC)`
 - `CREATE INDEX sales_sold_at_index (sold_at)`
 
 Triggers:
 - `sale_guard` (BEFORE UPDATE OR INSERT)
-- `sales_audit_direct` (AFTER UPDATE OR INSERT OR DELETE)
+- `sales_audit_direct` (AFTER DELETE OR INSERT OR UPDATE)
 
 ### sale_items
 
@@ -917,10 +923,13 @@ Checks:
 - `CHECK (((quantity > 0) AND (unit_price >= (0)::numeric) AND (unit_cost >= (0)::numeric) AND (released <= quantity)))`
 
 Indexes:
+- `CREATE INDEX sale_items_pending_index (sale_id) INCLUDE (quantity, released) WHERE (released < quantity)`
 - `CREATE INDEX sale_items_product_id_index (product_id)`
+- `CREATE INDEX sale_items_totals_index (sale_id) INCLUDE (quantity, unit_price, unit_cost, product_id)`
 
 Triggers:
-- `sale_items_audit_direct` (AFTER DELETE OR INSERT OR UPDATE)
+- `sale_items_audit_direct` (AFTER UPDATE OR DELETE OR INSERT)
+- `sale_items_totals` (AFTER INSERT OR UPDATE OR DELETE)
 
 ### sale_releases
 
@@ -1000,7 +1009,7 @@ Indexes:
 - `CREATE UNIQUE INDEX customers_name_unique (lower((name)::text))`
 
 Triggers:
-- `customers_audit_direct` (AFTER DELETE OR UPDATE OR INSERT)
+- `customers_audit_direct` (AFTER UPDATE OR INSERT OR DELETE)
 
 ### customer_payments
 
@@ -1028,10 +1037,11 @@ Checks:
 
 Indexes:
 - `CREATE INDEX customer_payments_customer_id_paid_on_index (customer_id, paid_on)`
+- `CREATE INDEX customer_payments_customer_index (customer_id, paid_on)`
 
 Triggers:
-- `customer_payment_guard` (BEFORE INSERT OR UPDATE)
-- `customer_payments_audit_direct` (AFTER DELETE OR UPDATE OR INSERT)
+- `customer_payment_guard` (BEFORE UPDATE OR INSERT)
+- `customer_payments_audit_direct` (AFTER INSERT OR DELETE OR UPDATE)
 
 ### customer_payment_corrections
 

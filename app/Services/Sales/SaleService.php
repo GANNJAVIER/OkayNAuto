@@ -13,6 +13,7 @@ use App\Services\Inventory\StockLedger;
 use App\Support\DocumentNumber;
 use App\Support\Format;
 use App\Support\SampleData;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -44,25 +45,36 @@ class SaleService
     ) {}
 
     /**
-     * Sales matching the history filters, newest first.
+     * Sales matching the history filters, newest first. Every match: for a
+     * screen, use page(), which loads only the sales it shows.
      *
      * @param  array{q?: ?string, type?: ?string, status?: ?string, from?: ?string, to?: ?string}  $filters
      */
     public function list(array $filters = []): Collection
     {
-        $search = mb_strtolower(trim($filters['q'] ?? ''));
-        $type = PaymentType::tryFrom($filters['type'] ?? '');
-        $status = SaleStatus::tryFrom($filters['status'] ?? '');
+        return $this->load($this->searchIds($filters));
+    }
 
-        return $this->all()
-            ->when($search !== '', fn ($sales) => $sales->filter(
-                fn ($s) => str_contains(mb_strtolower($s->number.' '.$s->customer.' '.$s->items->pluck('name')->implode(' ')), $search)
-            ))
-            ->when($type, fn ($sales) => $sales->where('payment_type', $type))
-            ->when($status, fn ($sales) => $sales->where('status', $status))
-            ->when($filters['from'] ?? null, fn ($sales, $from) => $sales->filter(fn ($s) => substr($s->date, 0, 10) >= $from))
-            ->when($filters['to'] ?? null, fn ($sales, $to) => $sales->filter(fn ($s) => substr($s->date, 0, 10) <= $to))
-            ->values();
+    /**
+     * One page of the Sales History: the database finds the page's sales
+     * (search_sales()) and the totals row of every page (search_sales_totals()),
+     * so only the sales shown are loaded.
+     *
+     * @param  array{q?: ?string, type?: ?string, status?: ?string, from?: ?string, to?: ?string}  $filters
+     * @return array{0: LengthAwarePaginator, 1: object} the page, and totals: counted (not cancelled), items, total
+     */
+    public function page(array $filters, int $perPage): array
+    {
+        $totals = DB::selectOne('SELECT * FROM search_sales_totals(?, ?, ?, ?::date, ?::date)', $this->searchArgs($filters));
+        // A page past the end shows the last page (as Pages::of()).
+        $page = min(max(1, (int) request()->query('page', 1)), max(1, (int) ceil($totals->matches / $perPage)));
+        $sales = (int) $totals->matches === 0 ? collect() : $this->load($this->searchIds($filters, $perPage, ($page - 1) * $perPage));
+
+        $paginator = (new LengthAwarePaginator($sales, (int) $totals->matches, $perPage, $page, ['path' => request()->url()]))->withQueryString();
+
+        return [$paginator, (object) [
+            'counted' => (int) $totals->counted, 'items' => (int) $totals->items, 'total' => round((float) $totals->total, 2),
+        ]];
     }
 
     /**
@@ -72,17 +84,19 @@ class SaleService
      */
     public function summary(): array
     {
-        $today = $this->today();
-        $all = $this->all();
+        $types = collect(DB::select('SELECT * FROM sales_by_payment_type(?::date, ?::date)', [SampleData::TODAY, SampleData::TODAY]))
+            ->keyBy('payment_type');
+        $waiting = DB::selectOne('SELECT * FROM pending_and_cancellations()');
+        $amount = fn (PaymentType $type) => round((float) ($types[$type->value]->amount ?? 0), 2);
 
         return [
-            'sales_today' => $today->sum('total'),
-            'transactions_today' => $today->count(),
-            'cash_today' => $today->where('payment_type', PaymentType::Cash)->sum('total'),
-            'credit_today' => $today->where('payment_type', PaymentType::Credit)->sum('total'),
-            'pending_sales' => $all->where('status', SaleStatus::PartiallyReleased)->count(),
-            'pending_items' => $all->where('status', SaleStatus::PartiallyReleased)->sum('pending_qty'),
-            'cancel_requests' => $all->where('status', SaleStatus::CancelRequested)->count(),
+            'sales_today' => round($amount(PaymentType::Cash) + $amount(PaymentType::Credit), 2),
+            'transactions_today' => (int) $types->sum('sales'),
+            'cash_today' => $amount(PaymentType::Cash),
+            'credit_today' => $amount(PaymentType::Credit),
+            'pending_sales' => (int) $waiting->pending_sales,
+            'pending_items' => (int) $waiting->pending_items,
+            'cancel_requests' => (int) $waiting->cancel_requests,
         ];
     }
 
@@ -91,8 +105,8 @@ class SaleService
      */
     public function today(): Collection
     {
-        return $this->all()
-            ->filter(fn ($s) => str_starts_with($s->date, SampleData::TODAY) && $s->status !== SaleStatus::Cancelled)
+        return $this->list(['from' => SampleData::TODAY, 'to' => SampleData::TODAY])
+            ->where('status', '!==', SaleStatus::Cancelled)
             ->values();
     }
 
@@ -101,7 +115,7 @@ class SaleService
      */
     public function recent(int $count = 5): Collection
     {
-        return $this->all()->take($count)->map(fn ($s) => (object) [
+        return $this->load($this->searchIds([], $count))->map(fn ($s) => (object) [
             'id' => $s->id,
             'reference' => $s->number,
             'date' => $s->date,
@@ -114,7 +128,7 @@ class SaleService
 
     public function find(int $id): ?object
     {
-        return $this->all()->firstWhere('id', $id);
+        return $this->load([$id])->first();
     }
 
     /**
@@ -425,17 +439,54 @@ class SaleService
     }
 
     /**
-     * Every sale, newest first, with its lines, totals, pending items, status
-     * and history worked out.
+     * Ids of the sales matching the history filters, newest first: the stored
+     * function search_sales(). No limit: every match.
+     *
+     * @return array<int, int>
      */
-    private function all(): Collection
+    private function searchIds(array $filters, ?int $limit = null, int $offset = 0): array
     {
+        return array_map(fn ($r) => (int) $r->id, DB::select(
+            'SELECT id FROM search_sales(?, ?, ?, ?::date, ?::date, ?, ?)',
+            [...$this->searchArgs($filters), $limit, $offset],
+        ));
+    }
+
+    /**
+     * The filters as search_sales() takes them: null when not given.
+     *
+     * @return array{0: ?string, 1: ?string, 2: ?string, 3: ?string, 4: ?string}
+     */
+    private function searchArgs(array $filters): array
+    {
+        $date = fn ($value) => is_string($value) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $value) && strtotime($value) ? $value : null;
+        $search = trim((string) ($filters['q'] ?? ''));
+
+        return [
+            $search === '' ? null : $search,
+            PaymentType::tryFrom((string) ($filters['type'] ?? ''))?->value,
+            SaleStatus::tryFrom((string) ($filters['status'] ?? ''))?->value,
+            $date($filters['from'] ?? null),
+            $date($filters['to'] ?? null),
+        ];
+    }
+
+    /**
+     * The given sales, in the order given, with their lines, totals, pending
+     * items, status and history worked out.
+     *
+     * @param  array<int, int>  $ids
+     */
+    private function load(array $ids): Collection
+    {
+        if ($ids === []) {
+            return collect();
+        }
         $products = $this->products->list()->keyBy('id');
         $customers = $this->customers->options();
 
-        return SampleData::collect($this->records->rows())
+        return SampleData::collect($this->records->rows($ids))
             ->each(fn ($sale) => $this->complete($sale, $products, $customers))
-            ->sortByDesc('date')
             ->values();
     }
 

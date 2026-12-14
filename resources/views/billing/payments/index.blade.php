@@ -56,7 +56,14 @@
                         @if ($payment->reference_no)<div class="small text-secondary">{{ $payment->reference_no }}</div>@endif
                     </td>
                     <td class="ona-num fw-semibold">@money($payment->amount)</td>
-                    <td class="small">{{ $payment->allocations->pluck('reference')->join(', ') ?: '—' }}</td>
+                    <td class="small">
+                        @if ($payment->allocations->count() > 4)
+                            {{ $payment->allocations->take(3)->pluck('reference')->join(', ') }}
+                            <a href="{{ route('billing.payments.show', $payment->id) }}" class="text-nowrap">and {{ number_format($payment->allocations->count() - 3) }} more</a>
+                        @else
+                            {{ $payment->allocations->pluck('reference')->join(', ') ?: '—' }}
+                        @endif
+                    </td>
                     <td class="ona-num {{ $payment->advance > 0 ? 'text-success' : 'text-secondary' }}">@money($payment->advance)</td>
                     <td class="small">{{ $payment->received_by }}</td>
                 </tr>

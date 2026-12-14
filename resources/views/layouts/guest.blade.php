@@ -9,6 +9,7 @@
     @vite(['resources/scss/app.scss', 'resources/js/app.js'])
 </head>
 <body class="ona-auth">
+    @include('partials.page-loader')
     @yield('content')
 </body>
 </html>
