@@ -16,6 +16,7 @@ use App\Support\Format;
 use App\Support\Lock;
 use App\Support\Procedure;
 use App\Support\SampleData;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -196,6 +197,17 @@ class PurchaseService
      *
      * @return array<int, string> id => name
      */
+    /** Days from ordering to the expected delivery. */
+    public const DELIVERY_DAYS = 7;
+
+    /**
+     * The expected delivery of an order placed today: one week later.
+     */
+    public static function expectedDelivery(): Carbon
+    {
+        return today()->addDays(self::DELIVERY_DAYS);
+    }
+
     public function activeSuppliers(): array
     {
         return $this->suppliers->profiles()

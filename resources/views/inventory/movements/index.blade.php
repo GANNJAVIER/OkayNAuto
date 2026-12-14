@@ -45,12 +45,13 @@
                 <th>Reference</th>
                 <th class="ona-num">Quantity</th>
                 <th>By</th>
+                <th class="text-end d-print-none"><span class="visually-hidden">Open</span></th>
             </x-slot:head>
             @forelse ($movements as $movement)
                 <tr>
                     <td class="text-nowrap">@date($movement->date, 'M d, Y g:i A')</td>
                     <td>
-                        <a href="{{ route('inventory.products.show', $movement->product_id) }}">{{ $movement->product }}</a>
+                        <span class="fw-semibold">{{ $movement->product }}</span>
                         <div class="small text-secondary">{{ $movement->sku }}</div>
                     </td>
                     <td><x-status-badge :status="$movement->type" /></td>
@@ -64,10 +65,11 @@
                         <span class="small text-secondary">{{ $movement->unit }}</span>
                     </td>
                     <td class="small">{{ $movement->user }}</td>
+                    <td class="text-end d-print-none"><a href="{{ route('inventory.products.show', $movement->product_id) }}" class="btn btn-sm btn-outline-secondary text-nowrap">View product</a></td>
                 </tr>
             @empty
                 <tr>
-                    <td colspan="7">
+                    <td colspan="8">
                         <x-empty-state icon="search" title="No stock movements match your filters">
                             <a href="{{ route('inventory.movements.index') }}">Clear filters</a>
                         </x-empty-state>

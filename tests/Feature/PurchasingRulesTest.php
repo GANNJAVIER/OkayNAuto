@@ -199,6 +199,7 @@ class PurchasingRulesTest extends TestCase
     {
         $this->withoutVite()->get('/inventory/products/1')
             ->assertOk()
-            ->assertSeeInOrder(['Supplier costs', 'Southpoint Motorworks Supply', '₱228.00', 'Lowest', 'Northstar Lubricants Trading', '₱232.00', '+₱4.00', 'Price history']);
+            ->assertSeeInOrder(['Supplier costs', 'Northstar Lubricants Trading', '₱232.00', 'Southpoint Motorworks Supply', '₱228.00', 'Price history'])
+            ->assertDontSee('vs lowest');
     }
 }

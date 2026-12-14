@@ -46,7 +46,7 @@ class SupplierController extends Controller
                 'balance' => $all->sum('balance'),
                 'overdue' => $all->sum('overdue'),
                 'overdue_suppliers' => $all->where('overdue', '>', 0)->count(),
-                'products' => $this->costs->priceComparison()->count(),
+                'products' => $this->costs->costsByProduct()->count(),
             ],
         ]);
     }

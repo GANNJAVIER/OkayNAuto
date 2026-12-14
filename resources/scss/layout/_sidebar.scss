@@ -12,14 +12,20 @@
   @include media-breakpoint-up(lg) {
     position: fixed;
     inset: 0 auto 0 0;
+    display: flex;
+    flex-direction: column;
     z-index: $zindex-fixed;
     visibility: visible !important;
     transform: none !important;
   }
 
+  // The body fills the height under the logo, so the menu scrolls inside it
+  // (Bootstrap's .offcanvas-lg lets it grow on large screens otherwise).
   .offcanvas-body {
     display: flex;
+    flex: 1 1 auto;
     flex-direction: column;
+    min-height: 0;
     padding: 0;
   }
 }
@@ -39,7 +45,25 @@
 
 .ona-nav {
   flex: 1;
+  min-height: 0;
   overflow-y: auto;
+  // A thin light scrollbar on the navy, shown when the menu is taller than the screen.
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.35) transparent;
+
+  &::-webkit-scrollbar {
+    width: 8px;
+  }
+
+  &::-webkit-scrollbar-thumb {
+    border-radius: 4px;
+    background: rgba(255, 255, 255, 0.35);
+  }
+
+  &::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
   padding: 1rem 0.75rem;
   list-style: none;
   margin: 0;

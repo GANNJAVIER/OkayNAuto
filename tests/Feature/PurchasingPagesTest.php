@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use Illuminate\Support\Facades\DB;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
@@ -93,7 +94,12 @@ class PurchasingPagesTest extends TestCase
         $this->post('/purchasing/purchase-orders', [
             'supplier_id' => 2, 'expected' => '2026-12-01',
             'lines' => [['product_id' => 8, 'quantity' => 1, 'unit_cost' => 280], ['product_id' => 8, 'quantity' => 0, 'unit_cost' => 280]],
-        ])->assertSessionHasErrors(['expected', 'lines.1.product_id', 'lines.1.quantity']);
+        ])->assertSessionHasErrors(['lines.1.product_id', 'lines.1.quantity']);
+
+        // Pasig River sells only brake pads.
+        $this->post('/purchasing/purchase-orders', [
+            'supplier_id' => 8, 'lines' => [['product_id' => 1, 'quantity' => 1, 'unit_cost' => 230]],
+        ])->assertSessionHasErrors(['lines' => "Pasig River Brake & Clutch Supply doesn't sell Engine Oil 10W-40 (1L). Remove it, or add it to the supplier's products on the supplier's page first."]);
 
         $this->post('/purchasing/purchase-orders', [
             'supplier_id' => 2, 'expected' => today()->addDays(3)->toDateString(),
@@ -101,6 +107,9 @@ class PurchasingPagesTest extends TestCase
         ])->assertSessionHasNoErrors()
             ->assertRedirect(route('purchasing.orders.show', 63))
             ->assertSessionHas('success', 'PO-0063 for ₱2,800.00 sent to Bayview Auto Parts Distributor.');
+
+        // The expected delivery is always a week after ordering; a date sent along is ignored.
+        $this->assertSame(today()->addWeek()->toDateString(), substr((string) DB::table('purchase_orders')->where('id', 63)->value('expected'), 0, 10));
     }
 
     public function test_cancel_order_rules(): void

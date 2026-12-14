@@ -248,7 +248,7 @@ class InventorySupplierSavingTest extends TestCase
         $this->assertDatabaseHas('supplier_products', ['supplier_id' => 1, 'product_id' => 7, 'quoted_cost' => 95.5, 'removed_at' => null]);
         $this->audit('Added product to supplier', 'SUP-A');
         $this->get('/suppliers/1')->assertSee('SPK-PLG-IR');
-        $this->get('/suppliers/price-comparison')->assertSee('Northstar');
+        $this->get('/inventory/products/7')->assertSee('Northstar');
 
         $this->put('/suppliers/1/products/7', ['new_cost' => 90])->assertSessionHasNoErrors();
         $this->assertDatabaseHas('supplier_products', ['supplier_id' => 1, 'product_id' => 7, 'quoted_cost' => 90]);

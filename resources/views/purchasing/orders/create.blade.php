@@ -5,7 +5,7 @@
 @use('App\Enums\StockStatus')
 
 @section('content')
-    <x-page-header :title="'New purchase order '.$number" subtitle="Order from one supplier. Costs start at that supplier's last cost or quote (else the product's current cost); change them if the supplier quotes differently."
+    <x-page-header :title="'New purchase order '.$number" subtitle="Order from one supplier: only the products it sells can be added. Costs start at its last cost or quote; change them if the supplier quotes differently."
         :breadcrumbs="['Purchasing' => null, 'Purchase orders' => route('purchasing.orders.index'), 'New' => null]" />
 
     <form method="POST" action="{{ route('purchasing.orders.store') }}" data-po-form data-po-supplier-costs="{{ json_encode($supplierCosts) }}" novalidate>
@@ -17,7 +17,7 @@
                         <div class="flex-grow-1">
                             <label for="po-product" class="form-label small mb-1">Add a product</label>
                             <select id="po-product" class="form-select" data-po-product>
-                                <option value="">Choose a product…</option>
+                                <option value="" data-po-placeholder>Choose a product…</option>
                                 @foreach ($catalog as $product)
                                     <option value="{{ $product->id }}" data-name="{{ $product->name }}" data-sku="{{ $product->sku }}"
                                         data-unit="{{ $product->unit }}" data-cost="{{ $product->cost }}" data-stock="{{ $product->stock }}">
@@ -27,6 +27,7 @@
                             </select>
                         </div>
                         <button type="button" class="btn btn-outline-primary" data-po-add-selected><i class="bi bi-plus-lg"></i> Add</button>
+                        <div class="w-100 small text-secondary" data-po-picker-note>Choose the supplier first: the list shows only the products it sells.</div>
                     </div>
 
                     @php($low = $catalog->filter(fn ($p) => StockStatus::isLow($p->stock)))
@@ -61,6 +62,7 @@
                                             <input type="hidden" name="lines[{{ $i }}][product_id]" value="{{ $line->product->id }}">
                                             <div class="fw-semibold">{{ $line->product->name }}</div>
                                             <div class="small text-secondary">{{ $line->product->sku }} · {{ $line->product->stock }} {{ $line->product->unit }} in stock</div>
+                                            <div class="small text-danger" data-po-not-sold hidden>This supplier doesn't sell it: remove it.</div>
                                         </td>
                                         <td><input type="number" name="lines[{{ $i }}][quantity]" value="{{ $line->quantity }}" min="1" step="1" data-po-qty
                                             @class(['form-control form-control-sm text-end', 'is-invalid' => $errors->has("lines.$i.quantity")]) aria-label="Quantity of {{ $line->product->name }}"></td>
@@ -92,6 +94,7 @@
                                 <input type="hidden" name="lines[__I__][product_id]" value="__ID__">
                                 <div class="fw-semibold">__NAME__</div>
                                 <div class="small text-secondary">__SKU__ · __STOCK__ __UNIT__ in stock</div>
+                                <div class="small text-danger" data-po-not-sold hidden>This supplier doesn't sell it: remove it.</div>
                             </td>
                             <td><input type="number" name="lines[__I__][quantity]" value="1" min="1" step="1" data-po-qty class="form-control form-control-sm text-end" aria-label="Quantity of __NAME__"></td>
                             <td><input type="number" name="lines[__I__][unit_cost]" value="__COST__" min="0.01" step="0.01" data-po-cost class="form-control form-control-sm text-end" aria-label="Unit cost of __NAME__"></td>
@@ -106,11 +109,12 @@
                 <x-card title="Order" class="mb-3">
                     <x-form.select name="supplier_id" label="Supplier" :options="$suppliers" :selected="$selectedSupplier"
                         placeholder="Choose a supplier…" required help="Inactive suppliers cannot be ordered from." />
-                    <x-form.input name="expected" type="date" label="Expected delivery" :min="today()->toDateString()" />
-                    <x-form.textarea name="notes" label="Notes for the supplier" rows="2" maxlength="500" />
-                    <div class="small text-secondary">
-                        Compare suppliers' costs first in @canopen('suppliers.comparison.index')<a href="{{ route('suppliers.comparison.index') }}">Price Comparison</a>@else<span>Price Comparison</span>@endcanopen.
+                    <div class="mb-3">
+                        <div class="form-label">Expected delivery</div>
+                        <div class="fw-semibold">@date($expected, 'D, M d, Y')</div>
+                        <div class="form-text">Set to one week after ordering.</div>
                     </div>
+                    <x-form.textarea name="notes" label="Notes for the supplier" rows="2" maxlength="500" />
                 </x-card>
                 <div class="d-grid gap-2">
                     <button class="btn btn-primary btn-lg"><i class="bi bi-cart-check"></i> Save purchase order</button>

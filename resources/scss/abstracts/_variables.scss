@@ -32,10 +32,16 @@ $body-color: $ona-text;
 // links and red numbers read at 4.5:1 or better on white and on the page.
 $body-bg: #fff;
 // Text colours chosen for at least 4.5:1 contrast (WCAG AA) on white and on
-// the page: secondary grey #6c757d and link blue #0d6efd fell just short.
+// the page: secondary grey #6c757d and Bootstrap's blue #0d6efd fell just short.
 $secondary: #5c636a;
 $danger: #c82333; // red text 5.1:1 on the page (Bootstrap's #dc3545 is 4.1:1)
-$link-color: #0a58ca;
+// Darker blue for solid icon fills (components/_cards.scss).
+$ona-blue-strong: #0a58ca;
+// Links read like the text around them: no blue, no underline.
+$link-color: #0f172a; // = $ona-text
+$link-hover-color: $ona-navy-700;
+$link-decoration: none;
+$link-hover-decoration: none;
 $border-color: $ona-line;
 $secondary-color: $ona-muted;
 // Inter (bundled, works offline) stands in for Apple's San Francisco, which

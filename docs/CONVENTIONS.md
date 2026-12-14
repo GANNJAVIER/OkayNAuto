@@ -12,7 +12,7 @@ When in doubt, copy the pattern of the Dashboard module (route → controller �
 | Reusable components, layouts, sidebar | Built |
 | Inventory | **On the database (phase 1):** Products (list, details, add, edit; unit conversions such as 1 box = 12 bottles; price = cost + markup from `okaynauto.markup_rates`, rounded to the nearest ₱5; price history in `product_prices`), Categories (table `categories`; the 22 sample ones are seeded from `CategoryService::NAMES`), Stock Movements (the read-only ledger `stock_movements`; section 15), Physical Counts. Forms validate (unique category and SKU, pack units other than the product's unit, no stock below zero, a finished count needs every product), save and write the audit trail |
 | Customers & Billing | **On the database (phases 3 and 4).** Customers (table `customers`): add and edit (unique name whatever the capitals, owner approval) and the owner's credit-hold exception (`CustomerService`). Payments, corrections, voids and refunds (tables `customer_payments`, `customer_payment_corrections`, `customer_refunds`; `PaymentService`) and the owner's statement corrections (`statement_corrections`; `StatementService`). `Services/Billing/Ledger` replays receipts (the credit sales in `Services/Sales/SaleRecords`), payments and refunds by date; nothing stores which receipt a payment paid. Every save writes the audit trail. Rules in section 12 |
-| Suppliers | **On the database** for profiles, agents (`suppliers`, `supplier_agents`) and quotes (`supplier_products`) (phase 1), and invoices and payments (`supplier_invoices`, `supplier_payments`) (phase 2): Supplier List, Price Comparison, Accounts Payable. `Services/Suppliers/SupplierService` (profiles, payables and payments) and `SupplierCostService` (what each supplier sells, at what cost); products are Inventory's and costs come from Purchasing deliveries and quotes (section 15). Supplier, supplier-product and payment forms save and write the audit trail |
+| Suppliers | **On the database** for profiles, agents (`suppliers`, `supplier_agents`) and quotes (`supplier_products`) (phase 1), and invoices and payments (`supplier_invoices`, `supplier_payments`) (phase 2): Supplier List, Accounts Payable. `Services/Suppliers/SupplierService` (profiles, payables and payments) and `SupplierCostService` (what each supplier sells, at what cost); products are Inventory's and costs come from Purchasing deliveries and quotes (section 15). Supplier, supplier-product and payment forms save and write the audit trail |
 | Administration | **Users, Roles & Permissions, Audit Trail and Settings are on the database (phase 0; section 17)**; Backup & Restore is still sample data and answers with `pending()`. Records in `Services/Admin/*Service`. Shared: `js/pages/admin.js`; restores and deletes use the shared confirmation dialog with a reason and a typed word. Rules: users are never deleted; you cannot change your own role or deactivate yourself; the last active owner keeps the Owner role; the Owner role is not editable and owner-only permissions stay owner-only; audit entries have no edit or delete routes; a restore needs the word RESTORE and a reason; the newest good backup cannot be deleted |
 | Sales | **On the database (phase 3):** New Sale (POS), Sales History, Receipt (release pending items, cancellation request and owner approval), Returns & Exchanges (list, new return from a receipt). Tables `sales`, `sale_items`, `sale_releases`, `sale_returns`, `sale_return_items`, read by `Services/Sales/SaleRecords` and `ReturnService`; `SaleService` and `ReturnService` save, move stock through `StockLedger` and write the audit trail; rules in section 13 |
 | Purchasing | **On the database (phase 2):** Purchase Orders (list with status and supplier filters, new order with line items, details with ordered/received/rejected/outstanding, cancel), Receive Delivery (partial, rejected with reason, cost changes, invoice difference with reason), Supplier Returns (list, new return from a delivery, replacement received). Tables `purchase_orders`, `purchase_order_lines`, `deliveries`, `delivery_lines`, `supplier_returns`, `supplier_return_lines`, read by `Services/Purchasing/PurchaseRecords`; `PurchaseService` and `SupplierReturnService` work out statuses and save; rules in section 14 |
@@ -246,11 +246,15 @@ The views get the signed-in account as `$currentUser` (a `User` model: `name`, `
   references such as INV-D-0552) stay on one line, so mark such cells `text-nowrap`. Avatars are hidden on paper.
   A new wide table: check it fits at A4 width (about 718px with print styles) before adding columns.
 - **Readable colours (WCAG AA, 4.5:1).** Cards, tables, pop-ups and inputs are white (`$body-bg: #fff`); the page
-  behind them is `$ona-page`. Grey text is `text-secondary` (#5c636a) or `$ona-muted` (#556171), links #0a58ca, red `$danger` #c82333,
+  behind them is `$ona-page`. Grey text is `text-secondary` (#5c636a) or `$ona-muted` (#556171), links the body text colour #0f172a, red `$danger` #c82333,
   all 4.5:1 or better on both. Green, yellow and cyan are for fills (badges, icons, solid buttons): as text,
   `.text-success/-warning/-info` and outlined buttons use the darker `--bs-*-text-emphasis` shade
   (`base/_base.scss`). Never set a light colour as text. `AccessibilityAndInputTest` works the ratios out from
   `_variables.scss`; pick colours that keep it passing.
+- **Links look like small buttons.** No blue and no underline anywhere (`$link-color` is the text colour,
+  `$link-decoration: none`). On the page (`.ona-content`) a plain `<a>` (no class), an `<a class="small">` and a
+  `.btn-link` are drawn as a light grey button that darkens on hover (`base/_base.scss`); paper prints them as text.
+  Give a link its own class only if it must look different; don't add `px-0`/`p-0` to a `.btn-link`. `$ona-blue-strong` (#0a58ca) is kept for solid icon fills.
 
 ## 9. JavaScript
 
@@ -432,10 +436,12 @@ The views get the signed-in account as `$currentUser` (a `User` model: `name`, `
 ## 15. One product list, stock that adds up
 
 - **Inventory owns the products.** Every module uses `ProductService` ids, names and SKUs; no module keeps its own
-  product list. Suppliers' products and Price Comparison show, per supplier, the unit cost on its **latest delivery**
+  product list. Suppliers' products and the product page's supplier costs show, per supplier, the unit cost on its **latest delivery**
   (Purchasing) with that date as "Last purchased", or its latest **quote** (`SupplierCostService::quoteRows()`) when that is
-  newer or nothing was delivered yet. A new purchase order starts each line at the chosen supplier's cost
-  (`SupplierCostService::costsBySupplier()`).
+  newer or nothing was delivered yet. A new purchase order takes only products the chosen supplier sells (its
+  deliveries and quotes, `SupplierCostService::costsBySupplier()`; the form hides the rest and the save refuses them)
+  and starts each line at that supplier's cost. Its expected delivery is not chosen: it is one week after ordering
+  (`PurchaseService::expectedDelivery()`, `DELIVERY_DAYS = 7`).
 - **Stock changes only through the ledger.** `stock_movements` has one row per stock change and a trigger refuses any
   UPDATE or DELETE; `products.stock` has a CHECK (>= 0). Inserting the row is enough: the `stock_movement_apply`
   trigger changes `products.stock`, refuses to go below zero, fills in a missing unit cost and raises or resolves the
@@ -572,7 +578,7 @@ The views get the signed-in account as `$currentUser` (a `User` model: `name`, `
   Import the class in the provider: a scoped binding to a name that is not imported silently binds nothing.
 - **Dates:** the sample records are written around `SampleData::TODAY` (Dec 7, 2026) and screens still use it until
   phase 5 replaces it with `today()`. New records (sign-ins, audit entries, saves) use the real time, and their date
-  fields default to and are checked against `today()` (delivery and payment dates, expected delivery). Until phase 5,
+  fields default to and are checked against `today()` (delivery and payment dates). Until phase 5,
   screens that count from "today" (this month's report period, days to a due date, late orders, "Receipts today",
   aging) still count from Dec 7, but Billing's receipts and payments include records saved after it, so a credit sale
   made today is on the customer's balance at once (`Ledger::ledger()`).

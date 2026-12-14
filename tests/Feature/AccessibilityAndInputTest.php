@@ -17,7 +17,7 @@ class AccessibilityAndInputTest extends TestCase
         '/purchasing/purchase-orders', '/purchasing/purchase-orders/create', '/purchasing/purchase-orders/62', '/purchasing/deliveries',
         '/purchasing/deliveries/create', '/purchasing/deliveries/create?order=62', '/purchasing/deliveries/29', '/purchasing/supplier-returns',
         '/purchasing/supplier-returns/create?delivery=29', '/purchasing/supplier-returns/4',
-        '/suppliers', '/suppliers/create', '/suppliers/1', '/suppliers/1/edit', '/suppliers/price-comparison', '/suppliers/payables', '/suppliers/payables/2',
+        '/suppliers', '/suppliers/create', '/suppliers/1', '/suppliers/1/edit', '/suppliers/payables', '/suppliers/payables/2',
         '/sales', '/sales/create', '/sales/167', '/sales/returns', '/sales/returns/create', '/sales/returns/create?receipt=SR-0167', '/sales/returns/12',
         '/billing/customers', '/billing/customers/create', '/billing/customers/1', '/billing/customers/1/edit', '/billing/statements', '/billing/statements/1',
         '/billing/payments', '/billing/payments/create', '/billing/payments/create?customer=1', '/billing/payments/52',

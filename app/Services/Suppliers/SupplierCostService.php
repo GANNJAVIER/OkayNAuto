@@ -3,7 +3,6 @@
 namespace App\Services\Suppliers;
 
 use App\Enums\AuditEvent;
-use App\Enums\SupplierStatus;
 use App\Services\Admin\AuditLogService;
 use App\Services\Inventory\ProductService;
 use App\Services\Purchasing\PurchaseService;
@@ -12,12 +11,11 @@ use App\Support\Procedure;
 use App\Support\SampleData;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Str;
 
 /**
  * What each supplier sells and at what cost: Inventory's products, priced from
  * Purchasing's deliveries (the latest unit cost per supplier and product) or
- * a newer quote. Used by the supplier pages, Price Comparison and new
+ * a newer quote. Used by the supplier pages, the product page and new
  * purchase orders.
  *
  * It reads both Suppliers and Purchasing, so neither of those depends on the
@@ -72,13 +70,10 @@ class SupplierCostService
     }
 
     /**
-     * Each product with every supplier's cost, cheapest first.
-     * "Lowest" is the cheapest cost among active suppliers, since an inactive
-     * supplier cannot be ordered from (all suppliers if none is active).
-     *
-     * @param  array{q?: ?string, category?: ?string}  $filters
+     * Each product some supplier sells, with every supplier's cost
+     * (offers, by supplier name).
      */
-    public function priceComparison(array $filters = []): Collection
+    public function costsByProduct(): Collection
     {
         $suppliers = $this->suppliers->profiles()->keyBy('id')->map(fn ($s) => (array) $s);
         $offers = $this->offers();
@@ -86,40 +81,29 @@ class SupplierCostService
         return $this->products->list()
             ->map(fn ($p) => (object) ['id' => $p->id, 'name' => $p->name, 'sku' => $p->sku, 'category' => $p->category, 'unit' => $p->unit])
             ->map(function (object $product) use ($offers, $suppliers) {
-                $productOffers = $offers->where('product_id', $product->id)->sortBy('cost')->values();
-                $orderable = $productOffers->filter(fn ($offer) => $suppliers[$offer['supplier_id']]['status'] === SupplierStatus::Active);
-                $lowest = ($orderable->isNotEmpty() ? $orderable : $productOffers)->min('cost');
-
-                $product->offers = SampleData::collect($productOffers->map(fn ($offer) => [
-                    'supplier_id' => $offer['supplier_id'],
-                    'supplier' => $suppliers[$offer['supplier_id']]['name'],
-                    'supplier_status' => $suppliers[$offer['supplier_id']]['status'],
-                    'payment_term' => $suppliers[$offer['supplier_id']]['payment_term'],
-                    'cost' => $offer['cost'],
-                    'last_purchased' => $offer['last_purchased'],
-                    'quoted_on' => $offer['quoted_on'],
-                    'is_lowest' => $offer['cost'] == $lowest && ($orderable->isEmpty() || $orderable->contains('supplier_id', $offer['supplier_id'])),
-                    'difference' => $offer['cost'] - $lowest,
-                ])->all());
-                $product->lowest = $lowest;
-                $product->highest = $productOffers->max('cost');
+                $product->offers = SampleData::collect($offers->where('product_id', $product->id)
+                    ->map(fn ($offer) => [
+                        'supplier_id' => $offer['supplier_id'],
+                        'supplier' => $suppliers[$offer['supplier_id']]['name'],
+                        'supplier_status' => $suppliers[$offer['supplier_id']]['status'],
+                        'payment_term' => $suppliers[$offer['supplier_id']]['payment_term'],
+                        'cost' => $offer['cost'],
+                        'last_purchased' => $offer['last_purchased'],
+                        'quoted_on' => $offer['quoted_on'],
+                    ])->sortBy('supplier')->values()->all());
 
                 return $product;
             })
             ->filter(fn ($product) => $product->offers->isNotEmpty())
-            ->when($filters['q'] ?? null, fn ($rows, $q) => $rows->filter(fn ($p) => $this->matches($q, [
-                $p->name, $p->sku, ...$p->offers->pluck('supplier'),
-            ])))
-            ->when($filters['category'] ?? null, fn ($rows, $category) => $rows->where('category', $category))
             ->values();
     }
 
     /**
-     * Products a supplier sells, with how its cost compares to other suppliers.
+     * Products a supplier sells, with its cost.
      */
     public function supplierProducts(int $supplierId): Collection
     {
-        return $this->priceComparison()
+        return $this->costsByProduct()
             ->flatMap(fn ($product) => $product->offers
                 ->where('supplier_id', $supplierId)
                 ->map(function ($offer) use ($product) {
@@ -128,21 +112,10 @@ class SupplierCostService
                     $offer->sku = $product->sku;
                     $offer->category = $product->category;
                     $offer->unit = $product->unit;
-                    $offer->supplier_count = $product->offers->count();
 
                     return $offer;
                 }))
             ->values();
-    }
-
-    /**
-     * Inventory categories of the products some supplier sells.
-     *
-     * @return array<int, string>
-     */
-    public function categories(): array
-    {
-        return $this->priceComparison()->pluck('category')->unique()->sort()->values()->all();
     }
 
     /**
@@ -167,22 +140,6 @@ class SupplierCostService
             ->groupBy('supplier_id')
             ->map(fn ($offers) => $offers->pluck('cost', 'product_id')->all())
             ->all();
-    }
-
-    /**
-     * Case-insensitive "contains" search over several fields.
-     *
-     * @param  iterable<int, ?string>  $fields
-     */
-    private function matches(string $query, iterable $fields): bool
-    {
-        foreach ($fields as $field) {
-            if ($field !== null && Str::contains($field, trim($query), ignoreCase: true)) {
-                return true;
-            }
-        }
-
-        return false;
     }
 
     /**

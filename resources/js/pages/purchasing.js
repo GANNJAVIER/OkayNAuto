@@ -20,6 +20,33 @@ function initPurchaseOrderForm(form) {
 
   // The chosen supplier's last cost or quote, else the product's current cost.
   const costFor = (id) => supplierCosts[supplier?.value]?.[id] ?? picker.querySelector(`option[value="${id}"]`)?.dataset.cost;
+  // Only the products the chosen supplier sells can be added.
+  const sells = (id) => Boolean(supplier?.value) && id in (supplierCosts[supplier.value] || {});
+  const pickerNote = form.querySelector('[data-po-picker-note]');
+  const placeholder = picker.querySelector('[data-po-placeholder]');
+
+  const applySupplier = () => {
+    let count = 0;
+    picker.querySelectorAll('option[value]:not([value=""])').forEach((option) => {
+      const ok = sells(option.value);
+      option.hidden = !ok;
+      option.disabled = !ok;
+      if (ok) count += 1;
+    });
+    if (picker.selectedOptions[0]?.disabled) picker.value = '';
+    picker.disabled = !supplier?.value;
+    placeholder.textContent = supplier?.value ? (count ? 'Choose a product…' : 'This supplier has no products yet') : 'Choose the supplier first';
+    pickerNote.hidden = Boolean(supplier?.value) && count > 0;
+    pickerNote.textContent = supplier?.value
+      ? 'Add the products this supplier sells on its page (Suppliers > Supplier list).'
+      : 'Choose the supplier first: the list shows only the products it sells.';
+    form.querySelectorAll('[data-po-add]').forEach((button) => { button.hidden = !sells(button.dataset.poAdd); });
+    body.querySelectorAll('[data-po-line]').forEach((row) => {
+      const notSold = Boolean(supplier?.value) && !sells(row.dataset.productId);
+      row.querySelector('[data-po-not-sold]').hidden = !notSold;
+      row.classList.toggle('table-danger', notSold);
+    });
+  };
 
   const recalc = () => {
     let qty = 0;
@@ -46,7 +73,7 @@ function initPurchaseOrderForm(form) {
       return;
     }
     const option = picker.querySelector(`option[value="${id}"]`);
-    if (!option) return;
+    if (!option || !sells(id)) return;
 
     const html = template.innerHTML
       .replaceAll('__I__', nextIndex++)
@@ -85,8 +112,10 @@ function initPurchaseOrderForm(form) {
       const cost = row.querySelector('[data-po-cost]');
       if (!cost.dataset.edited) cost.value = costFor(row.dataset.productId);
     });
+    applySupplier();
     recalc();
   });
+  applySupplier();
   recalc();
 }
 

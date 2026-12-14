@@ -143,7 +143,7 @@
                     {{-- Products --}}
                     <div class="tab-pane fade show active" id="pane-products" role="tabpanel" aria-labelledby="tab-products" tabindex="0">
                         <div class="d-flex justify-content-between align-items-center gap-2 px-3 py-2 border-bottom">
-                            <span class="small text-secondary">Purchase cost per unit, compared with other suppliers of the same product.</span>
+                            <span class="small text-secondary">Purchase cost per unit: the latest delivery, or a newer quote.</span>
                             <button type="button" class="btn btn-sm btn-outline-primary text-nowrap" data-bs-toggle="modal" data-bs-target="#add-product" @disabled($inactive)>
                                 <i class="bi bi-plus-lg"></i> Add product
                             </button>
@@ -152,7 +152,6 @@
                             <x-slot:head>
                                 <th>Product</th>
                                 <th class="ona-num">Cost</th>
-                                <th>Compared with others</th>
                                 <th>Last purchased</th>
                                 <th class="text-end position-relative"><span class="visually-hidden">Actions</span></th>
                             </x-slot:head>
@@ -160,17 +159,6 @@
                                 <tr>
                                     <td style="min-width: 220px">{{ $product->product }}<div class="small text-secondary">{{ $product->sku }} &middot; {{ $product->category }} &middot; per {{ $product->unit }}</div></td>
                                     <td class="ona-num">@money($product->cost)</td>
-                                    <td class="text-nowrap">
-                                        @if ($product->supplier_count === 1)
-                                            <x-status-badge label="Only supplier" variant="secondary" />
-                                        @elseif ($product->is_lowest)
-                                            <x-status-badge label="Lowest cost" variant="success" />
-                                        @elseif ($product->difference <= 0)
-                                            <span class="small text-secondary">Supplier inactive</span>
-                                        @else
-                                            <span class="small text-danger">+@money($product->difference) vs lowest</span>
-                                        @endif
-                                    </td>
                                     <td class="small text-nowrap">
                                         @if ($product->quoted_on)
                                             <span class="text-secondary">Quote, @date($product->quoted_on)</span>
@@ -194,7 +182,7 @@
                                     </td>
                                 </tr>
                             @empty
-                                <tr><td colspan="5"><x-empty-state icon="box-seam" title="No products linked">Add the products this supplier sells and their purchase cost.</x-empty-state></td></tr>
+                                <tr><td colspan="4"><x-empty-state icon="box-seam" title="No products linked">Add the products this supplier sells and their purchase cost.</x-empty-state></td></tr>
                             @endforelse
                         </x-data-table>
                     </div>

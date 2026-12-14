@@ -44,7 +44,7 @@ class ReportService
         'purchasing' => ['title' => 'Purchasing', 'icon' => 'cart-plus', 'period' => 'range',
             'about' => 'Purchases by supplier, purchase orders, deliveries and supplier returns.'],
         'suppliers' => ['title' => 'Suppliers', 'icon' => 'truck', 'period' => 'none',
-            'about' => 'Supplier list with balances, price comparison, and unpaid invoices by due date.'],
+            'about' => 'Supplier list with balances and unpaid invoices by due date.'],
         'receivables' => ['title' => 'Receivables', 'icon' => 'people', 'period' => 'range',
             'about' => 'Customer balances, aging, payment history and collections.'],
         'billing' => ['title' => 'Billing', 'icon' => 'file-earmark-text', 'period' => 'month',
@@ -400,7 +400,6 @@ class ReportService
     {
         $suppliers = $this->suppliers->suppliers()->sortBy('name')->values();
         $open = $this->suppliers->payables(['status' => 'open'])->sortBy('due_date')->values();
-        $compare = $this->costs->priceComparison()->sortBy('name')->values();
         $overdue = $open->where('days_left', '<', 0);
         $dueSoon = $open->where('days_left', '>=', 0)->where('days_left', '<=', 7);
 
@@ -444,20 +443,6 @@ class ReportService
                     '_link' => route('suppliers.show', $s->id)]),
                     ['open_invoices' => $suppliers->sum('open_invoices'), 'balance' => round($suppliers->sum('balance'), 2), 'overdue' => round($suppliers->sum('overdue'), 2)]),
 
-                new Report('price-comparison', 'Price comparison', [
-                    'name' => Report::column('Product'),
-                    'sku' => Report::column('SKU', 'code'),
-                    'category' => Report::column('Category'),
-                    'best' => Report::column('Lowest-cost supplier'),
-                    'lowest' => Report::column('Lowest cost', 'money'),
-                    'highest' => Report::column('Highest cost', 'money'),
-                    'difference' => Report::column('Difference', 'money'),
-                    'suppliers' => Report::column('Suppliers', 'int'),
-                ], $compare->map(fn ($p) => ['name' => $p->name, 'sku' => $p->sku, 'category' => $p->category,
-                    'best' => $p->offers->firstWhere('is_lowest', true)?->supplier, 'lowest' => $p->lowest, 'highest' => $p->highest,
-                    'difference' => $p->lowest === null ? null : round($p->highest - $p->lowest, 2), 'suppliers' => $p->offers->count(),
-                    '_link' => route('suppliers.comparison.index', ['q' => $p->sku])]),
-                    note: "Each supplier's cost is its latest delivery or a newer quote."),
             ]),
         ];
     }

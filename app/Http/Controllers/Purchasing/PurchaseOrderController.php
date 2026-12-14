@@ -12,6 +12,7 @@ use App\Support\Format;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 /**
@@ -57,6 +58,7 @@ class PurchaseOrderController extends Controller
 
         return view('purchasing.orders.create', [
             'number' => $this->purchasing->nextOrderNumber(),
+            'expected' => PurchaseService::expectedDelivery(),
             'suppliers' => $suppliers,
             'selectedSupplier' => array_key_exists($supplier, $suppliers) ? $supplier : null,
             'catalog' => $catalog->values(),
@@ -67,14 +69,13 @@ class PurchaseOrderController extends Controller
         ]);
     }
 
-    public function store(Request $request): RedirectResponse
+    public function store(Request $request, SupplierCostService $costCatalog): RedirectResponse
     {
         $suppliers = $this->purchasing->activeSuppliers();
         $catalog = $this->purchasing->catalog()->keyBy('id');
 
         $data = $request->validate([
             'supplier_id' => ['required', Rule::in(array_keys($suppliers))],
-            'expected' => ['nullable', 'date', 'after_or_equal:today'],
             'notes' => ['nullable', 'string', 'max:500'],
             'lines' => ['required', 'array', 'min:1'],
             'lines.*.product_id' => ['required', 'distinct', Rule::in($catalog->keys()->all())],
@@ -85,10 +86,22 @@ class PurchaseOrderController extends Controller
             'supplier_id.in' => 'Choose an active supplier.',
             'lines.required' => 'Add at least one product.',
             'lines.*.product_id.distinct' => 'Each product can be on the order only once; change its quantity instead.',
-            'expected.after_or_equal' => 'The expected delivery date cannot be in the past.',
         ], [
-            'lines.*.quantity' => 'quantity', 'lines.*.unit_cost' => 'unit cost', 'expected' => 'expected delivery date',
+            'lines.*.quantity' => 'quantity', 'lines.*.unit_cost' => 'unit cost',
         ]);
+
+        // Only what the supplier sells (its deliveries and quotes, Supplier details > Products).
+        $sold = $costCatalog->costsBySupplier()[(int) $data['supplier_id']] ?? [];
+        $notSold = collect($data['lines'])->pluck('product_id')->map(fn ($id) => (int) $id)
+            ->reject(fn ($id) => array_key_exists($id, $sold))
+            ->map(fn ($id) => $catalog[$id]->name);
+        if ($notSold->isNotEmpty()) {
+            throw ValidationException::withMessages(['lines' => $suppliers[$data['supplier_id']]." doesn't sell ".$notSold->join(', ', ' or ')
+                .'. Remove it, or add it to the supplier\'s products on the supplier\'s page first.']);
+        }
+
+        // Suppliers deliver within a week: the expected date is set, not chosen.
+        $data['expected'] = PurchaseService::expectedDelivery()->toDateString();
 
         $saved = $this->purchasing->createOrder($data);
 

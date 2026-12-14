@@ -51,7 +51,7 @@
             @if ($customer->advance > 0)
                 {{-- Excess payments may be kept as credit or refunded (owner or senior staff). --}}
                 @canopen('billing.customers.refund')
-                <button type="button" class="btn btn-sm btn-link px-0 mt-1" data-bs-toggle="modal" data-bs-target="#refund-advance">
+                <button type="button" class="btn btn-sm btn-link mt-1" data-bs-toggle="modal" data-bs-target="#refund-advance">
                     <i class="bi bi-arrow-return-left"></i> Refund the advance
                 </button>
                 @endcanopen

@@ -46,11 +46,34 @@ h1, h2, h3, h4, h5, h6 {
   text-decoration: none;
 
   &:hover {
-    color: $link-color;
-    text-decoration: underline;
+    color: $link-hover-color;
   }
 }
 
 .ona-tabular {
   font-variant-numeric: tabular-nums;
+}
+
+// Links on the page look like small light buttons: a sale number, a customer's
+// name, "Clear filters", "View all". Plain links (no class), `.small` links
+// and `.btn-link` buttons all get it; breadcrumbs, the menu and real buttons
+// keep their own look. Paper drops it again (_print.scss).
+.ona-content :is(a:not([class]), a.small, .btn-link):not(.breadcrumb a) {
+  display: inline-block;
+  padding: 0.125rem 0.6rem;
+  border: 1px solid $ona-line;
+  border-radius: $border-radius-sm;
+  background: $ona-slate-50;
+  color: $ona-text;
+  font-weight: 600;
+  line-height: 1.4;
+  text-decoration: none;
+  transition: background-color 0.15s, border-color 0.15s, color 0.15s;
+
+  &:hover,
+  &:focus-visible {
+    border-color: #cbd5e1;
+    background: $ona-slate-200;
+    color: $ona-navy;
+  }
 }

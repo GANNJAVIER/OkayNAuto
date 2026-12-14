@@ -2,7 +2,6 @@
 
 use App\Http\Controllers\Suppliers\PayableController;
 use App\Http\Controllers\Suppliers\PayablePaymentController;
-use App\Http\Controllers\Suppliers\PriceComparisonController;
 use App\Http\Controllers\Suppliers\SupplierController;
 use App\Http\Controllers\Suppliers\SupplierProductController;
 use Illuminate\Support\Facades\Route;
@@ -12,8 +11,6 @@ use Illuminate\Support\Facades\Route;
 // write actions validate, then answer with pending() (nothing is saved yet).
 Route::prefix('suppliers')->name('suppliers.')->middleware('can:purchasing_manage')->group(function () {
     // Fixed paths first, before the {supplier} wildcard.
-    Route::get('/price-comparison', PriceComparisonController::class)->name('comparison.index');
-
     Route::get('/payables', [PayableController::class, 'index'])->name('payables.index');
     Route::get('/payables/{payable}', [PayableController::class, 'show'])->name('payables.show');
     Route::post('/payables/{payable}/payments', [PayablePaymentController::class, 'store'])->name('payables.payments.store');

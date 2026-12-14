@@ -118,7 +118,7 @@ class PurchasingSavingTest extends TestCase
         $this->assertDatabaseHas('products', ['id' => 8, 'cost' => 290]);
         $this->assertDatabaseHas('product_prices', ['product_id' => 8, 'change' => 'Cost changed', 'cost' => 290, 'note' => 'Delivery DR-0032 from Bayview Auto Parts Distributor']);
         $this->app->forgetScopedInstances();
-        $offer = app(SupplierCostService::class)->priceComparison()->firstWhere('id', 8)->offers->firstWhere('supplier_id', 2);
+        $offer = app(SupplierCostService::class)->costsByProduct()->firstWhere('id', 8)->offers->firstWhere('supplier_id', 2);
         $this->assertEquals(290, $offer->cost);
 
         // Accounts Payable: the invoice, due after Bayview's 30 days.

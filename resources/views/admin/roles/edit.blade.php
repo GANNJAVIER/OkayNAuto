@@ -78,7 +78,7 @@
                     </div>
                 </x-card>
 
-                <button type="button" class="btn btn-sm btn-link text-danger px-0" @disabled(! $role->changed)
+                <button type="button" class="btn btn-sm btn-link text-danger" @disabled(! $role->changed)
                     data-confirm-action="{{ route('admin.roles.reset', $role->role->value) }}"
                     data-confirm-title="Reset {{ $role->role->label() }} to defaults?"
                     data-confirm-message="{{ $role->changed }} {{ \Illuminate\Support\Str::plural('permission', $role->changed) }} changed from the default will go back to the default level shown in the table."

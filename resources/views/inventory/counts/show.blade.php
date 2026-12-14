@@ -43,11 +43,12 @@
                 <th class="ona-num">Counted</th>
                 <th class="ona-num">Variance</th>
                 @can('inventory_costs')<th class="ona-num">Variance value</th>@endcan
+                <th class="text-end d-print-none"><span class="visually-hidden">Open</span></th>
             </x-slot:head>
             @foreach ($count->lines as $line)
                 <tr>
                     <td class="text-secondary small">{{ $line->sku }}</td>
-                    <td><a href="{{ route('inventory.products.show', $line->product_id) }}">{{ $line->product }}</a></td>
+                    <td class="fw-semibold">{{ $line->product }}</td>
                     <td class="ona-num">{{ $line->recorded }} <span class="small text-secondary">{{ $line->unit }}</span></td>
                     <td class="ona-num">
                         @if ($line->counted === null)
@@ -64,6 +65,7 @@
                         @endif
                     </td>
                     @can('inventory_costs')<td class="ona-num">@money($line->variance_value)</td>@endcan
+                    <td class="text-end d-print-none"><a href="{{ route('inventory.products.show', $line->product_id) }}" class="btn btn-sm btn-outline-secondary text-nowrap">View product</a></td>
                 </tr>
             @endforeach
         </x-data-table>

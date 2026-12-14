@@ -54,12 +54,13 @@
                 <th class="ona-num">Price</th>
                 <th class="ona-num">On hand</th>
                 <th>Status</th>
+                <th class="text-end d-print-none"><span class="visually-hidden">Open</span></th>
             </x-slot:head>
             @forelse ($products as $product)
                 <tr>
                     <td class="text-secondary small">{{ $product->sku }}</td>
                     <td>
-                        <a href="{{ route('inventory.products.show', $product->id) }}">{{ $product->name }}</a>
+                        <span class="fw-semibold">{{ $product->name }}</span>
                         <div class="small text-secondary">{{ $product->brand }}</div>
                     </td>
                     <td>{{ $product->category }}</td>
@@ -70,10 +71,11 @@
                     </td>
                     <td class="ona-num">{{ $product->stock }} <span class="small text-secondary">{{ $product->unit }}</span></td>
                     <td><x-status-badge :status="$product->status" /></td>
+                    <td class="text-end d-print-none"><a href="{{ route('inventory.products.show', $product->id) }}" class="btn btn-sm btn-outline-secondary text-nowrap">View product</a></td>
                 </tr>
             @empty
                 <tr>
-                    <td colspan="7">
+                    <td colspan="8">
                         <x-empty-state icon="search" title="No products match your filters">
                             <a href="{{ route('inventory.products.index') }}">Clear filters</a>
                         </x-empty-state>

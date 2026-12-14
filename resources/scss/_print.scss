@@ -24,6 +24,14 @@
     background: #fff;
   }
 
+  // Link buttons (base/_base.scss) print as plain text.
+  .ona-content :is(a:not([class]), a.small) {
+    padding: 0;
+    border: 0;
+    background: none;
+    font-weight: inherit;
+  }
+
   .card {
     border: 0;
     box-shadow: none;

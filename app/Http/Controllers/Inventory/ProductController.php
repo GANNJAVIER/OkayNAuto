@@ -55,8 +55,7 @@ class ProductController extends Controller
     }
 
     /**
-     * Product page. Supplier costs come from Suppliers (SupplierCostService),
-     * the same figures as Price Comparison.
+     * Product page. Supplier costs come from Suppliers (SupplierCostService).
      */
     public function show(int $product, SupplierCostService $supplierCosts): View
     {
@@ -64,7 +63,7 @@ class ProductController extends Controller
             'product' => $this->products->find($product),
             'movements' => $this->movements->forProduct($product),
             'priceHistory' => $this->products->priceHistory($product),
-            'supplierCosts' => $supplierCosts->priceComparison()->firstWhere('id', $product),
+            'supplierCosts' => $supplierCosts->costsByProduct()->firstWhere('id', $product),
         ]);
     }
 

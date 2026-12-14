@@ -74,22 +74,18 @@
 
     @can('inventory_costs')
     <x-card title="Supplier costs" flush class="mt-3">
-        @canopen('suppliers.comparison.index')
-        <x-slot:actions><a href="{{ route('suppliers.comparison.index', ['q' => $product->sku]) }}" class="small">Price comparison</a></x-slot:actions>
-        @endcanopen
         <x-data-table>
             <x-slot:head>
                 <th>Supplier</th>
                 <th>Payment terms</th>
                 <th class="ona-num">Unit cost</th>
-                <th class="ona-num">vs lowest</th>
                 <th>Last purchased</th>
             </x-slot:head>
             @forelse ($supplierCosts?->offers ?? [] as $offer)
-                @include('suppliers._offer-row', ['offer' => $offer, 'single' => $supplierCosts->offers->count() === 1])
+                @include('suppliers._offer-row', ['offer' => $offer])
             @empty
                 <tr>
-                    <td colspan="5">
+                    <td colspan="4">
                         <x-empty-state icon="truck" title="No supplier sells this product yet">
                             Add it to a supplier from the supplier's page.
                         </x-empty-state>

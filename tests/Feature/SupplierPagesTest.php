@@ -53,7 +53,6 @@ class SupplierPagesTest extends TestCase
         return [
             'suppliers' => ['/suppliers', 'No suppliers yet', "couldn't load the suppliers"],
             'payables' => ['/suppliers/payables', 'No supplier invoices', "couldn't load the supplier invoices"],
-            'comparison' => ['/suppliers/price-comparison', 'Nothing to compare yet', "couldn't load the supplier prices"],
         ];
     }
 
@@ -70,7 +69,7 @@ class SupplierPagesTest extends TestCase
             ->assertOk()
             ->assertSeeInOrder(['Bayview Auto Parts Distributor', 'overdue', 'Details', '30 days', 'Agents', 'Jerome Santos'])
             ->assertSeeInOrder(['Products', 'Invoices', 'Payments', 'Purchase history'])
-            ->assertSee('Only supplier')
+            ->assertDontSee('Compared with others')
             ->assertSee('INV-B-8701')
             ->assertSee('Voided')
             ->assertSee('Awaiting delivery')
@@ -225,20 +224,9 @@ class SupplierPagesTest extends TestCase
         $this->post('/suppliers/payables/5/payments/PAY-0039/void', ['reason' => 'x'])->assertSessionHas('error');
     }
 
-    public function test_price_comparison(): void
+    public function test_price_comparison_page_is_gone(): void
     {
-        $this->get('/suppliers/price-comparison')
-            ->assertOk()
-            ->assertSeeInOrder(['Engine Oil 10W-40 (1L)', 'Southpoint', '₱228.00', 'Lowest', 'Dec 01, 2026', 'Northstar', '₱232.00', '+₱4.00', 'Quote', 'Laguna Lakeside', '₱236.00', '+₱8.00', 'Quote', 'Bayview', '₱240.00', '+₱12.00'])
-            ->assertSee('1 supplier only');
-
-        $this->get('/suppliers/price-comparison?category=Batteries')
-            ->assertSee('Battery NS40 Maintenance-Free')
-            ->assertDontSee('Engine Oil 10W-40');
-    }
-
-    public function test_sidebar_links_to_price_comparison(): void
-    {
-        $this->get('/suppliers/price-comparison')->assertSee(route('suppliers.comparison.index'));
+        $this->get('/suppliers/price-comparison')->assertNotFound();
+        $this->get('/suppliers')->assertDontSee('Price comparison')->assertDontSee('Price Comparison');
     }
 }

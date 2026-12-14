@@ -6,7 +6,6 @@
     <x-page-header title="Suppliers" subtitle="Supplier profiles, agents, payment terms and balances."
         :breadcrumbs="['Suppliers' => null, 'Supplier list' => null]">
         @include('partials.preview-states')
-        <a href="{{ route('suppliers.comparison.index') }}" class="btn btn-outline-secondary"><i class="bi bi-arrow-left-right"></i> Price comparison</a>
         <a href="{{ route('suppliers.create') }}" class="btn btn-primary"><i class="bi bi-plus-lg"></i> Add supplier</a>
     </x-page-header>
 
@@ -22,7 +21,7 @@
                 :hint="$stats['overdue_suppliers'].' '.\Illuminate\Support\Str::plural('supplier', $stats['overdue_suppliers'])" />
         </div>
         <div class="col-sm-6 col-xl-3">
-            <x-stat-card label="Products with suppliers" :value="$stats['products']" icon="box-seam" variant="success" hint="See price comparison" />
+            <x-stat-card label="Products with suppliers" :value="$stats['products']" icon="box-seam" variant="success" hint="Sold by at least one supplier" />
         </div>
     </div>
 
