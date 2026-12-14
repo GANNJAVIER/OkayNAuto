@@ -524,6 +524,10 @@ The views get the signed-in account as `$currentUser` (a `User` model: `name`, `
   one exception to "the website never uses the owner login": a restore must drop and recreate the owner's tables. Only
   one backup or restore runs at a time (`Cache::lock`). Tests fake `pg_restore --clean` (it would wait on the test's
   own transaction) and run `pg_dump` for real into a temporary folder.
+- **High availability** (docs/HIGH-AVAILABILITY.md): laptop B is a streaming standby; schema changes (migrations)
+  reach it by themselves. `replication_status()` (owner and read-only roles) feeds the Standby card on Backup &
+  Restore. Never write code that assumes `DB_HOST` is this computer: after a failover it is laptop B
+  (`php artisan okaynauto:use-database`).
 - **Generated history.** `generate_sales_history()` (owner only; `php artisan okaynauto:generate-history`) adds
   1,000,000 receipts with ids from 1,000,001; credit sales among them stop before Jul 2026 and are all paid, and
   stock is not changed. A screen or report must never load all sales into PHP: page, filter and total in SQL.

@@ -158,6 +158,34 @@
             </div>
 
             <div class="col-xl-4">
+                <x-card title="Standby database" class="mb-3">
+                    @if ($replication->role === 'standby')
+                        <div class="alert alert-warning small mb-0">
+                            The website is connected to a <strong>standby</strong> copy ({{ $replication->address }}): it can show data but not save.
+                            Promote it, or point the website back at the main computer.
+                        </div>
+                    @else
+                        <p class="small text-secondary">The database on {{ $replication->address }} is the main copy. A second computer keeps a standby copy, updated within a second of every save.</p>
+                        @forelse ($replication->standbys as $standby)
+                            <div class="d-flex justify-content-between align-items-start border-top pt-2 mt-2">
+                                <div>
+                                    <div class="fw-semibold">{{ $standby->address ?? 'Standby computer' }}</div>
+                                    <div class="small text-secondary">
+                                        @if ($standby->healthy)
+                                            {{ number_format($standby->behind_kb, 1) }} KB behind · {{ $standby->lag_seconds ?? 0 }} s lag · last answered {{ \App\Support\Format::date($standby->last_reply, 'g:i:s A') }}
+                                        @else
+                                            Not receiving updates{{ $standby->last_reply ? ' since '.\App\Support\Format::date($standby->last_reply, 'M d, g:i A') : '' }}. Check that it is on and on the same network.
+                                        @endif
+                                    </div>
+                                </div>
+                                <x-status-badge :label="$standby->healthy ? 'Streaming' : ucfirst($standby->state)" :variant="$standby->healthy ? 'success' : 'danger'" />
+                            </div>
+                        @empty
+                            <div class="alert alert-danger small mb-0">No standby computer is set up: if this computer fails, only the backups are left.</div>
+                        @endforelse
+                    @endif
+                </x-card>
+
                 <x-card title="Automatic backups">
                     <form method="POST" action="{{ route('admin.backups.schedule') }}" novalidate>
                         @csrf

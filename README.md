@@ -219,3 +219,12 @@ and restore run as the owner of the tables (`DB_OWNER_*`), because a restore dro
 part of the website that uses that login. Their history is written through owner-only stored procedures
 (`database/migrations/2026_12_15_000600_create_backup_procedures.php`). `php artisan okaynauto:backup --now` makes an
 automatic backup by hand. The sample backups in the history have no files, so they cannot be downloaded or restored.
+
+## High availability (standby on laptop B)
+
+A second laptop keeps a standby copy of the database by PostgreSQL streaming replication (asynchronous, slot
+`laptop_b`, login `okn_replica`). Backup & Restore shows whether it is streaming and how far behind it is. If the main
+laptop's database fails, promote laptop B (`SELECT pg_promote();`) and run
+`php artisan okaynauto:use-database <laptop B's address>`, which points the website at it after checking it is a
+primary. Setup, monitoring, the failover steps and the way back are in
+**[docs/HIGH-AVAILABILITY.md](docs/HIGH-AVAILABILITY.md)**.

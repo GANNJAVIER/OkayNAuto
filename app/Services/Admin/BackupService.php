@@ -119,6 +119,32 @@ class BackupService
     }
 
     /**
+     * High availability: whether the website is on the primary database or a
+     * standby, and each standby's state (replication_status(), migration
+     * …000700). A standby whose last answer is older than a minute, or that
+     * is not streaming, needs attention.
+     *
+     * @return object{role: string, address: ?string, standbys: Collection}
+     */
+    public function replication(): object
+    {
+        $rows = collect(DB::select('SELECT * FROM replication_status()'));
+        $first = $rows->first();
+
+        return (object) [
+            'role' => $first->server_role ?? 'primary',
+            'address' => $first->server_address === '::1' || $first->server_address === '127.0.0.1' ? 'this computer' : $first?->server_address,
+            'standbys' => $rows->filter(fn ($r) => $r->standby_address !== null || $r->slot_name !== null)->map(fn ($r) => (object) [
+                'address' => $r->standby_address, 'slot' => $r->slot_name, 'state' => $r->state ?? 'not connected',
+                'behind_kb' => $r->behind_bytes === null ? null : round($r->behind_bytes / 1024, 1),
+                'lag_seconds' => $r->replay_lag === null ? null : round(Carbon::parse('00:00')->diffInMilliseconds(Carbon::parse($r->replay_lag)) / 1000, 2),
+                'last_reply' => $r->last_reply === null ? null : Carbon::parse($r->last_reply)->setTimezone(config('app.timezone'))->format('Y-m-d H:i:s'),
+                'healthy' => $r->state === 'streaming' && $r->last_reply !== null && Carbon::parse($r->last_reply)->diffInSeconds(now(), true) < 60,
+            ])->values(),
+        ];
+    }
+
+    /**
      * Past restores, newest first.
      */
     public function restores(): Collection

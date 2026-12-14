@@ -39,6 +39,7 @@ class BackupController extends Controller
             'schedule' => $this->backups->schedule(),
             'storage' => $this->backups->storage(),
             'restores' => $preview === 'empty' ? collect() : $this->backups->restores(),
+            'replication' => $this->backups->replication(),
             'loadError' => $preview === 'error',
         ]);
     }
