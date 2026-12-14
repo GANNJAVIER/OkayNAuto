@@ -146,3 +146,10 @@ Excel formula.
 
 See **[docs/CONVENTIONS.md](docs/CONVENTIONS.md)** for the folder layout, naming rules, reusable Blade components and the
 plan for moving from sample data to PostgreSQL (section 1).
+
+## Database structure
+
+**[docs/DATABASE.md](docs/DATABASE.md)** lists every table with its columns, keys, checks, indexes and triggers, plus an
+entity-relationship diagram (Mermaid, shown as a diagram on GitHub). It is generated from the live database: after a
+migration, run `php artisan migrate:fresh --seed`, then `php database/schema-doc.php`. **[docs/DATA-FLOW.md](docs/DATA-FLOW.md)**
+lists the external entities, processes and the tables each one reads and writes, for the data-flow diagrams.

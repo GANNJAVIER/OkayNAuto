@@ -7,13 +7,14 @@ use App\Enums\BackupType;
 use App\Support\SampleData;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 
 /**
  * System Administration > Backup & Restore of the store's PostgreSQL database.
  *
- * Frontend-first: sample data. In phase 2 backups are made with pg_dump by a
- * scheduled task, listed from a backups table, and restored with pg_restore
- * after an automatic safety copy.
+ * History and schedule are on the database (backups, backup_restores,
+ * backup_schedule; phase 5). Making, restoring and deleting backup files
+ * with pg_dump / pg_restore comes next; those forms still answer pending().
  */
 class BackupService
 {
@@ -31,8 +32,6 @@ class BackupService
         $latest = null;
 
         return SampleData::collect($this->backupRows())
-            ->sortByDesc('created_at')
-            ->values()
             ->map(function (object $backup) use (&$latest) {
                 $backup->is_latest = false;
                 if ($latest === null && $backup->status === BackupStatus::Completed) {
@@ -54,16 +53,18 @@ class BackupService
      */
     public function schedule(): object
     {
+        $row = DB::table('backup_schedule')->leftJoin('users', 'users.id', '=', 'backup_schedule.updated_by')
+            ->where('backup_schedule.id', 1)->select('backup_schedule.*', 'users.name as updated_by_name')->first();
         $schedule = SampleData::object([
-            'enabled' => true,
-            'time' => '19:00',
-            'keep' => 14,
-            'location' => 'D:\\OkayNAuto\\Backups',
-            'copy_to_usb' => true,
-            'usb_location' => 'E:\\OkayNAuto',
-            'last_usb_copy' => '2026-12-06 19:05',
-            'updated_at' => '2026-11-30 18:35',
-            'updated_by' => 'Store Owner',
+            'enabled' => (bool) ($row->enabled ?? false),
+            'time' => substr($row->run_at ?? '19:00', 0, 5),
+            'keep' => (int) ($row->keep ?? 14),
+            'location' => $row->location ?? '',
+            'copy_to_usb' => (bool) ($row->copy_to_usb ?? false),
+            'usb_location' => $row->usb_location ?? null,
+            'last_usb_copy' => self::minute(DB::table('backups')->max('usb_copied_at')),
+            'updated_at' => self::minute($row->updated_at ?? null),
+            'updated_by' => $row->updated_by_name ?? null,
         ]);
 
         // Next run: today at the set time, or tomorrow if that time has passed.
@@ -90,38 +91,52 @@ class BackupService
      */
     public function restores(): Collection
     {
-        return SampleData::collect([
-            [
-                'at' => '2026-11-30 18:45', 'from' => 'backup-20261129-1900.dump', 'from_date' => '2026-11-29 19:00',
-                'safety_copy' => 'backup-20261130-1840.dump', 'by' => 'Store Owner',
-                'reason' => 'Undo a price import with wrong costs.', 'status' => BackupStatus::Completed, 'duration' => '1 min 12 s',
-            ],
-        ]);
+        return SampleData::collect(DB::table('backup_restores as r')
+            ->join('users', 'users.id', '=', 'r.restored_by')
+            ->leftJoin('backups as safety', 'safety.id', '=', 'r.safety_backup_id')
+            ->orderByDesc('r.started_at')->orderByDesc('r.id')
+            ->select('r.*', 'users.name as by_name', 'safety.file_name as safety_file')
+            ->get()->map(fn ($r) => [
+                'at' => self::minute($r->started_at), 'from' => $r->file_name, 'from_date' => self::minute($r->backup_taken_at),
+                'safety_copy' => $r->safety_file, 'by' => $r->by_name, 'reason' => $r->reason,
+                'status' => BackupStatus::from($r->status), 'error' => $r->error,
+                'duration' => self::duration($r->started_at, $r->finished_at),
+            ])->all());
     }
 
     /**
+     * Backup history rows, newest first.
+     *
      * @return array<int, array<string, mixed>>
      */
     private function backupRows(): array
     {
-        $auto = fn (int $id, string $at, ?float $size, ?string $error = null) => [
-            'id' => $id, 'file' => 'backup-'.str_replace(['-', ' ', ':'], ['', '-', ''], substr($at, 0, 16)).'.dump',
-            'created_at' => $at, 'type' => BackupType::Automatic, 'size_mb' => $size, 'created_by' => 'System',
-            'status' => $error ? BackupStatus::Failed : BackupStatus::Completed, 'error' => $error, 'note' => null, 'duration' => $error ? null : '38 s',
-        ];
+        return DB::table('backups')->leftJoin('users', 'users.id', '=', 'backups.created_by')
+            ->orderByDesc('backups.started_at')->orderByDesc('backups.id')
+            ->select('backups.*', 'users.name as created_by_name')
+            ->get()->map(fn ($b) => [
+                'id' => $b->id, 'file' => $b->file_name, 'created_at' => self::minute($b->started_at),
+                'type' => BackupType::from($b->type), 'status' => BackupStatus::from($b->status),
+                'size_mb' => $b->size_bytes === null ? null : round($b->size_bytes / 1024 / 1024, 1),
+                'created_by' => $b->created_by_name ?? 'System', 'error' => $b->error, 'note' => $b->note,
+                'duration' => self::duration($b->started_at, $b->finished_at),
+            ])->all();
+    }
 
-        return [
-            $auto(1, '2026-11-29 19:00', 43.9),
-            [...$auto(2, '2026-11-30 18:40', 44.0), 'type' => BackupType::BeforeRestore, 'created_by' => 'Store Owner',
-                'note' => 'Made automatically before restoring backup-20261129-1900.dump.'],
-            [...$auto(3, '2026-11-30 19:00', null, 'Not enough disk space (needs 45 MB, 12 MB free).'), 'type' => BackupType::Manual, 'created_by' => 'Store Owner'],
-            $auto(4, '2026-12-01 19:00', 44.3),
-            $auto(5, '2026-12-02 19:00', 44.6),
-            $auto(6, '2026-12-03 19:00', null, 'Backup drive D: was not connected.'),
-            $auto(7, '2026-12-04 19:00', 45.1),
-            [...$auto(8, '2026-12-05 16:10', 45.7), 'type' => BackupType::Manual, 'created_by' => 'Store Owner', 'note' => 'Before adding new user accounts.'],
-            $auto(9, '2026-12-05 19:00', 45.8),
-            $auto(10, '2026-12-06 19:00', 46.2),
-        ];
+    /** "2026-12-06 19:00:00" as "2026-12-06 19:00", the format the screens use. */
+    private static function minute(?string $at): ?string
+    {
+        return $at === null ? null : substr($at, 0, 16);
+    }
+
+    /** How long it took, e.g. "38 s" or "1 min 12 s". */
+    private static function duration(?string $from, ?string $to): ?string
+    {
+        if ($from === null || $to === null) {
+            return null;
+        }
+        $seconds = (int) Carbon::parse($from)->diffInSeconds(Carbon::parse($to));
+
+        return $seconds < 60 ? "$seconds s" : intdiv($seconds, 60).' min '.($seconds % 60).' s';
     }
 }

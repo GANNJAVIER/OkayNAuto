@@ -36,6 +36,8 @@ class DatabaseSeeder extends Seeder
             SalesSeeder::class,
             // Phase 4: customer payments.
             BillingSeeder::class,
+            // Phase 5: backup history and schedule.
+            BackupSeeder::class,
             StockMovementSeeder::class,
         ]);
     }
