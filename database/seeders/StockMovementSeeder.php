@@ -86,9 +86,21 @@ class StockMovementSeeder extends Seeder
         $add('2026-12-06 17:10', 8, MovementType::Adjustment, 'Adjustment', 'ADJ-0008', -1, 'Store Owner', 'Display unit torn: written off');
         $add('2026-12-07 08:25', 5, MovementType::Adjustment, 'Adjustment', 'ADJ-0009', -1, 'Store Owner', 'Damaged in storage: cracked casing');
 
+        // Products are seeded with their stock now, so this history must not be
+        // applied to it again: the stock_movement_apply trigger is off meanwhile
+        // (only the owner of the table can do this).
+        DB::statement('ALTER TABLE stock_movements DISABLE TRIGGER stock_movement_apply');
         // Oldest first, so ids follow time; same-time rows keep their order.
         foreach ($rows->sortBy('at')->values()->chunk(200) as $chunk) {
             DB::table('stock_movements')->insert($chunk->values()->all());
         }
+        DB::statement('ALTER TABLE stock_movements ENABLE TRIGGER stock_movement_apply');
+
+        // The low-stock alerts the trigger would have raised: one open alert per low product.
+        $level = (int) config('okaynauto.low_stock_level');
+        DB::statement('INSERT INTO stock_alerts (product_id, stock_movement_id, stock, low_stock_level, raised_at)
+            SELECT p.id, (SELECT max(m.id) FROM stock_movements m WHERE m.product_id = p.id), p.stock, ?,
+                   COALESCE((SELECT max(m.at) FROM stock_movements m WHERE m.product_id = p.id), p.updated_at, now())
+            FROM products p WHERE p.stock <= ?', [$level, $level]);
     }
 }

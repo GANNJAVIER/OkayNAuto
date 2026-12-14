@@ -20,6 +20,10 @@ class DatabaseSeeder extends Seeder
 
     public function run(): void
     {
+        // Sample records are not "changes made directly in the database" (the
+        // audit_direct_change trigger): mark this session as maintenance.
+        DB::statement("SET okaynauto.maintenance = 'on'");
+
         $this->call([
             UserSeeder::class,
             RolePermissionSeeder::class,
@@ -40,6 +44,8 @@ class DatabaseSeeder extends Seeder
             BackupSeeder::class,
             StockMovementSeeder::class,
         ]);
+
+        DB::statement('RESET okaynauto.maintenance');
     }
 
     /**

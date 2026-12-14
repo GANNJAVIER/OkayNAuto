@@ -434,7 +434,11 @@ The views get the signed-in account as `$currentUser` (a `User` model: `name`, `
   newer or nothing was delivered yet. A new purchase order starts each line at the chosen supplier's cost
   (`SupplierCostService::costsBySupplier()`).
 - **Stock changes only through the ledger.** `stock_movements` has one row per stock change and a trigger refuses any
-  UPDATE or DELETE; `products.stock` has a CHECK (>= 0). Every change goes through `App\Services\Inventory\StockLedger`
+  UPDATE or DELETE; `products.stock` has a CHECK (>= 0). Inserting the row is enough: the `stock_movement_apply`
+  trigger changes `products.stock`, refuses to go below zero, fills in a missing unit cost and raises or resolves the
+  product's `stock_alerts` row (low-stock level from Settings > Inventory). A seeder or generator that loads history
+  for stock that is already counted turns that trigger off meanwhile (`ALTER TABLE ... DISABLE TRIGGER`, owner only).
+  Every change goes through `App\Services\Inventory\StockLedger`
   inside the caller's transaction: `StockLedger::post($productId, MovementType::…, $source, $reference, $quantity, $notes)`
   locks the product row, adds the movement, updates the stock and refuses (ValidationException) anything below zero;
   `StockLedger::lock($ids)` locks several products in id order first. Inventory posts new products' opening stock
@@ -498,6 +502,12 @@ The views get the signed-in account as `$currentUser` (a `User` model: `name`, `
   `okn_app`). The website cannot create, alter, drop or truncate anything, and `audit_logs`, `stock_movements` and
   `sign_in_attempts` are append-only for it. A new table gets the website's privileges automatically (default
   privileges); a new function or procedure gets none until its migration GRANTs EXECUTE to the roles that need it.
+- **Triggers** (`2026_12_15_000200_create_triggers.php`): stock and low-stock alerts (section 15); payment, sale and
+  delivery dates cannot be in the future, and a voided payment or an approved cancellation cannot be changed, even by
+  the owner in pgAdmin; a change made directly in the database (not by `okaynauto_web`) to a monitored table is added
+  to the audit trail as module "Database", event security, with the changed fields. Seeders set
+  `okaynauto.maintenance = on` so sample data is not reported. Trigger functions are SECURITY DEFINER with a fixed
+  `search_path` and nobody may call them directly.
 - **The audit trail** is written only through `AuditLogService::record($module, AuditEvent::Updated, $action,
   $reference, $description, $changes, $reason)`: the signed-in user, time, IP address and device are added for you.
   `$changes` is a list of `['field' => …, 'old' => …, 'new' => …]` in words people read ("Cashier / Sales", "Yes").

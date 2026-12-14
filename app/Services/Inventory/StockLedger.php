@@ -8,8 +8,10 @@ use Illuminate\Validation\ValidationException;
 
 /**
  * The only way stock on hand changes (CONVENTIONS section 15): one
- * stock_movements row and the product's new total, in the caller's
- * transaction. It has no dependencies, so every module can use it: Inventory
+ * stock_movements row, in the caller's transaction. The database does the
+ * rest (trigger stock_movement_apply): it fills in the unit cost, changes the
+ * product's stock, refuses to go below zero and raises or resolves the
+ * low-stock alert. It has no dependencies, so every module can use it: Inventory
  * now (new products, adjustments, counts), Purchasing and Sales in their
  * backend phases (deliveries, supplier returns, sales, returns).
  *
@@ -66,11 +68,10 @@ class StockLedger
             'source' => $source,
             'reference' => $reference,
             'quantity' => $quantity,
-            'unit_cost' => $unitCost ?? DB::table('products')->where('id', $productId)->value('cost'),
+            'unit_cost' => $unitCost, // null: the trigger uses the product's cost
             'notes' => $notes === null ? null : mb_substr($notes, 0, 255),
             'user_id' => auth()->id(),
         ]);
-        DB::table('products')->where('id', $productId)->update(['stock' => $after, 'updated_at' => now()]);
 
         return ['before' => $before, 'after' => $after];
     }
