@@ -54,10 +54,12 @@ A locally deployed web system for a single store. Stack: **Laravel 13 · Postgre
 
 ## Setup
 
-1. Create the app's own database account and its two databases (once, as `postgres`, in pgAdmin's Query Tool or psql):
+1. Create the owner account of the tables and its two databases (once, as `postgres`, in pgAdmin's Query Tool or psql).
+   It needs `CREATEROLE` to create the website's limited roles; already made `okaynauto` without it? Run
+   `ALTER ROLE okaynauto CREATEROLE;` as `postgres`.
 
    ```sql
-   CREATE ROLE okaynauto LOGIN PASSWORD 'choose-a-password';
+   CREATE ROLE okaynauto LOGIN CREATEROLE PASSWORD 'choose-a-password';
    CREATE DATABASE okaynauto OWNER okaynauto;
    CREATE DATABASE okaynauto_test OWNER okaynauto;   -- for php artisan test
    ```
@@ -69,7 +71,8 @@ A locally deployed web system for a single store. Stack: **Laravel 13 · Postgre
    npm install
    cp .env.example .env        # then set DB_PASSWORD to the password above
    php artisan key:generate
-   php artisan migrate --seed  # tables plus the sample records
+   php artisan migrate --seed  # tables, database roles and the sample records
+   php artisan okaynauto:app-login  # the website signs in as okaynauto_web from now on
    npm run build
    php artisan serve
    ```
@@ -77,6 +80,13 @@ A locally deployed web system for a single store. Stack: **Laravel 13 · Postgre
 Open http://127.0.0.1:8000 and sign in as `owner` (or `maricel`, `ana.reyes`…) with the sample password
 `okaynauto2026` (`DatabaseSeeder::SAMPLE_PASSWORD`; development only). `php artisan migrate:fresh --seed` puts the
 sample records back.
+
+**Database logins.** The website does not sign in to PostgreSQL as the owner of the tables. `okaynauto:app-login`
+gives the limited login `okaynauto_web` a random password (never shown) and writes `.env`: `DB_USERNAME` and
+`DB_PASSWORD` become `okaynauto_web`'s, and the owner's login moves to `DB_OWNER_USERNAME` and `DB_OWNER_PASSWORD`,
+which only migrations, seeders and the tests' database setup use (the old `.env` is kept as `.env.backup`). Each
+request then runs as the signed-in user's database role (`okn_owner`, `okn_cashier` or `okn_inventory_billing`). The
+roles and their privileges are in `database/migrations/2026_12_15_000100_create_database_roles.php`.
 
 `DB_HOST` is `::1` (this computer, IPv6): PostgreSQL's `pg_hba.conf` here accepts `::1` but not `127.0.0.1`, and
 `localhost` can resolve to the network address. If you get "no pg_hba.conf entry for host", check `DB_HOST`.

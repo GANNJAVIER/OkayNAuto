@@ -20,6 +20,17 @@ abstract class TestCase extends BaseTestCase
     /** Seed the sample records (Database\Seeders\DatabaseSeeder) after migrating. */
     protected bool $seed = true;
 
+    /** The test database is built by the owner of the tables; the tests themselves sign in as the website. */
+    protected function migrateFreshUsing(): array
+    {
+        return [
+            '--drop-views' => $this->shouldDropViews(),
+            '--drop-types' => $this->shouldDropTypes(),
+            '--seed' => $this->shouldSeed(),
+            '--database' => 'pgsql_owner',
+        ];
+    }
+
     protected function setUp(): void
     {
         parent::setUp();

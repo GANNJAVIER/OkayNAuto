@@ -17,15 +17,19 @@ class FoundationTest extends TestCase
 {
     public function test_the_audit_trail_cannot_be_changed_or_deleted(): void
     {
-        foreach ([
-            fn () => DB::table('audit_logs')->where('id', 1)->update(['action' => 'Nothing happened']),
-            fn () => DB::table('audit_logs')->where('id', 1)->delete(),
-        ] as $tamper) {
-            try {
-                DB::transaction($tamper);
-                $this->fail('The audit trail was changed.');
-            } catch (QueryException $e) {
-                $this->assertStringContainsString('The audit trail cannot be changed or deleted.', $e->getMessage());
+        // Two locks: the website's database role has no UPDATE or DELETE on it at all,
+        // and even the owner of the tables is stopped by the trigger.
+        foreach (['pgsql' => 'permission denied for table audit_logs', 'pgsql_owner' => 'The audit trail cannot be changed or deleted.'] as $connection => $error) {
+            foreach ([
+                fn () => DB::connection($connection)->table('audit_logs')->where('id', 1)->update(['action' => 'Nothing happened']),
+                fn () => DB::connection($connection)->table('audit_logs')->where('id', 1)->delete(),
+            ] as $tamper) {
+                try {
+                    DB::connection($connection)->transaction($tamper);
+                    $this->fail("The audit trail was changed through $connection.");
+                } catch (QueryException $e) {
+                    $this->assertStringContainsString($error, $e->getMessage());
+                }
             }
         }
         $this->assertDatabaseHas('audit_logs', ['id' => 1, 'action' => 'Changed security settings']);

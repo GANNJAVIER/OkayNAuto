@@ -492,6 +492,12 @@ The views get the signed-in account as `$currentUser` (a `User` model: `name`, `
   the views already use (dates as `"Y-m-d H:i"` through `UserService::time()`, statuses as enums). Every change is a
   service method that runs in `DB::transaction()`, locks the rows it changes (`lockForUpdate()`) and writes the audit
   trail. Controllers validate, call the method, and redirect with the success message; no `pending()`.
+- **Database roles (least privilege).** The website signs in as `okaynauto_web` (connection `pgsql`), never as the
+  owner of the tables (`pgsql_owner`: migrations, seeders and the tests' database setup only). `UseDatabaseRole` runs
+  each request as the signed-in user's role (`okn_owner`, `okn_cashier`, `okn_inventory_billing`; guests stay on
+  `okn_app`). The website cannot create, alter, drop or truncate anything, and `audit_logs`, `stock_movements` and
+  `sign_in_attempts` are append-only for it. A new table gets the website's privileges automatically (default
+  privileges); a new function or procedure gets none until its migration GRANTs EXECUTE to the roles that need it.
 - **The audit trail** is written only through `AuditLogService::record($module, AuditEvent::Updated, $action,
   $reference, $description, $changes, $reason)`: the signed-in user, time, IP address and device are added for you.
   `$changes` is a list of `['field' => …, 'old' => …, 'new' => …]` in words people read ("Cashier / Sales", "Yes").

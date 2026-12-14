@@ -43,6 +43,14 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        // Migrations and seeders run as the owner of the tables (pgsql_owner);
+        // the website itself signs in with limited privileges.
+        $command = $_SERVER['argv'][1] ?? '';
+        if ($this->app->runningInConsole() && ! $this->app->runningUnitTests()
+            && (str_starts_with($command, 'migrate') || in_array($command, ['db:seed', 'db:wipe', 'schema:dump'], true))) {
+            config(['database.default' => 'pgsql_owner']);
+        }
+
         // Numeric IDs for every resource parameter used by the modules.
         Route::patterns(array_fill_keys(
             ['product', 'count', 'payment', 'order', 'delivery', 'supplier', 'payable', 'sale', 'return', 'customer', 'statement', 'user', 'log', 'backup'],

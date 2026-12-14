@@ -2,6 +2,7 @@
 
 use App\Http\Middleware\ApplySettings;
 use App\Http\Middleware\PlainQueryValues;
+use App\Http\Middleware\UseDatabaseRole;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -18,6 +19,8 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->web(prepend: [ApplySettings::class]);
         // List filters in the URL are plain text; see the class.
         $middleware->web(append: [PlainQueryValues::class]);
+        // Database work runs as the signed-in user's PostgreSQL role; see the class.
+        $middleware->web(append: [UseDatabaseRole::class]);
         $middleware->redirectGuestsTo(fn () => route('login'));
         $middleware->redirectUsersTo(fn () => route('dashboard'));
     })
