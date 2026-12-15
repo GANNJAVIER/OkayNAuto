@@ -87,7 +87,7 @@
                 <tr>
                     <td colspan="4">
                         <x-empty-state icon="truck" title="No supplier sells this product yet">
-                            Add it to a supplier from the supplier's page.
+                            Choose its suppliers on <a href="{{ route('inventory.products.edit', $product->id) }}">Edit product</a>.
                         </x-empty-state>
                     </td>
                 </tr>

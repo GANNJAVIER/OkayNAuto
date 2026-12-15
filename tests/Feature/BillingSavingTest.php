@@ -18,8 +18,9 @@ use Tests\TestCase;
  * Seeded: Rizal Trucking owes SR-0071, SR-0098 and SR-0118 (₱22,350.00, all
  * overdue); ABC Company's OR-0048 (₱4,000.00) paid part of SR-0121; Santos
  * Auto Repair's OR-0052 (₱5,000.00) paid SR-0110 and left a ₱2,000.00 advance.
- * ana.reyes records payments and corrects them with the owner's approval;
- * maricel (cashier) does neither; only the owner corrects a statement.
+ * The owner records payments; maricel (cashier) corrects and voids them and
+ * refunds advances; ana.reyes (inventory) has no access to customers and
+ * billing (client decision, Dec 2026); only the owner corrects a statement.
  */
 class BillingSavingTest extends TestCase
 {
@@ -49,14 +50,14 @@ class BillingSavingTest extends TestCase
 
     public function test_a_payment_clears_the_oldest_receipt_first(): void
     {
-        $this->actingAs($this->user('ana.reyes'));
+        $this->actingAs($this->user('owner'));
         $before = $this->customer(2)->balance;
 
         $this->post('/billing/payments', ['customer_id' => 2, 'date' => today()->toDateString(), 'amount' => 2000, 'method' => 'check', 'reference_no' => 'MBTC 0099', 'notes' => 'Part of the backlog'])
             ->assertSessionHasNoErrors()->assertRedirect(route('billing.payments.show', 53))
             ->assertSessionHas('success', 'OR-0053: payment of ₱2,000.00 from Rizal Trucking recorded. Applied to SR-0071, SR-0098.');
 
-        $this->assertDatabaseHas('customer_payments', ['id' => 53, 'customer_id' => 2, 'amount' => 2000, 'method' => 'check', 'reference_no' => 'MBTC 0099', 'received_by' => 4, 'status' => 'posted']);
+        $this->assertDatabaseHas('customer_payments', ['id' => 53, 'customer_id' => 2, 'amount' => 2000, 'method' => 'check', 'reference_no' => 'MBTC 0099', 'received_by' => 1, 'status' => 'posted']);
         // SR-0071 (₱1,650.00, the oldest open) is paid in full; the ₱350.00 left goes to SR-0098.
         $this->assertSame(BalanceStatus::Paid, $this->receipt('SR-0071')->status);
         $this->assertSame(350.0, $this->receipt('SR-0098')->paid);
@@ -148,14 +149,14 @@ class BillingSavingTest extends TestCase
 
     public function test_a_voided_payment_stays_listed_and_its_receipts_are_unpaid_again(): void
     {
-        $this->actingAs($this->user('ana.reyes'));
+        $this->actingAs($this->user('maricel'));
         $before = $this->customer(1)->balance;
 
         // Payment corrections need no owner approval (client decision).
         $this->post('/billing/payments/48/void', ['reason' => 'Check bounced'])
             ->assertRedirect(route('billing.payments.show', 48))->assertSessionHas('success', 'Payment OR-0048 voided.');
 
-        $this->assertDatabaseHas('customer_payments', ['id' => 48, 'status' => 'voided', 'voided_by' => 4, 'void_reason' => 'Check bounced']);
+        $this->assertDatabaseHas('customer_payments', ['id' => 48, 'status' => 'voided', 'voided_by' => 2, 'void_reason' => 'Check bounced']);
         $this->assertSame($before + 4000, $this->customer(1)->balance);
         $this->assertSame(0.0, $this->receipt('SR-0121')->paid); // OR-0048 was all it had
         $audit = $this->audit('Voided customer payment', 'OR-0048');
@@ -207,9 +208,9 @@ class BillingSavingTest extends TestCase
         $this->assertDatabaseHas('customer_payments', ['id' => 52, 'status' => 'posted', 'amount' => 5000]);
         $this->assertDatabaseMissing('customer_payment_corrections', ['customer_payment_id' => 52]);
 
-        // Ana refunds without the owner's approval (client decision).
+        // The cashier refunds without the owner's approval (client decision).
         $this->signOut()->flushSession();
-        $this->actingAs($this->user('ana.reyes'));
+        $this->actingAs($this->user('maricel'));
         $this->post('/billing/customers/4/refunds', ['amount' => 100, 'method' => 'cash', 'reason' => 'x'])->assertSessionHasNoErrors();
         $this->assertSame(1400.0, $this->customer(4)->advance);
     }

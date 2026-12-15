@@ -21,9 +21,11 @@
                 :hint="$overview['margin'] === null ? 'No sales yet' : Format::number($overview['margin'], 1).'% of net sales'" />
         </div>
         @endif
+        @if ($showReceivables)
         <div class="col-sm-6 col-xl-3">
             <x-stat-card label="Customer receivables" :value="Format::money($overview['receivables'])" icon="people" variant="primary" hint="As of today" />
         </div>
+        @endif
         <div class="col-sm-6 col-xl-3">
             <x-stat-card label="Supplier payables" :value="Format::money($overview['payables'])" icon="truck" variant="warning" hint="Unpaid invoices, as of today" />
         </div>

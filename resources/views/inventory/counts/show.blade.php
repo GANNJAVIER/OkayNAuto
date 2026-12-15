@@ -5,7 +5,7 @@
 @section('content')
     <x-page-header :title="'Physical count '.$count->reference"
         :subtitle="\App\Support\Format::date($count->date).' · '.$count->scope.' · Counted by '.$count->counted_by"
-        :breadcrumbs="['Inventory' => null, 'Physical counts' => route('inventory.counts.index'), $count->reference => null]">
+        :breadcrumbs="['Inventory' => null, 'Stock movements' => route('inventory.movements.index'), 'Physical counts' => route('inventory.counts.index'), $count->reference => null]">
         <a href="{{ route('inventory.counts.index') }}" class="btn btn-outline-secondary">Back to counts</a>
     </x-page-header>
 

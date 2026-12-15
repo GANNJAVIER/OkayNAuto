@@ -106,8 +106,12 @@ class InventorySupplierSavingTest extends TestCase
         $this->withoutVite()->get('/inventory/categories')->assertSee('Clutch Kits');
         $this->get('/inventory/products/create')->assertSee('Clutch Kits');
 
-        $this->actingAs($this->user('maricel'));
-        $this->post('/inventory/categories', ['name' => 'Seat Covers'])->assertForbidden();
+        // Only the owner adds categories (client decision, Dec 2026).
+        foreach (['maricel', 'ana.reyes'] as $user) {
+            $this->actingAs($this->user($user));
+            $this->post('/inventory/categories', ['name' => 'Seat Covers'])->assertForbidden();
+        }
+        $this->assertDatabaseMissing('categories', ['name' => 'Seat Covers']);
     }
 
     public function test_adjustment_changes_stock_through_the_ledger(): void
@@ -187,7 +191,10 @@ class InventorySupplierSavingTest extends TestCase
 
     public function test_supplier_saves_with_agents_and_audit(): void
     {
+        // Only the owner adds suppliers (client decision, Dec 2026).
         $this->actingAs($this->user('ana.reyes'));
+        $this->post('/suppliers', ['name' => 'Pasig Auto Supply', 'payment_term' => 'net60', 'phone' => '09175550100'])->assertForbidden();
+        $this->actingAs($this->user('owner'));
 
         $this->post('/suppliers', [
             'name' => 'Pasig Auto Supply', 'payment_term' => 'net60', 'phone' => '0917-555-0100', 'tin' => '123-456-789-000',
@@ -235,24 +242,24 @@ class InventorySupplierSavingTest extends TestCase
 
         $this->post('/suppliers', ['name' => 'X', 'payment_term' => 'net30', 'phone' => '0917'])->assertForbidden();
         $this->patch('/suppliers/2/status')->assertForbidden();
-        $this->post('/suppliers/1/products', ['product_id' => 7, 'cost' => 50])->assertForbidden();
+        $this->post('/suppliers/1/products', ['product_id' => 7])->assertForbidden();
         $this->assertDatabaseHas('suppliers', ['id' => 2, 'status' => 'active']);
         $this->assertDatabaseCount('suppliers', 10);
     }
 
-    public function test_supplier_products_add_change_and_remove(): void
+    public function test_supplier_products_add_and_remove_without_a_cost(): void
     {
         $this->withoutVite();
 
-        $this->post('/suppliers/1/products', ['product_id' => 7, 'cost' => 95.5])->assertSessionHasNoErrors();
-        $this->assertDatabaseHas('supplier_products', ['supplier_id' => 1, 'product_id' => 7, 'quoted_cost' => 95.5, 'removed_at' => null]);
-        $this->audit('Added product to supplier', 'SUP-A');
+        // No cost is asked for: the product is only listed (costs come from deliveries).
+        $this->post('/suppliers/1/products', ['product_id' => 7])->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('supplier_products', ['supplier_id' => 1, 'product_id' => 7, 'quoted_cost' => null, 'removed_at' => null]);
+        $this->assertNull($this->audit('Added product to supplier', 'SUP-A')->changes);
         $this->get('/suppliers/1')->assertSee('SPK-PLG-IR');
-        $this->get('/inventory/products/7')->assertSee('Northstar');
+        $this->get('/inventory/products/7')->assertSee('Northstar')->assertSee('No delivery yet');
 
-        $this->put('/suppliers/1/products/7', ['new_cost' => 90])->assertSessionHasNoErrors();
-        $this->assertDatabaseHas('supplier_products', ['supplier_id' => 1, 'product_id' => 7, 'quoted_cost' => 90]);
-        $this->assertEquals([['field' => 'Cost', 'old' => '₱95.50', 'new' => '₱90.00']], json_decode($this->audit('Changed supplier cost', 'SUP-A')->changes, true));
+        // Nothing to edit: the cost route is gone.
+        $this->put('/suppliers/1/products/7', ['new_cost' => 90])->assertStatus(405);
 
         $this->delete('/suppliers/1/products/7')->assertSessionHasNoErrors();
         $this->assertNotNull(DB::table('supplier_products')->where(['supplier_id' => 1, 'product_id' => 7])->value('removed_at'));
@@ -263,6 +270,6 @@ class InventorySupplierSavingTest extends TestCase
 
         // A product the supplier has delivered stays off its list once removed.
         $this->delete('/suppliers/1/products/2')->assertSessionHasNoErrors();
-        $this->put('/suppliers/1/products/2', ['new_cost' => 1])->assertNotFound();
+        $this->delete('/suppliers/1/products/2')->assertNotFound();
     }
 }

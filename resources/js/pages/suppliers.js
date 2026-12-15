@@ -4,7 +4,6 @@
  *
  *  - [data-payment]         fills the shared #record-payment modal from a payables row
  *  - [data-payment-form]    "pay full balance", balance-after preview (always a check)
- *  - [data-edit-cost]       fills the #edit-cost modal on the supplier page
  *  - [data-agent-list]      add / remove agent rows in the supplier form
  *
  * The confirmation dialog, URL tabs and reopening a failed modal are global
@@ -74,29 +73,6 @@ function initPaymentModal() {
   }
 }
 
-function initEditCostModal() {
-  const modalEl = document.getElementById('edit-cost');
-  if (!modalEl) return;
-
-  const form = modalEl.querySelector('form');
-  const field = (name) => form.querySelector(`[data-edit-cost-field="${name}"]`);
-
-  document.addEventListener('click', (event) => {
-    const trigger = event.target.closest('[data-edit-cost]');
-    if (!trigger) return;
-
-    const data = JSON.parse(trigger.dataset.editCost);
-    form.action = data.action;
-    field('action').value = data.action;
-    field('product').textContent = data.product;
-    field('product-input').value = data.product;
-    form.querySelector('input[name="new_cost"]').value = Number(data.cost).toFixed(2);
-    form.querySelectorAll('.is-invalid').forEach((el) => el.classList.remove('is-invalid'));
-
-    Modal.getOrCreateInstance(modalEl).show();
-  });
-}
-
 function initAgentRows() {
   const list = document.querySelector('[data-agent-list]');
   if (!list) return;
@@ -134,6 +110,5 @@ function initAgentRows() {
 
 document.addEventListener('DOMContentLoaded', () => {
   initPaymentModal();
-  initEditCostModal();
   initAgentRows();
 });

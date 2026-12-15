@@ -344,10 +344,13 @@ class SalesSavingTest extends TestCase
     {
         $form = ['name' => 'Dela Paz Motors', 'contact_person' => 'Nora Dela Paz', 'phone' => '0917 555 0222', 'owner_approved' => '1'];
 
-        $this->actingAs($this->user('maricel'));
-        $this->post('/billing/customers', $form)->assertForbidden();
+        // Neither the cashier nor the inventory role adds customers (the inventory role has no billing, Dec 2026).
+        foreach (['maricel', 'ana.reyes'] as $user) {
+            $this->actingAs($this->user($user));
+            $this->post('/billing/customers', $form)->assertForbidden();
+        }
 
-        $this->actingAs($this->user('ana.reyes'));
+        $this->actingAs($this->user('owner'));
         $this->post('/billing/customers', ['owner_approved' => '0'] + $form)->assertSessionHasErrors('owner_approved');
         $this->post('/billing/customers', ['name' => 'abc company'] + $form)->assertSessionHasErrors(['name' => 'A customer with this name already exists.']);
         $this->post('/billing/customers', ['phone' => ''] + $form)->assertSessionHasErrors('phone');
@@ -355,11 +358,11 @@ class SalesSavingTest extends TestCase
         $this->post('/billing/customers', $form)->assertSessionHasNoErrors()
             ->assertSessionHas('success', 'Dela Paz Motors added as a trusted customer. They can buy on credit now.');
         $customer = DB::table('customers')->where('name', 'Dela Paz Motors')->first();
-        $this->assertNull($customer->approved_by);
-        $this->assertSame(4, (int) $customer->added_by);
+        $this->assertSame(1, (int) $customer->approved_by);
+        $this->assertSame(1, (int) $customer->added_by);
         $this->assertSame(today()->toDateString(), (string) $customer->approved_on);
-        $this->assertStringEndsWith('Owner approval confirmed by Ana Reyes.', $this->audit('Added trusted customer', 'Dela Paz Motors')->description);
-        $this->get("/billing/customers/{$customer->id}")->assertOk()->assertSee('by the owner');
+        $this->assertStringNotContainsString('Owner approval confirmed by', $this->audit('Added trusted customer', 'Dela Paz Motors')->description);
+        $this->get("/billing/customers/{$customer->id}")->assertOk()->assertSee('by Store Owner');
 
         $this->put("/billing/customers/{$customer->id}", ['phone' => '0917 555 0333'] + $form)
             ->assertRedirect(route('billing.customers.show', $customer->id))->assertSessionHas('success', 'Dela Paz Motors updated.');

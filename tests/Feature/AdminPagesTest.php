@@ -51,7 +51,7 @@ class AdminPagesTest extends TestCase
     public function test_roles_page_shows_cards_and_matrix(): void
     {
         $this->get('/admin/roles')
-            ->assertSeeInOrder(['Owner / Admin', 'Always has full access', 'Cashier / Sales', '2 with owner approval', 'Inventory / Billing'])
+            ->assertSeeInOrder(['Owner / Admin', 'Always has full access', 'Cashier / Sales', '2 with owner approval', 'Inventory'])
             ->assertSeeInOrder(['Permission matrix', 'Sales', 'Give discounts', 'Owner approval', 'Administration'])
             ->assertSee('Maricel Dela Cruz')
             ->assertSee('(+1 inactive)');

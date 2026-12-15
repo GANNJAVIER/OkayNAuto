@@ -1,6 +1,7 @@
 {{--
     Product fields, shared by add and edit.
-    Needs: $product (null when adding), $categories, $markupRates.
+    Needs: $product (null when adding), $categories, $markupRates,
+    $supplierOptions (id => name) and $productSuppliers (ids the product has).
     The selling price is not typed in: it is cost + markup, previewed live by
     resources/js/pages/product-form.js and worked out again on the server.
     Adding starts at config('okaynauto.default_markup') and asks for the stock
@@ -9,6 +10,8 @@
 @php
     $conversionRows = collect(old('conversions', $product?->conversions?->map(fn ($c) => (array) $c)->all() ?? []))->values();
     $maxConversions = 3;
+    // At least one row, so there is always a dropdown to pick from.
+    $supplierRows = collect(old('suppliers', $productSuppliers))->values()->whenEmpty(fn ($rows) => $rows->push(null));
 @endphp
 
 <div class="row g-3">
@@ -94,7 +97,7 @@
 
     {{-- Cost and markup: this form is behind inventory_costs (owner only, routes/modules/inventory.php). --}}
     <div class="col-lg-5">
-        <x-card title="Pricing" class="h-100">
+        <x-card title="Pricing" class="mb-3">
             <div data-price-form>
                 <x-form.input name="cost" type="number" label="Cost" :value="$product?->cost" required min="0" step="0.01"
                     :prepend="config('okaynauto.currency.symbol')" data-price-cost />
@@ -121,6 +124,29 @@
                     @endif
                 </div>
             </div>
+        </x-card>
+
+        {{-- Who sells it: the product is listed on each supplier's page (no cost there: costs come from deliveries). --}}
+        <x-card title="Suppliers" data-supplier-rows>
+            <p class="small text-secondary">
+                Suppliers that sell this product. It is added to each supplier's Products; compare their costs on this product's page.
+            </p>
+            @error('suppliers')<div class="alert alert-danger small py-2">{{ $message }}</div>@enderror
+            <div data-supplier-list>
+                @foreach ($supplierRows as $i => $supplierId)
+                    @include('inventory.products._supplier-row', ['i' => $i, 'selected' => $supplierId])
+                @endforeach
+            </div>
+            <template data-supplier-template>
+                @include('inventory.products._supplier-row', ['i' => null, 'selected' => null])
+            </template>
+            @if ($supplierOptions)
+                <button type="button" class="btn btn-sm btn-outline-secondary" data-supplier-add>
+                    <i class="bi bi-plus-lg"></i> Add supplier
+                </button>
+            @else
+                <p class="small mb-0">No active suppliers yet. <a href="{{ route('suppliers.create') }}">Add a supplier</a> first.</p>
+            @endif
         </x-card>
     </div>
 </div>

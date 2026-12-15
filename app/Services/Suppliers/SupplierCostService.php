@@ -6,7 +6,6 @@ use App\Enums\AuditEvent;
 use App\Services\Admin\AuditLogService;
 use App\Services\Inventory\ProductService;
 use App\Services\Purchasing\PurchaseService;
-use App\Support\Format;
 use App\Support\Procedure;
 use App\Support\SampleData;
 use Illuminate\Support\Collection;
@@ -15,8 +14,10 @@ use Illuminate\Support\Facades\DB;
 /**
  * What each supplier sells and at what cost: Inventory's products, priced from
  * Purchasing's deliveries (the latest unit cost per supplier and product) or
- * a newer quote. Used by the supplier pages, the product page and new
- * purchase orders.
+ * a newer quote. A supplier can also be listed for a product with no cost
+ * yet (chosen on the product form); its cost is then unknown (null) until it
+ * delivers. Used by the supplier pages, the product page and new purchase
+ * orders (which then start at the product's own cost).
  *
  * It reads both Suppliers and Purchasing, so neither of those depends on the
  * other in both directions: Inventory → Suppliers → Purchasing → this.
@@ -48,20 +49,23 @@ class SupplierCostService
             ->unique($key)
             ->keyBy($key);
         $quotes = collect($this->quoteRows())->keyBy($key);
+        $listed = collect($this->listedRows())->keyBy($key);
         $removed = $this->removedRows();
 
-        return $delivered->keys()->merge($quotes->keys())->unique()
+        return $delivered->keys()->merge($quotes->keys())->merge($listed->keys())->unique()
             // A product taken off the list stays off until the supplier delivers it again.
             ->reject(fn (string $k) => isset($removed[$k]) && ! isset($quotes[$k]) && ($delivered[$k]['last_purchased'] ?? '') <= $removed[$k])
-            ->map(function (string $k) use ($delivered, $quotes) {
+            ->map(function (string $k) use ($delivered, $quotes, $listed) {
                 $bought = $delivered[$k] ?? null;
                 $quote = $quotes[$k] ?? null;
                 $useQuote = $quote && (! $bought || $quote['quoted_on'] > $bought['last_purchased']);
+                $row = $bought ?? $quote ?? $listed[$k];
 
                 return [
-                    'supplier_id' => ($bought ?? $quote)['supplier_id'],
-                    'product_id' => ($bought ?? $quote)['product_id'],
-                    'cost' => $useQuote ? $quote['cost'] : $bought['cost'],
+                    'supplier_id' => $row['supplier_id'],
+                    'product_id' => $row['product_id'],
+                    // Listed on the product form with nothing delivered yet: no cost known.
+                    'cost' => $useQuote ? $quote['cost'] : ($bought['cost'] ?? null),
                     'last_purchased' => $bought['last_purchased'] ?? null,
                     'quoted_on' => $useQuote ? $quote['quoted_on'] : null,
                 ];
@@ -143,30 +147,57 @@ class SupplierCostService
     }
 
     /**
-     * Adds a product to a supplier's list at a quoted cost (today's quote).
+     * Ids of the suppliers that sell a product (delivered it, quoted it, or were
+     * listed for it), for the product form.
+     *
+     * @return list<int>
      */
-    public function addProduct(int $supplierId, int $productId, float $cost): void
+    public function productSupplierIds(int $productId): array
     {
-        DB::transaction(function () use ($supplierId, $productId, $cost) {
-            $this->saveQuote($supplierId, $productId, $cost);
+        return $this->offers()->where('product_id', $productId)->pluck('supplier_id')->map(fn ($id) => (int) $id)->sort()->values()->all();
+    }
+
+    /**
+     * Puts a product on a supplier's list with no cost: the owner compares the
+     * suppliers' delivered costs on the product page instead of typing one per
+     * supplier. A product already on the list is left as it is.
+     */
+    public function addProduct(int $supplierId, int $productId): void
+    {
+        DB::transaction(function () use ($supplierId, $productId) {
+            Procedure::call('supplier_product_link', ['actor' => auth()->id(), 'supplier_id' => $supplierId, 'product_id' => $productId], 'suppliers');
             $this->audit->record('Suppliers', AuditEvent::Created, 'Added product to supplier', $this->code($supplierId),
-                $this->productName($productId).' from '.$this->supplierName($supplierId),
-                [['field' => 'Cost', 'old' => null, 'new' => Format::money($cost)]]);
+                $this->productName($productId).' from '.$this->supplierName($supplierId));
         });
     }
 
     /**
-     * A new cost from the supplier (a quote dated today). It is the supplier's cost
-     * until a later delivery brings another one.
+     * The suppliers chosen on the product form: new ones are added, the ones
+     * no longer chosen are taken off (their past orders and deliveries stay).
+     *
+     * @param  list<int>  $supplierIds
+     * @return array{added: list<string>, removed: list<string>} supplier names, for the audit entry
      */
-    public function updateCost(int $supplierId, int $productId, float $cost, float $oldCost): void
+    public function setProductSuppliers(int $productId, array $supplierIds): array
     {
-        DB::transaction(function () use ($supplierId, $productId, $cost, $oldCost) {
-            $this->saveQuote($supplierId, $productId, $cost);
-            $this->audit->record('Suppliers', AuditEvent::Updated, 'Changed supplier cost', $this->code($supplierId),
-                $this->productName($productId).' from '.$this->supplierName($supplierId),
-                [['field' => 'Cost', 'old' => Format::money($oldCost), 'new' => Format::money($cost)]]);
+        $current = $this->productSupplierIds($productId);
+        $wanted = array_values(array_unique(array_map('intval', $supplierIds)));
+        $added = array_values(array_diff($wanted, $current));
+        $removed = array_values(array_diff($current, $wanted));
+
+        DB::transaction(function () use ($productId, $added, $removed) {
+            foreach ($added as $supplierId) {
+                $this->addProduct($supplierId, $productId);
+            }
+            foreach ($removed as $supplierId) {
+                $this->removeProduct($supplierId, $productId);
+            }
         });
+
+        return [
+            'added' => array_map(fn ($id) => $this->supplierName($id), $added),
+            'removed' => array_map(fn ($id) => $this->supplierName($id), $removed),
+        ];
     }
 
     /**
@@ -180,11 +211,6 @@ class SupplierCostService
             $this->audit->record('Suppliers', AuditEvent::Voided, 'Removed product from supplier', $this->code($supplierId),
                 $this->productName($productId).' from '.$this->supplierName($supplierId));
         });
-    }
-
-    private function saveQuote(int $supplierId, int $productId, float $cost): void
-    {
-        Procedure::call('supplier_product_quote', ['actor' => auth()->id(), 'supplier_id' => $supplierId, 'product_id' => $productId, 'cost' => round($cost, 2)], 'cost');
     }
 
     private function code(int $supplierId): string
@@ -218,6 +244,18 @@ class SupplierCostService
                 'supplier_id' => (int) $row->supplier_id, 'product_id' => (int) $row->product_id,
                 'cost' => (float) $row->quoted_cost, 'quoted_on' => (string) $row->quoted_on,
             ])->all();
+    }
+
+    /**
+     * Products on a supplier's list (supplier_products, not removed), with or
+     * without a quote: the product form and the supplier's page list them.
+     *
+     * @return array<int, array{supplier_id: int, product_id: int}>
+     */
+    private function listedRows(): array
+    {
+        return DB::table('supplier_products')->whereNull('removed_at')->get(['supplier_id', 'product_id'])
+            ->map(fn ($row) => ['supplier_id' => (int) $row->supplier_id, 'product_id' => (int) $row->product_id])->all();
     }
 
     /**

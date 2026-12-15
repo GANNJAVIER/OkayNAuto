@@ -45,7 +45,7 @@
                     @env('local')
                         <p class="small text-secondary mt-3 mb-0">
                             Sample data: sign in as <strong class="text-body">owner</strong>, <strong class="text-body">maricel</strong> (cashier) or
-                            <strong class="text-body">ana.reyes</strong> (inventory/billing) with the password
+                            <strong class="text-body">ana.reyes</strong> (inventory) with the password
                             <strong class="text-body">{{ \Database\Seeders\DatabaseSeeder::SAMPLE_PASSWORD }}</strong>.
                         </p>
                     @endenv

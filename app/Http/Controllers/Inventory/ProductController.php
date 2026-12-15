@@ -2,14 +2,17 @@
 
 namespace App\Http\Controllers\Inventory;
 
+use App\Enums\SupplierStatus;
 use App\Http\Controllers\Controller;
-use App\Support\Pages;
 use App\Services\Inventory\CategoryService;
 use App\Services\Inventory\ProductService;
 use App\Services\Inventory\StockMovementService;
 use App\Services\Suppliers\SupplierCostService;
+use App\Services\Suppliers\SupplierService;
+use App\Support\Pages;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
@@ -19,6 +22,8 @@ class ProductController extends Controller
         private ProductService $products,
         private CategoryService $categories,
         private StockMovementService $movements,
+        private SupplierService $suppliers,
+        private SupplierCostService $supplierCosts,
     ) {}
 
     public function index(Request $request): View
@@ -40,6 +45,8 @@ class ProductController extends Controller
             'product' => null,
             'categories' => $this->categories->names(),
             'markupRates' => $this->products->markupRates(),
+            'supplierOptions' => $this->supplierOptions([]),
+            'productSuppliers' => [],
         ]);
     }
 
@@ -49,7 +56,13 @@ class ProductController extends Controller
             'stock' => ['required', 'integer', 'min:0', 'max:100000'],
         ]);
 
-        $added = $this->products->create($data);
+        // The product and its suppliers are saved together, or not at all.
+        $added = DB::transaction(function () use ($data) {
+            $added = $this->products->create($data);
+            $this->supplierCosts->setProductSuppliers($added->id, $data['suppliers'] ?? []);
+
+            return $added;
+        });
 
         return redirect()->route('inventory.products.show', ['product' => $added->id])
             ->with('success', "{$added->name} added.");
@@ -70,10 +83,14 @@ class ProductController extends Controller
 
     public function edit(int $product): View
     {
+        $current = $this->supplierCosts->productSupplierIds($product);
+
         return view('inventory.products.edit', [
             'product' => $this->products->find($product),
             'categories' => $this->categories->names(),
             'markupRates' => $this->products->markupRates(),
+            'supplierOptions' => $this->supplierOptions($current),
+            'productSuppliers' => $current,
         ]);
     }
 
@@ -82,7 +99,10 @@ class ProductController extends Controller
         $this->products->find($product); // 404 if unknown
         $data = $this->validated($request, $product);
 
-        $this->products->update($product, $data);
+        DB::transaction(function () use ($product, $data) {
+            $this->products->update($product, $data);
+            $this->supplierCosts->setProductSuppliers($product, $data['suppliers'] ?? []);
+        });
 
         return redirect()->route('inventory.products.show', ['product' => $product])
             ->with('success', "{$data['name']} updated.");
@@ -105,6 +125,9 @@ class ProductController extends Controller
             (array) $request->input('conversions', []),
             fn ($row) => filled($row['unit'] ?? null) || filled($row['quantity'] ?? null),
         )]);
+        // Supplier rows left on "Select a supplier…" are ignored.
+        $request->merge(['suppliers' => array_values(array_filter((array) $request->input('suppliers', []), 'filled'))]);
+        $allowedSuppliers = array_keys($this->supplierOptions($productId ? $this->supplierCosts->productSupplierIds($productId) : []));
 
         return $request->validate([
             'name' => ['required', 'string', 'max:120'],
@@ -127,7 +150,12 @@ class ProductController extends Controller
                 }
             }],
             'conversions.*.quantity' => ['required', 'integer', 'min:2', 'max:10000'],
+            'suppliers' => ['array', 'max:20'],
+            'suppliers.*' => ['bail', 'integer', Rule::in($allowedSuppliers), 'distinct'],
         ] + $extra, [
+            'suppliers.*.in' => 'Choose an active supplier from the list.',
+            'suppliers.*.distinct' => 'This supplier is already listed.',
+            'suppliers.max' => 'List at most 20 suppliers.',
             'unit.regex' => 'The unit must be a word such as piece, set or liter (letters only).',
             'conversions.*.unit.regex' => 'The pack unit must be a word such as box or case (letters only).',
             'conversions.max' => 'Add at most 3 unit conversions.',
@@ -135,6 +163,22 @@ class ProductController extends Controller
             'conversions.*.unit.distinct' => 'This pack unit is already listed.',
             'conversions.*.quantity.required' => 'Enter how many are in one pack.',
             'conversions.*.quantity.min' => 'A pack holds at least 2.',
-        ], ['sku' => 'SKU', 'stock' => 'stock on hand', 'low_stock_level' => 'low-stock level', 'conversions.*.quantity' => 'quantity']);
+        ], ['sku' => 'SKU', 'stock' => 'stock on hand', 'low_stock_level' => 'low-stock level', 'conversions.*.quantity' => 'quantity', 'suppliers.*' => 'supplier']);
+    }
+
+    /**
+     * Suppliers the product form offers: every active supplier, plus an
+     * inactive one already listed for the product (so saving keeps it).
+     *
+     * @param  list<int>  $current  suppliers the product has now
+     * @return array<int, string> id => name, A to Z
+     */
+    private function supplierOptions(array $current): array
+    {
+        return $this->suppliers->profiles()
+            ->filter(fn ($s) => $s->status === SupplierStatus::Active || in_array((int) $s->id, $current, true))
+            ->sortBy('name')
+            ->mapWithKeys(fn ($s) => [(int) $s->id => $s->status === SupplierStatus::Active ? $s->name : "{$s->name} (inactive)"])
+            ->all();
     }
 }

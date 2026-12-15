@@ -6,7 +6,9 @@
     <x-page-header title="Suppliers" subtitle="Supplier profiles, agents, payment terms and balances."
         :breadcrumbs="['Suppliers' => null, 'Supplier list' => null]">
         @include('partials.preview-states')
+        @canopen('suppliers.create')
         <a href="{{ route('suppliers.create') }}" class="btn btn-primary"><i class="bi bi-plus-lg"></i> Add supplier</a>
+        @endcanopen
     </x-page-header>
 
     <div class="row g-3 mb-4">
@@ -92,14 +94,18 @@
                                 </button>
                                 <ul class="dropdown-menu dropdown-menu-end">
                                     <li><a class="dropdown-item" href="{{ route('suppliers.show', $supplier->id) }}"><i class="bi bi-eye me-2"></i>View details</a></li>
+                                    @canopen('suppliers.edit')
                                     <li><a class="dropdown-item" href="{{ route('suppliers.edit', $supplier->id) }}"><i class="bi bi-pencil me-2"></i>Edit</a></li>
+                                    @endcanopen
                                     @if ($supplier->balance > 0)
                                         <li><a class="dropdown-item" href="{{ route('suppliers.payables.index', ['supplier' => $supplier->id, 'status' => 'open']) }}"><i class="bi bi-cash-coin me-2"></i>Pay invoices</a></li>
                                     @endif
+                                    @canopen('suppliers.status')
                                     <li><hr class="dropdown-divider"></li>
                                     <li>
                                         @include('suppliers._status-action', ['supplier' => $supplier, 'class' => 'dropdown-item'])
                                     </li>
+                                    @endcanopen
                                 </ul>
                             </div>
                         </td>
@@ -114,7 +120,9 @@
                             @else
                                 <x-empty-state icon="truck" title="No suppliers yet">
                                     Add the suppliers you order from, with their agents and payment terms.
+                                    @canopen('suppliers.create')
                                     <div class="mt-3"><a href="{{ route('suppliers.create') }}" class="btn btn-sm btn-primary"><i class="bi bi-plus-lg"></i> Add supplier</a></div>
+                                    @endcanopen
                                 </x-empty-state>
                             @endif
                         </td>

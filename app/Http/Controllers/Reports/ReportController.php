@@ -25,8 +25,9 @@ class ReportController extends Controller
     public function index(Request $request): View
     {
         return view('reports.index', [
-            'categories' => ReportService::CATEGORIES,
+            'categories' => $this->categories($request),
             'overview' => $this->reports->overview(),
+            'showReceivables' => $request->user()->can('billing_view'),
             'showProfit' => $request->user()->can('reports_profit'),
             'month' => Period::preset('month'),
         ]);
@@ -34,12 +35,13 @@ class ReportController extends Controller
 
     public function show(Request $request, string $category): View
     {
+        $this->allowed($request, $category);
         $period = Period::fromRequest($request, 'month');
 
         return view('reports.show', [
             'category' => $category,
             'info' => ReportService::CATEGORIES[$category],
-            'categories' => ReportService::CATEGORIES,
+            'categories' => $this->categories($request),
             'period' => $period,
         ] + $this->forUser($request, $this->reports->page($category, $period, $this->options($request))));
     }
@@ -49,6 +51,7 @@ class ReportController extends Controller
      */
     public function export(Request $request, string $category): StreamedResponse
     {
+        $this->allowed($request, $category);
         $period = Period::fromRequest($request, 'month');
         $page = $this->forUser($request, $this->reports->page($category, $period, $this->options($request)));
         $report = $page['reports'][(string) $request->query('report')] ?? abort(404, 'Report not found.');
@@ -60,6 +63,23 @@ class ReportController extends Controller
         };
 
         return Csv::download("{$category}-{$report->key}{$dates}", $report->headings(), $report->csvRows(), dated: false);
+    }
+
+    /**
+     * The report pages this account may open: customer reports (ReportService::
+     * CUSTOMER_CATEGORIES) only with billing_view.
+     *
+     * @return array<string, array<string, string>> */
+    private function categories(Request $request): array
+    {
+        return $request->user()->can('billing_view')
+            ? ReportService::CATEGORIES
+            : array_diff_key(ReportService::CATEGORIES, array_flip(ReportService::CUSTOMER_CATEGORIES));
+    }
+
+    private function allowed(Request $request, string $category): void
+    {
+        abort_unless(array_key_exists($category, $this->categories($request)), 403);
     }
 
     /**

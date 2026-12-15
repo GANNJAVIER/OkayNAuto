@@ -107,7 +107,7 @@ class UserPagesTest extends TestCase
         $this->get('/admin/users/create')->assertOk()
             ->assertSeeInOrder(['Account', 'Full name', 'Username', 'Role', 'Temporary password', 'What this role can do'])
             ->assertSee('Owner / Admin')
-            ->assertSee('Inventory / Billing');
+            ->assertSee('Inventory');
 
         $this->get('/admin/users/4/edit')->assertOk()
             ->assertSee('value="Ana Reyes"', false)
@@ -147,9 +147,9 @@ class UserPagesTest extends TestCase
         $this->put('/admin/users/2', ['name' => 'Maricel D. Cruz', 'username' => 'maricel', 'role' => 'inventory_billing'])
             ->assertRedirect(route('admin.users.show', 2))
             ->assertSessionHas('success');
-        $this->get('/admin/users/2')->assertSee('Maricel D. Cruz')->assertSee('Inventory / Billing');
+        $this->get('/admin/users/2')->assertSee('Maricel D. Cruz')->assertSee('Inventory');
         $entry = app(AuditLogService::class)->entries(['q' => 'Changed user account'])->first();
-        $this->assertSame([['Full name', 'Maricel Dela Cruz', 'Maricel D. Cruz'], ['Role', 'Cashier / Sales', 'Inventory / Billing'], ['Phone', '09185550121', null], ['Notes', 'Opening cashier, Mon–Sat.', null]],
+        $this->assertSame([['Full name', 'Maricel Dela Cruz', 'Maricel D. Cruz'], ['Role', 'Cashier / Sales', 'Inventory'], ['Phone', '09185550121', null], ['Notes', 'Opening cashier, Mon–Sat.', null]],
             $entry->changes->map(fn ($c) => [$c->field, $c->old, $c->new])->all());
     }
 

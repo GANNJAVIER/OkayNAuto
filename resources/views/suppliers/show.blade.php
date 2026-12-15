@@ -10,7 +10,9 @@
 
 @section('content')
     <x-page-header :title="$supplier->name" :breadcrumbs="['Suppliers' => route('suppliers.index'), $supplier->name => null]">
+        @canopen('suppliers.edit')
         <a href="{{ route('suppliers.edit', $supplier->id) }}" class="btn btn-outline-secondary"><i class="bi bi-pencil"></i> Edit</a>
+        @endcanopen
         @unless ($inactive)
             @canopen('purchasing.orders.create')
             <a href="{{ route('purchasing.orders.create', ['supplier' => $supplier->id]) }}" class="btn btn-outline-secondary"><i class="bi bi-cart-plus"></i> New purchase order</a>
@@ -19,12 +21,14 @@
         @if ($openPayables->isNotEmpty())
             <a href="{{ route('suppliers.payables.index', ['supplier' => $supplier->id, 'status' => 'open']) }}" class="btn btn-primary"><i class="bi bi-cash-coin"></i> Pay invoices</a>
         @endif
+        @canopen('suppliers.status')
         <div class="dropdown">
             <button class="btn btn-light" type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="More actions"><i class="bi bi-three-dots-vertical"></i></button>
             <ul class="dropdown-menu dropdown-menu-end">
                 <li>@include('suppliers._status-action', ['supplier' => $supplier, 'class' => 'dropdown-item'])</li>
             </ul>
         </div>
+        @endcanopen
     </x-page-header>
 
     @if ($inactive)
@@ -61,9 +65,9 @@
                         <div class="text-secondary mt-1">Paid {{ $supplier->payment_term->days() }} days after delivery, by check</div>
                     </dd>
                     <dt class="col-5 text-secondary fw-normal">Phone</dt>
-                    <dd class="col-7"><a href="tel:{{ preg_replace('/[^0-9+]/', '', $supplier->phone) }}">{{ $supplier->phone }}</a></dd>
+                    <dd class="col-7">{{ $supplier->phone }}</dd>
                     <dt class="col-5 text-secondary fw-normal">Email</dt>
-                    <dd class="col-7 text-break">@if ($supplier->email)<a href="mailto:{{ $supplier->email }}">{{ $supplier->email }}</a>@else<span class="text-secondary">—</span>@endif</dd>
+                    <dd class="col-7 text-break">{{ $supplier->email ?: '—' }}</dd>
                     <dt class="col-5 text-secondary fw-normal">Address</dt>
                     <dd class="col-7">{{ $supplier->address ?: '—' }}</dd>
                     <dt class="col-5 text-secondary fw-normal">TIN</dt>
@@ -78,13 +82,15 @@
             </x-card>
 
             <x-card title="Agents" flush>
+                @canopen('suppliers.edit')
                 <x-slot:actions>
                     <a href="{{ route('suppliers.edit', $supplier->id) }}" class="small">Manage</a>
                 </x-slot:actions>
+                @endcanopen
 
                 @if ($supplier->agents->isEmpty())
                     <x-empty-state icon="person-x" title="No agents recorded">
-                        <a href="{{ route('suppliers.edit', $supplier->id) }}">Add an agent</a> to know who to contact for orders.
+                        @canopen('suppliers.edit')<a href="{{ route('suppliers.edit', $supplier->id) }}">Add an agent</a> to know who to contact for orders.@else The owner records the agents to contact for orders.@endcanopen
                     </x-empty-state>
                 @else
                     <ul class="list-group list-group-flush">
@@ -96,7 +102,7 @@
                                 </div>
                                 <div class="small text-secondary">{{ $agent->role }}</div>
                                 <div class="small mt-1 d-flex flex-wrap gap-3">
-                                    @if ($agent->phone)<a href="tel:{{ preg_replace('/[^0-9+]/', '', $agent->phone) }}"><i class="bi bi-telephone"></i> {{ $agent->phone }}</a>@endif
+                                    @if ($agent->phone)<span><i class="bi bi-telephone text-secondary"></i> {{ $agent->phone }}</span>@endif
                                     @if ($agent->messenger)<span class="text-secondary"><i class="bi bi-messenger"></i> {{ $agent->messenger }}</span>@endif
                                 </div>
                             </li>
@@ -143,35 +149,31 @@
                     {{-- Products --}}
                     <div class="tab-pane fade show active" id="pane-products" role="tabpanel" aria-labelledby="tab-products" tabindex="0">
                         <div class="d-flex justify-content-between align-items-center gap-2 px-3 py-2 border-bottom">
-                            <span class="small text-secondary">Purchase cost per unit: the latest delivery, or a newer quote.</span>
+                            <span class="small text-secondary">Products this supplier sells. Compare suppliers' costs on each product's page.</span>
+                            @canopen('suppliers.products.store')
                             <button type="button" class="btn btn-sm btn-outline-primary text-nowrap" data-bs-toggle="modal" data-bs-target="#add-product" @disabled($inactive)>
                                 <i class="bi bi-plus-lg"></i> Add product
                             </button>
+                            @endcanopen
                         </div>
                         <x-data-table>
                             <x-slot:head>
                                 <th>Product</th>
-                                <th class="ona-num">Cost</th>
                                 <th>Last purchased</th>
                                 <th class="text-end position-relative"><span class="visually-hidden">Actions</span></th>
                             </x-slot:head>
                             @forelse ($productPage as $product)
                                 <tr>
                                     <td style="min-width: 220px">{{ $product->product }}<div class="small text-secondary">{{ $product->sku }} &middot; {{ $product->category }} &middot; per {{ $product->unit }}</div></td>
-                                    <td class="ona-num">@money($product->cost)</td>
                                     <td class="small text-nowrap">
-                                        @if ($product->quoted_on)
-                                            <span class="text-secondary">Quote, @date($product->quoted_on)</span>
-                                        @endif
                                         @if ($product->last_purchased)
-                                            <div>@date($product->last_purchased)</div>
+                                            @date($product->last_purchased)
+                                        @else
+                                            <span class="text-secondary">Not yet</span>
                                         @endif
                                     </td>
                                     <td class="text-end text-nowrap">
-                                        <button type="button" class="btn btn-sm btn-light" aria-label="Edit cost of {{ $product->product }}"
-                                            data-edit-cost="{{ json_encode(['action' => route('suppliers.products.update', [$supplier->id, $product->product_id]), 'product' => $product->product, 'cost' => $product->cost]) }}">
-                                            <i class="bi bi-pencil"></i>
-                                        </button>
+                                        @canopen('suppliers.products.destroy')
                                         <button type="button" class="btn btn-sm btn-light text-danger" aria-label="Remove {{ $product->product }}"
                                             data-confirm-action="{{ route('suppliers.products.destroy', [$supplier->id, $product->product_id]) }}" data-confirm-method="DELETE"
                                             data-confirm-title="Remove product from supplier?"
@@ -179,10 +181,11 @@
                                             data-confirm-button="Remove" data-confirm-variant="danger">
                                             <i class="bi bi-x-lg"></i>
                                         </button>
+                                        @endcanopen
                                     </td>
                                 </tr>
                             @empty
-                                <tr><td colspan="4"><x-empty-state icon="box-seam" title="No products linked">Add the products this supplier sells and their purchase cost.</x-empty-state></td></tr>
+                                <tr><td colspan="3"><x-empty-state icon="box-seam" title="No products linked">Add the products this supplier sells here, or choose the supplier on the product form.</x-empty-state></td></tr>
                             @endforelse
                         </x-data-table>
                         <x-pagination :items="$productPage" noun="product" />
@@ -253,16 +256,16 @@
 @endsection
 
 @push('modals')
+    @canopen('suppliers.products.store')
     <x-modal id="add-product" title="Add product to {{ $supplier->name }}">
         <form method="POST" action="{{ route('suppliers.products.store', $supplier->id) }}" id="add-product-form" novalidate>
             @csrf
             <input type="hidden" name="_modal" value="add-product">
             @if ($productOptions)
                 <x-form.select name="product_id" id="add-product-id" label="Product" :options="$productOptions" placeholder="Select a product…" required
-                    help="Products this supplier already sells are not listed; edit their cost instead." />
-                <x-form.input name="cost" id="add-product-cost" label="Purchase cost per unit" type="number" step="0.01" min="0.01" :prepend="config('okaynauto.currency.symbol')" required />
+                    help="Products this supplier already sells are not listed. No cost is needed: it comes from the supplier's deliveries." />
             @else
-                <p class="mb-0">{{ $supplier->name }} already sells every product in the catalog. Edit a product's cost from the Products tab instead.</p>
+                <p class="mb-0">{{ $supplier->name }} already sells every product in the catalog.</p>
             @endif
         </form>
         <x-slot:footer>
@@ -270,23 +273,7 @@
             <button type="submit" form="add-product-form" class="btn btn-primary" @disabled(! $productOptions)>Add product</button>
         </x-slot:footer>
     </x-modal>
-
-    <x-modal id="edit-cost" title="Edit purchase cost">
-        <form method="POST" action="{{ old('_edit_action', '#') }}" id="edit-cost-form" novalidate>
-            @csrf
-            @method('PUT')
-            <input type="hidden" name="_modal" value="edit-cost">
-            <input type="hidden" name="_edit_action" value="{{ old('_edit_action') }}" data-edit-cost-field="action">
-            <input type="hidden" name="_edit_product" value="{{ old('_edit_product') }}" data-edit-cost-field="product-input">
-            <p class="fw-semibold mb-3" data-edit-cost-field="product">{{ old('_edit_product') }}</p>
-            <x-form.input name="new_cost" id="edit-cost-value" label="Purchase cost per unit" type="number" step="0.01" min="0.01" :prepend="config('okaynauto.currency.symbol')" required
-                help="Used for new purchase orders. Past orders keep their cost." />
-        </form>
-        <x-slot:footer>
-            <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
-            <button type="submit" form="edit-cost-form" class="btn btn-primary">Save cost</button>
-        </x-slot:footer>
-    </x-modal>
+    @endcanopen
 @endpush
 
 @push('scripts')

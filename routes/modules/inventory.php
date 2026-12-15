@@ -23,8 +23,10 @@ Route::prefix('inventory')->name('inventory.')->group(function () {
     Route::resource('products', ProductController::class)->only(['create', 'store', 'edit', 'update'])
         ->middleware('can:inventory_costs');
 
+    // Only the owner adds categories (client decision, Dec 2026).
+    Route::resource('categories', CategoryController::class)->only(['store'])->middleware('can:inventory_categories');
+
     Route::middleware('can:inventory_stock')->group(function () {
-        Route::resource('categories', CategoryController::class)->only(['store']);
         Route::resource('stock-movements', StockMovementController::class)->only(['store'])->names('movements');
         Route::resource('stock-counts', StockCountController::class)->only(['create', 'store'])
             ->names('counts')->parameters(['stock-counts' => 'count']);

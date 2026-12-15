@@ -17,7 +17,7 @@ enum Role: string
         return match ($this) {
             self::Owner => 'Owner / Admin',
             self::Cashier => 'Cashier / Sales',
-            self::InventoryBilling => 'Inventory / Billing',
+            self::InventoryBilling => 'Inventory',
         };
     }
 
@@ -26,7 +26,7 @@ enum Role: string
         return match ($this) {
             self::Owner => 'Full access, costs, profit, reports, users, discounts, approvals and issued SOA corrections.',
             self::Cashier => 'Record sales, view selling prices and stock, print receipts. No cost/profit access.',
-            self::InventoryBilling => 'Record deliveries, stock counts, billing and payments; prepare SOAs. Owner approval for corrections.',
+            self::InventoryBilling => 'Record deliveries, supplier returns, stock counts and adjustments; pay supplier invoices. No customers or billing.',
         };
     }
 

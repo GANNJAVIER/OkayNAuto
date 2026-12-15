@@ -51,16 +51,20 @@ class RoleService
             ['inventory_view', 'Inventory', 'View products, selling prices and stock', false, $yes, $yes],
             ['inventory_costs', 'Inventory', 'View costs and profit', true, $no, $no],
             ['inventory_stock', 'Inventory', 'Record deliveries, supplier returns, stock counts and adjustments', false, $no, $yes],
+            // Client decision (Dec 2026): only the owner adds categories (products are owner-only through inventory_costs).
+            ['inventory_categories', 'Inventory', 'Add categories', true, $no, $no],
             // Who may create purchase orders is still open with the client: owner-only
             // until they decide, then the owner changes this one level.
             ['purchasing_orders', 'Purchasing & Suppliers', 'Create and cancel purchase orders', false, $no, $no],
-            ['purchasing_manage', 'Purchasing & Suppliers', 'Suppliers, supplier prices and supplier payments', false, $no, $yes],
-            ['billing_payments', 'Billing', 'Record customer payments, prepare SOAs', false, $no, $yes],
-            // Payment corrections need no approval (client decision, Dec 2026): the
-            // cashier and inventory/billing staff correct customer payments; supplier
-            // payments are corrected under purchasing_manage. Only sale cancellations
-            // (and discounts) wait for the owner.
-            ['billing_payment_correct', 'Billing', 'Correct or void a customer payment, refund an advance', false, $yes, $yes],
+            ['purchasing_manage', 'Purchasing & Suppliers', 'View suppliers, pay supplier invoices', false, $no, $yes],
+            // Client decision (Dec 2026): only the owner adds or edits suppliers and what they sell.
+            ['suppliers_manage', 'Purchasing & Suppliers', 'Add and edit suppliers and the products they sell', true, $no, $no],
+            ['billing_payments', 'Billing', 'Record customer payments, prepare SOAs', false, $no, $no],
+            // Payment corrections need no approval (client decision, Dec 2026): the cashier
+            // corrects customer payments; supplier payments are corrected under
+            // purchasing_manage. Only sale cancellations (and discounts) wait for the owner.
+            // The inventory role has no access to customers and billing (Dec 2026).
+            ['billing_payment_correct', 'Billing', 'Correct or void a customer payment, refund an advance', false, $yes, $no],
             // BR-14: only the owner may correct an issued Statement of Account.
             ['billing_correct', 'Billing', 'Correct an issued SOA', true, $no, $no],
             ['billing_credit_hold', 'Billing', 'Allow credit sales for customers on hold', true, $no, $no],

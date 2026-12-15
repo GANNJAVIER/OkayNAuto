@@ -4,7 +4,7 @@
 
 @section('content')
     <x-page-header title="New physical count" subtitle="Count what is on the shelf and enter it next to the recorded quantity"
-        :breadcrumbs="['Inventory' => null, 'Physical counts' => route('inventory.counts.index'), 'New count' => null]">
+        :breadcrumbs="['Inventory' => null, 'Stock movements' => route('inventory.movements.index'), 'Physical counts' => route('inventory.counts.index'), 'New count' => null]">
         <a href="{{ route('inventory.counts.index') }}" class="btn btn-outline-secondary">Cancel</a>
     </x-page-header>
 

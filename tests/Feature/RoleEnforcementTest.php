@@ -37,7 +37,8 @@ class RoleEnforcementTest extends TestCase
         $this->assertSame(['Dashboard', 'Inventory', 'Purchasing', 'Suppliers', 'Sales', 'Customers & Billing', 'Reports', 'Administration'], $this->menuFor('owner'));
         // The cashier corrects customer payments (client decision), so sees Customers & Billing.
         $this->assertSame(['Dashboard', 'Inventory', 'Sales', 'Customers & Billing'], $this->menuFor('maricel'));
-        $this->assertSame(['Dashboard', 'Inventory', 'Purchasing', 'Suppliers', 'Customers & Billing', 'Reports'], $this->menuFor('ana.reyes'));
+        // The inventory role has no customers and billing (client decision, Dec 2026).
+        $this->assertSame(['Dashboard', 'Inventory', 'Purchasing', 'Suppliers', 'Reports'], $this->menuFor('ana.reyes'));
 
         // Inside a module, only the links the role may open: purchase orders are
         // read by Inventory / Billing (they receive the deliveries).
@@ -68,11 +69,14 @@ class RoleEnforcementTest extends TestCase
         }
 
         $this->actingAs($this->user('ana.reyes'));
-        foreach (['/sales', '/sales/create', '/admin/audit-logs', '/purchasing/purchase-orders/create', '/inventory/products/create'] as $uri) {
+        foreach (['/sales', '/sales/create', '/admin/audit-logs', '/purchasing/purchase-orders/create', '/inventory/products/create',
+            '/billing/customers', '/billing/customers/2', '/billing/payments', '/billing/payments/create', '/billing/statements',
+            '/reports/receivables', '/reports/billing', '/reports/receivables/export?report=balances',
+            '/suppliers/create', '/suppliers/1/edit'] as $uri) {
             $this->withoutVite()->get($uri)->assertForbidden();
         }
-        foreach (['/purchasing/purchase-orders', '/purchasing/deliveries/create', '/purchasing/supplier-returns', '/suppliers', '/billing/payments/create',
-            '/billing/statements', '/reports/sales', '/inventory/stock-counts/create'] as $uri) {
+        foreach (['/purchasing/purchase-orders', '/purchasing/deliveries/create', '/purchasing/supplier-returns', '/suppliers', '/suppliers/1',
+            '/suppliers/payables', '/reports/sales', '/inventory/stock-counts/create'] as $uri) {
             $this->withoutVite()->get($uri)->assertOk();
         }
     }
@@ -86,11 +90,21 @@ class RoleEnforcementTest extends TestCase
         $this->post('/admin/users/3/unlock')->assertForbidden();
         $this->assertNotNull(DB::table('users')->where('username', 'joel')->value('locked_at'));
 
-        // Inventory / Billing cannot correct an issued SOA or allow credit on hold (owner only).
+        // The inventory role cannot correct an issued SOA or allow credit on hold (owner only).
         $this->actingAs($this->user('ana.reyes'));
         $this->post('/billing/statements/1/corrections', ['reason' => 'Typo'])->assertForbidden();
         $this->post('/billing/customers/2/credit-exception')->assertForbidden();
         $this->put('/admin/settings/security', [])->assertForbidden();
+
+        // Nor add a category or a supplier, or touch what a supplier sells (owner only, Dec 2026).
+        $this->post('/inventory/categories', ['name' => 'Wipers'])->assertForbidden();
+        $this->post('/suppliers', ['name' => 'New Supplier', 'payment_term' => 'net30', 'phone' => '09171234567'])->assertForbidden();
+        $this->put('/suppliers/1', ['name' => 'Northstar', 'payment_term' => 'net30', 'phone' => '09171234567'])->assertForbidden();
+        $this->patch('/suppliers/1/status')->assertForbidden();
+        $this->post('/suppliers/1/products', ['product_id' => 7])->assertForbidden();
+        $this->delete('/suppliers/1/products/1')->assertForbidden();
+        $this->post('/billing/payments', ['customer_id' => 2, 'amount' => 100, 'method' => 'cash'])->assertForbidden();
+        $this->assertDatabaseMissing('suppliers', ['name' => 'New Supplier']);
     }
 
     public function test_the_no_access_page_explains_and_leads_back(): void
@@ -140,7 +154,13 @@ class RoleEnforcementTest extends TestCase
         $this->withoutVite()->get('/purchasing/purchase-orders')->assertOk()->assertDontSee('New purchase order')->assertSee('Receive delivery');
         $this->withoutVite()->get('/purchasing/purchase-orders/62')->assertOk()->assertDontSee('data-bs-target="#cancel-order"', false);
         $this->withoutVite()->get('/inventory/products/1')->assertOk()->assertDontSee('Edit product');
-        $this->withoutVite()->get('/billing/customers/2')->assertOk()->assertDontSee('Allow one credit sale');
+        $this->withoutVite()->get('/billing/customers/2')->assertForbidden();
+        // Categories and suppliers are added and edited by the owner only (Dec 2026).
+        $this->withoutVite()->get('/inventory/categories')->assertOk()->assertDontSee('data-bs-target="#add-category"', false);
+        $this->withoutVite()->get('/suppliers')->assertOk()->assertDontSee('Add supplier');
+        $this->withoutVite()->get('/suppliers/1')->assertOk()->assertDontSee('Add product')->assertDontSee('Deactivate')
+            ->assertDontSee(route('suppliers.edit', 1));
+        $this->withoutVite()->get('/reports')->assertOk()->assertDontSee('Customer receivables')->assertDontSee(route('reports.show', 'receivables'));
         $this->withoutVite()->get('/dashboard')->assertOk()
             ->assertSee('Supplier payables')->assertSee('Receive delivery')->assertDontSee('New sale')->assertDontSee('Recent transactions');
 

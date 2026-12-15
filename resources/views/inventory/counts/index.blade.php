@@ -4,11 +4,13 @@
 
 @section('content')
     <x-page-header title="Physical counts" subtitle="Shelf counts compared with the quantity the system records"
-        :breadcrumbs="['Inventory' => null, 'Physical counts' => null]">
+        :breadcrumbs="['Inventory' => null, 'Stock movements' => route('inventory.movements.index'), 'Physical counts' => null]">
         @canopen('inventory.counts.create')
         <a href="{{ route('inventory.counts.create') }}" class="btn btn-primary"><i class="bi bi-plus-lg"></i> New count</a>
         @endcanopen
     </x-page-header>
+
+    @include('inventory._stock-tabs')
 
     <div class="row g-3 mb-4">
         <div class="col-sm-6 col-xl-3">

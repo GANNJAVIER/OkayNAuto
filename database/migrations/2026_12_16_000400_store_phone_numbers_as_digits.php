@@ -24,7 +24,9 @@ return new class extends Migration
 
     public function up(): void
     {
+        // Maintenance mode: a direct UPDATE is otherwise logged by the *_audit_direct triggers.
         DB::transaction(function () {
+            DB::statement("SELECT set_config('okaynauto.maintenance', 'on', true)");
             foreach (self::COLUMNS as $table => $column) {
                 DB::statement(<<<SQL
                     UPDATE {$table}

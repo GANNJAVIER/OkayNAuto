@@ -3,6 +3,7 @@
 namespace App\Support;
 
 use App\Services\Reports\ReportService;
+use Illuminate\Support\Facades\Gate;
 
 /**
  * Single source of truth for the sidebar menu.
@@ -11,6 +12,7 @@ use App\Services\Reports\ReportService;
  * icon tile, .ona-tile--<tint> in components/_tiles.scss),
  * and either a route (single link) or a list of child links. Who sees a link
  * is the permission on its route (visible()), never a list here.
+ * A child may also name a "can" permission it needs besides its route's.
  * "active" is a route-name pattern passed to request()->routeIs(). A child
  * may add "params" for its route (the Reports categories): it is then active
  * only when the current URL has those route parameters too.
@@ -38,8 +40,8 @@ class Navigation
                 'children' => [
                     ['label' => 'Products', 'route' => 'inventory.products.index', 'active' => 'inventory.products.*'],
                     ['label' => 'Categories', 'route' => 'inventory.categories.index', 'active' => 'inventory.categories.*'],
-                    ['label' => 'Stock Movements', 'route' => 'inventory.movements.index', 'active' => 'inventory.movements.*'],
-                    ['label' => 'Physical Counts', 'route' => 'inventory.counts.index', 'active' => 'inventory.counts.*'],
+                    // Physical counts live under Stock Movements (a tab there), client decision Dec 2026.
+                    ['label' => 'Stock Movements', 'route' => 'inventory.movements.index', 'active' => ['inventory.movements.*', 'inventory.counts.*']],
                 ],
             ],
             [
@@ -94,7 +96,8 @@ class Navigation
                     ['label' => 'Overview', 'route' => 'reports.index', 'active' => 'reports.index'],
                     ...array_map(
                         fn (string $key, array $category) => ['label' => $category['title'], 'route' => 'reports.show',
-                            'params' => ['category' => $key], 'active' => ['reports.show', 'reports.export']],
+                            'params' => ['category' => $key], 'active' => ['reports.show', 'reports.export']]
+                            + (in_array($key, ReportService::CUSTOMER_CATEGORIES, true) ? ['can' => 'billing_view'] : []),
                         array_keys(ReportService::CATEGORIES),
                         ReportService::CATEGORIES,
                     ),
@@ -128,7 +131,8 @@ class Navigation
         $menu = [];
         foreach (self::modules() as $module) {
             if (isset($module['children'])) {
-                $module['children'] = array_values(array_filter($module['children'], fn (array $child) => Access::route($child['route'])));
+                $module['children'] = array_values(array_filter($module['children'], fn (array $child) => Access::route($child['route'])
+                    && (! isset($child['can']) || Gate::allows($child['can']))));
                 if ($module['children'] === []) {
                     continue;
                 }

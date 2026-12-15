@@ -36,6 +36,12 @@ class ReportService
      * Report categories, in menu order. period: range (period picker),
      * month (month-end picker) or none (as of today).
      */
+    /**
+     * Report pages about customers: only for those who may see customers and
+     * billing (billing_view). The inventory role has none (client decision, Dec 2026).
+     */
+    public const CUSTOMER_CATEGORIES = ['receivables', 'billing'];
+
     public const CATEGORIES = [
         'sales' => ['title' => 'Sales & Profit', 'icon' => 'graph-up-arrow', 'period' => 'range',
             'about' => 'Net sales after discounts and refunds, cost and gross profit by day, week or month; products sold; cash and credit; refunds.'],

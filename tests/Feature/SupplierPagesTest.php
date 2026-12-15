@@ -154,22 +154,36 @@ class SupplierPagesTest extends TestCase
 
     public function test_supplier_products(): void
     {
-        $this->post('/suppliers/1/products', ['product_id' => 1, 'cost' => 240])
-            ->assertSessionHasErrors(['product_id']);
+        $this->post('/suppliers/1/products', ['product_id' => 1])
+            ->assertSessionHasErrors(['product_id' => 'This supplier already has that product.']);
 
-        $this->post('/suppliers/1/products', ['product_id' => 3, 'cost' => 800])
+        $this->post('/suppliers/1/products', ['product_id' => 3])
             ->assertRedirect(route('suppliers.show', 1))->assertSessionHas('success');
-
-        $this->put('/suppliers/1/products/1', ['new_cost' => ''])->assertSessionHasErrors(['new_cost']);
-        $this->put('/suppliers/1/products/1', ['new_cost' => 245])
-            ->assertRedirect(route('suppliers.show', 1))
-            ->assertSessionHas('success', 'Purchase cost of Engine Oil 10W-40 (1L) updated.');
         $this->delete('/suppliers/1/products/1')->assertRedirect(route('suppliers.show', 1));
 
         // Product 7 is not sold by supplier 1; supplier 99 does not exist.
-        $this->put('/suppliers/1/products/7', ['new_cost' => 1])->assertNotFound();
         $this->delete('/suppliers/1/products/7')->assertNotFound();
-        $this->post('/suppliers/99/products', ['product_id' => 3, 'cost' => 1])->assertNotFound();
+        $this->post('/suppliers/99/products', ['product_id' => 3])->assertNotFound();
+    }
+
+    public function test_the_supplier_profile_lists_products_without_cost_or_edit(): void
+    {
+        $this->withoutVite();
+        $html = $this->get('/suppliers/1')->assertOk()
+            ->assertSee('Engine Oil 10W-40 (1L)')
+            ->assertDontSee('Edit cost of', false)
+            ->assertDontSee('id="edit-cost"', false)
+            ->getContent();
+
+        // The products tab has Product and Last purchased only.
+        preg_match('/id="pane-products".*?<\/table>/s', $html, $tab);
+        $this->assertStringContainsString('Last purchased', $tab[0]);
+        $this->assertStringNotContainsString('₱', $tab[0]);
+        $this->assertStringNotContainsString('>Cost<', $tab[0]);
+
+        // Phone and email are plain text, not links.
+        $this->assertStringNotContainsString('href="tel:', $html);
+        $this->assertStringNotContainsString('href="mailto:', $html);
     }
 
     public function test_payables_list_and_filters(): void

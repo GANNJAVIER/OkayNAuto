@@ -96,3 +96,50 @@ document.addEventListener('DOMContentLoaded', () => {
   document.querySelectorAll('[data-conversions]').forEach(initConversions);
   document.querySelectorAll('form').forEach(initUnitLabels);
 });
+
+/**
+ * Suppliers: one dropdown per supplier. "Add supplier" adds a row from the
+ * <template>; a supplier already picked in another row is greyed out so it
+ * is not listed twice. Removing the last row only clears it.
+ */
+function initSupplierRows(card) {
+  const list = card.querySelector('[data-supplier-list]');
+  const template = card.querySelector('[data-supplier-template]');
+  const add = card.querySelector('[data-supplier-add]');
+  const selects = () => [...list.querySelectorAll('select')];
+
+  const refresh = () => {
+    const picked = selects().map((s) => s.value).filter(Boolean);
+    selects().forEach((select) => {
+      [...select.options].forEach((option) => {
+        option.disabled = option.value !== '' && option.value !== select.value && picked.includes(option.value);
+      });
+    });
+    if (add) add.hidden = selects().length >= selects()[0]?.options.length - 1;
+  };
+
+  add?.addEventListener('click', () => {
+    list.append(template.content.cloneNode(true));
+    refresh();
+    selects().at(-1).focus();
+  });
+
+  list.addEventListener('change', refresh);
+  list.addEventListener('click', (event) => {
+    const remove = event.target.closest('[data-supplier-remove]');
+    if (!remove) return;
+    const row = remove.closest('[data-supplier-row]');
+    if (selects().length > 1) {
+      row.remove();
+    } else {
+      row.querySelector('select').value = '';
+    }
+    refresh();
+  });
+
+  refresh();
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  document.querySelectorAll('[data-supplier-rows]').forEach(initSupplierRows);
+});
