@@ -25,7 +25,7 @@ $framework = ['cache', 'cache_locks', 'failed_jobs', 'job_batches', 'jobs', 'mig
 // Module => [table => what one row is].
 $modules = [
     'Administration (phases 0 and 5)' => [
-        'users' => 'A staff account (owner, cashier, inventory/billing) and its sign-in state.',
+        'users' => 'A staff account (owner, cashier, inventory) and its sign-in state.',
         'sign_in_attempts' => 'One sign-in try, successful or not (the sign-in history and the lock after 5 wrong tries).',
         'role_permissions' => 'The level (allowed, owner approval, no access) one role has for one permission.',
         'settings' => 'One Settings section (store, sales, pricing, billing, inventory, security) as JSON values.',
@@ -43,12 +43,12 @@ $modules = [
         'stock_movements' => 'One change to a product\'s stock (sale, delivery, return, adjustment, count). Read-only (trigger).',
         'stock_counts' => 'A physical count session.',
         'stock_count_lines' => 'One product counted in a physical count, with its variance.',
-        'stock_alerts' => 'A product that dropped to its low-stock level; resolved when restocked.',
+        'stock_alerts' => 'A product that dropped to its own low-stock level (products.low_stock_level); resolved when restocked.',
     ],
     'Suppliers (phases 1 and 2)' => [
         'suppliers' => 'A supplier and its payment terms (30 to 120 days).',
         'supplier_agents' => 'A sales agent of a supplier.',
-        'supplier_products' => 'A product a supplier sells, at its latest cost.',
+        'supplier_products' => 'A product a supplier sells: listed with no cost (from the product form), with a quote, or taken off its list. Delivered costs come from delivery_lines.',
         'supplier_invoices' => 'A supplier invoice (one per delivery) in Accounts Payable.',
         'supplier_payments' => 'A check paid against a supplier invoice (voided, never deleted).',
     ],
@@ -119,7 +119,7 @@ $indexes = collect(DB::select(<<<'SQL'
 
 $triggers = collect(DB::select(<<<'SQL'
     SELECT event_object_table AS table_name, trigger_name AS name,
-           action_timing || ' ' || string_agg(event_manipulation, ' OR ') AS timing
+           action_timing || ' ' || string_agg(event_manipulation, ' OR ' ORDER BY array_position(ARRAY['INSERT', 'UPDATE', 'DELETE']::text[], event_manipulation::text)) AS timing
     FROM information_schema.triggers WHERE trigger_schema = 'public'
     GROUP BY event_object_table, trigger_name, action_timing
     SQL))->groupBy('table_name');
@@ -249,5 +249,39 @@ foreach ($modules as $module => $list) {
     }
 }
 
+// Stored procedures and functions (the website writes only through the procedures).
+// Extensions' routines are left out; "Run by" is who was granted EXECUTE.
+$routines = collect(DB::select(<<<'SQL'
+    SELECT p.proname AS name, p.prokind AS kind, pg_get_function_identity_arguments(p.oid) AS args,
+           pg_get_function_result(p.oid) AS result, p.prosecdef AS definer,
+           (SELECT string_agg(DISTINCT r.rolname, ', ' ORDER BY r.rolname)
+              FROM aclexplode(p.proacl) a JOIN pg_roles r ON r.oid = a.grantee
+             WHERE a.privilege_type = 'EXECUTE' AND r.rolname LIKE 'okn\_%') AS run_by
+    FROM pg_proc p
+    JOIN pg_namespace n ON n.oid = p.pronamespace
+    LEFT JOIN pg_depend d ON d.objid = p.oid AND d.deptype = 'e'
+    WHERE n.nspname = 'public' AND d.objid IS NULL AND p.prokind IN ('p', 'f')
+    ORDER BY p.prokind DESC, p.proname, args
+    SQL));
+$argNames = fn (string $args) => $args === '' ? '' : implode(', ', array_map(
+    fn ($arg) => preg_replace('/^(?:IN\s+)?((?:OUT|INOUT)\s+)?(\w+)\s.*$/', '$1$2', trim($arg)), explode(',', $args)));
+
+$procedures = $routines->where('kind', 'p');
+$functions = $routines->where('kind', 'f');
+$md[] = '## Stored procedures and functions';
+$md[] = '';
+$md[] = $procedures->count().' procedures and '.$functions->count().' functions. Every insert, update and delete the website makes goes through a procedure (`App\Support\Procedure::call()`); its login may only read the tables. "Definer" routines run with the table owner\'s rights; "Run by" lists the roles granted EXECUTE (none: called only by other routines or triggers).';
+$md[] = '';
+foreach (['Procedures (all data changes)' => $procedures, 'Functions (reads, checks and triggers)' => $functions] as $title => $list) {
+    $md[] = "### $title";
+    $md[] = '';
+    $md[] = '| Name | Arguments | Returns | Definer | Run by |';
+    $md[] = '|---|---|---|---|---|';
+    foreach ($list as $r) {
+        $md[] = "| `{$r->name}` | ".($argNames($r->args) ?: '—').' | '.($r->kind === 'p' ? '—' : '`'.$r->result.'`').' | '.($r->definer ? 'yes' : '').' | '.($r->run_by ?: '—').' |';
+    }
+    $md[] = '';
+}
+
 file_put_contents(__DIR__.'/../docs/DATABASE.md', implode("\n", $md));
-echo 'Wrote docs/DATABASE.md: '.count($tables)." tables.\n";
+echo 'Wrote docs/DATABASE.md: '.count($tables).' tables, '.$procedures->count().' procedures, '.$functions->count()." functions.\n";

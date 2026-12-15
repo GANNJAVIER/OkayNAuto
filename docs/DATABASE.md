@@ -1,6 +1,6 @@
 # OkayNAuto database
 
-Generated from the live PostgreSQL database by `php database/schema-doc.php` on Dec 14, 2026. Do not edit by hand: change the migration, run `php artisan migrate:fresh --seed`, then run the script again.
+Generated from the live PostgreSQL database by `php database/schema-doc.php` on Dec 15, 2026. Do not edit by hand: change the migration, run `php artisan migrate:fresh --seed`, then run the script again.
 
 38 application tables. Laravel's own tables (cache, cache_locks, failed_jobs, job_batches, jobs, migrations, sessions, password_reset_tokens) are left out: they are framework plumbing, not store data. Sessions and cache are kept in files, not in these tables.
 
@@ -302,7 +302,7 @@ erDiagram
 
 ### users
 
-A staff account (owner, cashier, inventory/billing) and its sign-in state.
+A staff account (owner, cashier, inventory) and its sign-in state.
 
 | Column | Type | Null | Default | Key |
 |---|---|---|---|---|
@@ -333,7 +333,7 @@ Indexes:
 - `CREATE INDEX users_role_status_index (role, status)`
 
 Triggers:
-- `users_audit_direct` (AFTER UPDATE OR INSERT OR DELETE)
+- `users_audit_direct` (AFTER INSERT OR UPDATE OR DELETE)
 
 ### sign_in_attempts
 
@@ -365,7 +365,7 @@ The level (allowed, owner approval, no access) one role has for one permission.
 | `updated_at` | timestamp | yes |  |  |
 
 Triggers:
-- `role_permissions_audit_direct` (AFTER INSERT OR DELETE OR UPDATE)
+- `role_permissions_audit_direct` (AFTER INSERT OR UPDATE OR DELETE)
 
 ### settings
 
@@ -379,7 +379,7 @@ One Settings section (store, sales, pricing, billing, inventory, security) as JS
 | `updated_at` | timestamp | yes |  |  |
 
 Triggers:
-- `settings_audit_direct` (AFTER INSERT OR DELETE OR UPDATE)
+- `settings_audit_direct` (AFTER INSERT OR UPDATE OR DELETE)
 
 ### audit_logs
 
@@ -406,7 +406,7 @@ Indexes:
 - `CREATE INDEX audit_logs_user_id_at_index (user_id, at)`
 
 Triggers:
-- `audit_logs_read_only` (BEFORE DELETE OR UPDATE)
+- `audit_logs_read_only` (BEFORE UPDATE OR DELETE)
 
 ### document_sequences
 
@@ -525,9 +525,11 @@ A product sold in the store, with its current stock, cost and selling price.
 | `updated_by` | bigint | yes |  | FK → `users` |
 | `created_at` | timestamp | yes |  |  |
 | `updated_at` | timestamp | yes |  |  |
+| `low_stock_level` | integer |  | `5` |  |
 
 Checks:
 - `CHECK ((cost >= (0)::numeric))`
+- `CHECK (((low_stock_level >= 0) AND (low_stock_level <= 100000)))`
 - `CHECK ((stock >= 0))`
 
 Indexes:
@@ -535,7 +537,7 @@ Indexes:
 - `CREATE UNIQUE INDEX products_sku_unique (lower((sku)::text))`
 
 Triggers:
-- `products_audit_direct` (AFTER INSERT OR DELETE OR UPDATE)
+- `products_audit_direct` (AFTER INSERT OR UPDATE OR DELETE)
 
 ### product_conversions
 
@@ -627,7 +629,7 @@ One product counted in a physical count, with its variance.
 
 ### stock_alerts
 
-A product that dropped to its low-stock level; resolved when restocked.
+A product that dropped to its own low-stock level (products.low_stock_level); resolved when restocked.
 
 | Column | Type | Null | Default | Key |
 |---|---|---|---|---|
@@ -684,7 +686,7 @@ A sales agent of a supplier.
 
 ### supplier_products
 
-A product a supplier sells, at its latest cost.
+A product a supplier sells: listed with no cost (from the product form), with a quote, or taken off its list. Delivered costs come from delivery_lines.
 
 | Column | Type | Null | Default | Key |
 |---|---|---|---|---|
@@ -718,7 +720,7 @@ Indexes:
 - `CREATE INDEX supplier_invoices_supplier_id_invoice_date_index (supplier_id, invoice_date)`
 
 Triggers:
-- `supplier_invoices_audit_direct` (AFTER UPDATE OR INSERT OR DELETE)
+- `supplier_invoices_audit_direct` (AFTER INSERT OR UPDATE OR DELETE)
 
 ### supplier_payments
 
@@ -748,7 +750,7 @@ Indexes:
 - `CREATE INDEX supplier_payments_supplier_invoice_id_index (supplier_invoice_id)`
 
 Triggers:
-- `supplier_payment_guard` (BEFORE UPDATE OR INSERT)
+- `supplier_payment_guard` (BEFORE INSERT OR UPDATE)
 - `supplier_payments_audit_direct` (AFTER INSERT OR UPDATE OR DELETE)
 
 ## Purchasing (phase 2)
@@ -903,8 +905,8 @@ Indexes:
 - `CREATE INDEX sales_sold_at_index (sold_at)`
 
 Triggers:
-- `sale_guard` (BEFORE UPDATE OR INSERT)
-- `sales_audit_direct` (AFTER DELETE OR INSERT OR UPDATE)
+- `sale_guard` (BEFORE INSERT OR UPDATE)
+- `sales_audit_direct` (AFTER INSERT OR UPDATE OR DELETE)
 
 ### sale_items
 
@@ -929,7 +931,7 @@ Indexes:
 - `CREATE INDEX sale_items_totals_index (sale_id) INCLUDE (quantity, unit_price, unit_cost, product_id)`
 
 Triggers:
-- `sale_items_audit_direct` (AFTER UPDATE OR DELETE OR INSERT)
+- `sale_items_audit_direct` (AFTER INSERT OR UPDATE OR DELETE)
 - `sale_items_totals` (AFTER INSERT OR UPDATE OR DELETE)
 
 ### sale_releases
@@ -1010,7 +1012,7 @@ Indexes:
 - `CREATE UNIQUE INDEX customers_name_unique (lower((name)::text))`
 
 Triggers:
-- `customers_audit_direct` (AFTER UPDATE OR INSERT OR DELETE)
+- `customers_audit_direct` (AFTER INSERT OR UPDATE OR DELETE)
 
 ### customer_payments
 
@@ -1034,15 +1036,15 @@ A payment received (official receipt, OR); applied to the oldest receipts first.
 
 Checks:
 - `CHECK ((((status)::text = 'posted'::text) OR (((status)::text = 'voided'::text) AND (voided_at IS NOT NULL) AND (void_reason IS NOT NULL))))`
-- `CHECK (((amount > (0)::numeric) AND ((method)::text = ANY ((ARRAY['cash'::character varying, 'check'::character varying])::text[])) AND (((method)::text = 'cash'::text) OR (reference_no IS NOT NULL))))`
+- `CHECK (((amount > (0)::numeric) AND ((((method)::text = 'cash'::text) AND (reference_no IS NULL)) OR (((method)::text = 'check'::text) AND (reference_no IS NOT NULL)))))`
 
 Indexes:
 - `CREATE INDEX customer_payments_customer_id_paid_on_index (customer_id, paid_on)`
 - `CREATE INDEX customer_payments_customer_index (customer_id, paid_on)`
 
 Triggers:
-- `customer_payment_guard` (BEFORE UPDATE OR INSERT)
-- `customer_payments_audit_direct` (AFTER INSERT OR DELETE OR UPDATE)
+- `customer_payment_guard` (BEFORE INSERT OR UPDATE)
+- `customer_payments_audit_direct` (AFTER INSERT OR UPDATE OR DELETE)
 
 ### customer_payment_corrections
 
@@ -1082,7 +1084,7 @@ Part of a customer's advance paid back to them.
 | `created_at` | timestamp |  | `CURRENT_TIMESTAMP` |  |
 
 Checks:
-- `CHECK (((amount > (0)::numeric) AND ((method)::text = ANY ((ARRAY['cash'::character varying, 'check'::character varying])::text[])) AND (((method)::text = 'cash'::text) OR (reference_no IS NOT NULL))))`
+- `CHECK (((amount > (0)::numeric) AND ((((method)::text = 'cash'::text) AND (reference_no IS NULL)) OR (((method)::text = 'check'::text) AND (reference_no IS NOT NULL)))))`
 
 Indexes:
 - `CREATE INDEX customer_refunds_customer_id_refunded_on_index (customer_id, refunded_on)`
@@ -1104,3 +1106,99 @@ The owner's correction to an issued month-end Statement of Account.
 
 Indexes:
 - `CREATE INDEX statement_corrections_customer_id_month_index (customer_id, month)`
+
+## Stored procedures and functions
+
+54 procedures and 28 functions. Every insert, update and delete the website makes goes through a procedure (`App\Support\Procedure::call()`); its login may only read the tables. "Definer" routines run with the table owner's rights; "Run by" lists the roles granted EXECUTE (none: called only by other routines or triggers).
+
+### Procedures (all data changes)
+
+| Name | Arguments | Returns | Definer | Run by |
+|---|---|---|---|---|
+| `audit_log_add` | p_user_id, p_module, p_event, p_action, p_reference, p_description, p_changes, p_reason, p_ip, p_device | — | yes | okn_app |
+| `backup_add` | p_actor, p_file_name, p_folder, p_type, p_status, p_size_bytes, p_started_at, p_finished_at, p_usb_copied_at, p_error, p_note, INOUT p_id | — | yes | okn_owner |
+| `backup_delete` | p_actor, p_id | — | yes | okn_owner |
+| `backup_history_keep` | p_actor, p_backups, p_restores, p_audit | — | yes | okn_owner |
+| `backup_restore_add` | p_actor, p_backup_id, p_file_name, p_backup_taken_at, p_safety_backup_id, p_reason, p_status, p_error, p_started_at, p_finished_at | — | yes | okn_owner |
+| `backup_schedule_save` | p_actor, p_enabled, p_run_at, p_keep, p_location, p_copy_to_usb, p_usb_location | — | yes | okn_owner |
+| `category_add` | p_actor, p_name | — | yes | okn_cashier, okn_inventory_billing, okn_owner |
+| `customer_add` | p_actor, p_name, p_contact_person, p_phone, p_address, p_notes, p_approved_by, INOUT p_id | — | yes | okn_cashier, okn_inventory_billing, okn_owner |
+| `customer_change` | p_actor, p_id, p_name, p_contact_person, p_phone, p_address, p_notes | — | yes | okn_cashier, okn_inventory_billing, okn_owner |
+| `customer_credit_exception_allow` | p_actor, p_id | — | yes | okn_owner |
+| `customer_payment_add` | p_actor, p_id, p_customer_id, p_paid_on, p_amount, p_method, p_reference_no, p_notes | — | yes | okn_cashier, okn_inventory_billing, okn_owner |
+| `customer_payment_correct` | p_actor, p_id, p_amount, p_method, p_reference_no, p_reason | — | yes | okn_cashier, okn_inventory_billing, okn_owner |
+| `customer_payment_void` | p_actor, p_id, p_reason | — | yes | okn_cashier, okn_inventory_billing, okn_owner |
+| `customer_refund_add` | p_actor, p_customer_id, p_amount, p_method, p_reference_no, p_reason | — | yes | okn_cashier, okn_inventory_billing, okn_owner |
+| `delivery_add` | p_actor, p_id, p_order_id, p_received_at, p_notes, p_lines, p_invoice, p_invoice_date, p_invoice_amount, p_adjustment_note | — | yes | okn_cashier, okn_inventory_billing, okn_owner |
+| `document_number_next` | p_prefix, INOUT p_number | — | yes | okn_cashier, okn_inventory_billing, okn_owner |
+| `generate_sales_history` | p_total, p_from, p_until, p_credit_until, p_ledger_from, p_seed | — |  | — |
+| `product_add` | p_actor, p_sku, p_name, p_category_id, p_brand, p_unit, p_cost, p_markup, p_price, p_conversions, p_low_stock_level, INOUT p_id | — | yes | okn_owner |
+| `product_change` | p_actor, p_id, p_sku, p_name, p_category_id, p_brand, p_unit, p_cost, p_markup, p_price, p_conversions, p_low_stock_level, p_price_change, p_price_note | — | yes | okn_owner |
+| `product_delivered_cost` | p_actor, p_delivery_id, p_product_id, p_cost, p_price, p_note, INOUT p_old_cost | — | yes | okn_cashier, okn_inventory_billing, okn_owner |
+| `purchase_order_add` | p_actor, p_id, p_supplier_id, p_expected, p_notes, p_lines | — | yes | okn_cashier, okn_inventory_billing, okn_owner |
+| `purchase_order_cancel` | p_actor, p_id, p_reason | — | yes | okn_cashier, okn_inventory_billing, okn_owner |
+| `remove_sales_history` | — | — |  | — |
+| `role_permission_save` | p_actor, p_role, p_permission, p_level | — | yes | okn_owner |
+| `row_lock` | p_table, p_ids | — | yes | okn_app |
+| `sale_add` | p_actor, p_id, p_payment_type, p_customer_id, p_lines, p_tendered, p_discount, p_discount_reason, p_discount_approved_by, p_use_credit_exception | — | yes | okn_cashier, okn_inventory_billing, okn_owner |
+| `sale_cancel_decide` | p_actor, p_id, p_approved, p_reason | — | yes | okn_owner |
+| `sale_cancel_request` | p_actor, p_id, p_reason | — | yes | okn_cashier, okn_inventory_billing, okn_owner |
+| `sale_release` | p_actor, p_sale_id, p_product_id, p_quantity | — | yes | okn_cashier, okn_inventory_billing, okn_owner |
+| `sale_return_add` | p_actor, p_id, p_sale_id, p_reason, p_owner_approved, p_items | — | yes | okn_cashier, okn_inventory_billing, okn_owner |
+| `setting_save` | p_actor, p_section, p_values | — | yes | okn_owner |
+| `sign_in_attempt_add` | p_username, p_user_id, p_result, p_ip, p_device | — | yes | okn_app |
+| `statement_correction_add` | p_actor, p_customer_id, p_month, p_number, p_correction, p_reason | — | yes | okn_owner |
+| `stock_count_add` | p_actor, p_id, p_scope, p_complete, p_notes, p_lines | — | yes | okn_cashier, okn_inventory_billing, okn_owner |
+| `stock_post` | p_actor, p_product_id, p_type, p_source, p_reference, p_quantity, p_unit_cost, p_notes | — | yes | okn_cashier, okn_inventory_billing, okn_owner |
+| `supplier_add` | p_actor, p_code, p_name, p_payment_term, p_phone, p_email, p_address, p_tin, p_notes, p_agents, INOUT p_id | — | yes | okn_cashier, okn_inventory_billing, okn_owner |
+| `supplier_change` | p_actor, p_id, p_name, p_payment_term, p_phone, p_email, p_address, p_tin, p_notes, p_agents | — | yes | okn_cashier, okn_inventory_billing, okn_owner |
+| `supplier_payment_add` | p_actor, p_id, p_invoice_id, p_paid_on, p_amount, p_method, p_reference, p_note | — | yes | okn_cashier, okn_inventory_billing, okn_owner |
+| `supplier_payment_void` | p_actor, p_id, p_reason | — | yes | okn_cashier, okn_inventory_billing, okn_owner |
+| `supplier_product_link` | p_actor, p_supplier_id, p_product_id | — | yes | okn_cashier, okn_inventory_billing, okn_owner |
+| `supplier_product_quote` | p_actor, p_supplier_id, p_product_id, p_cost | — | yes | okn_cashier, okn_inventory_billing, okn_owner |
+| `supplier_product_remove` | p_actor, p_supplier_id, p_product_id | — | yes | okn_cashier, okn_inventory_billing, okn_owner |
+| `supplier_return_add` | p_actor, p_id, p_delivery_id, p_resolution, p_reason, p_lines | — | yes | okn_cashier, okn_inventory_billing, okn_owner |
+| `supplier_return_replaced` | p_actor, p_id | — | yes | okn_cashier, okn_inventory_billing, okn_owner |
+| `supplier_status_set` | p_actor, p_id, p_status | — | yes | okn_cashier, okn_inventory_billing, okn_owner |
+| `user_add` | p_actor, p_name, p_username, p_role, p_phone, p_email, p_notes, p_password_hash, p_must_change, INOUT p_id | — | yes | okn_owner |
+| `user_change` | p_actor, p_id, p_name, p_username, p_role, p_phone, p_email, p_notes | — | yes | okn_owner |
+| `user_deactivate` | p_actor, p_id, p_reason | — | yes | okn_owner |
+| `user_password_change_own` | p_user_id, p_password_hash | — | yes | okn_cashier, okn_inventory_billing, okn_owner |
+| `user_password_set` | p_actor, p_id, p_password_hash, p_must_change | — | yes | okn_owner |
+| `user_reactivate` | p_actor, p_id | — | yes | okn_owner |
+| `user_sign_in_failed` | p_user_id, p_max, INOUT p_locked, INOUT p_attempts | — | yes | okn_app |
+| `user_sign_in_succeeded` | p_user_id, p_device, p_password_hash | — | yes | okn_app |
+| `user_unlock` | p_actor, p_id | — | yes | okn_owner |
+
+### Functions (reads, checks and triggers)
+
+| Name | Arguments | Returns | Definer | Run by |
+|---|---|---|---|---|
+| `audit_direct_change` | — | `trigger` | yes | — |
+| `audit_logs_read_only` | — | `trigger` |  | — |
+| `credit_receipts` | p_cutoff | `TABLE(id bigint, customer_id bigint, sold_on date, amount numeric, description text)` |  | okn_app, okn_readonly |
+| `delivery_guard` | — | `trigger` | yes | — |
+| `okn_actor` | p_user_id, p_role | `bigint` |  | — |
+| `okn_blank` | p_value | `text` |  | — |
+| `okn_check_payment` | p_amount, p_method, p_reference_no | `void` |  | — |
+| `okn_check_product` | p_sku, p_name, p_category_id, p_unit, p_cost, p_markup, p_price, p_conversions | `void` |  | — |
+| `okn_check_supplier` | p_name, p_payment_term, p_phone, p_agents | `void` |  | — |
+| `okn_fail` | p_message, p_field | `void` |  | — |
+| `okn_money` | p_amount | `text` |  | — |
+| `okn_password_hash` | p_hash | `text` |  | — |
+| `okn_save_agents` | p_supplier_id, p_agents | `void` |  | — |
+| `payment_guard` | — | `trigger` | yes | — |
+| `pending_and_cancellations` | — | `TABLE(pending_sales bigint, pending_items bigint, cancel_requests bigint)` |  | okn_app, okn_readonly |
+| `replication_status` | — | `TABLE(server_role text, server_address text, standby_name text, standby_address text, state text, sync_state text, behind_bytes bigint, replay_lag interval, last_reply timestamp with time zone, slot_name text, slot_active boolean, slot_wal_status text)` | yes | okn_owner, okn_readonly |
+| `sale_guard` | — | `trigger` | yes | — |
+| `sale_items_totals` | — | `trigger` | yes | — |
+| `sale_number` | p_id | `text` |  | okn_app, okn_readonly |
+| `sales_by_payment_type` | p_from, p_to | `TABLE(payment_type text, sales bigint, amount numeric)` |  | okn_app, okn_readonly |
+| `sales_by_product` | p_from, p_to | `TABLE(product_id bigint, quantity bigint, sales numeric, cost numeric)` |  | okn_app, okn_readonly |
+| `sales_figures` | p_from, p_to, p_by | `TABLE(part date, sales bigint, gross numeric, discounts numeric, cost numeric)` |  | okn_app, okn_readonly |
+| `sales_matching` | p_q, p_type, p_status, p_from, p_to | `SETOF sales` |  | okn_app, okn_readonly |
+| `search_sales` | p_q, p_type, p_status, p_from, p_to, p_limit, p_offset | `TABLE(id bigint)` |  | okn_app, okn_readonly |
+| `search_sales_totals` | p_q, p_type, p_status, p_from, p_to | `TABLE(matches bigint, counted bigint, items bigint, total numeric)` |  | okn_app, okn_readonly |
+| `stock_movement_apply` | — | `trigger` | yes | — |
+| `stock_movement_fill` | — | `trigger` | yes | — |
+| `stock_movements_read_only` | — | `trigger` |  | — |
