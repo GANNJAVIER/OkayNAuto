@@ -34,6 +34,11 @@
     --bs-btn-active-bg: #{$ona-navy};
     --bs-btn-font-weight: 500;
     flex: 0 0 auto;
+    // Centre the label when a neighbouring segment wraps onto two lines.
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.35rem;
     margin: 0 !important; // Bootstrap pulls grouped buttons together by -1px
     border: 0;
     border-radius: calc(#{$border-radius} - 2px) !important;

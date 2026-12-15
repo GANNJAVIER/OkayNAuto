@@ -153,7 +153,7 @@
 
             <x-card title="Supplier returns" flush class="mb-3">
                 @forelse ($returns as $return)
-                    <a href="{{ route('purchasing.returns.show', $return->id) }}" class="d-flex justify-content-between px-3 py-2 border-bottom text-body text-decoration-none">
+                    <a href="{{ route('purchasing.returns.show', $return->id) }}" class="d-flex justify-content-between align-items-center gap-2 px-3 py-2 border-bottom text-body text-decoration-none">
                         <span>
                             <span class="fw-semibold">{{ $return->number }}</span>
                             <span class="small text-secondary d-block">@date($return->date) · {{ $return->lines->pluck('name')->implode(', ') }}</span>

@@ -68,12 +68,13 @@
                     <th class="ona-num">Rejected</th>
                     <th class="ona-num">Invoice total</th>
                     <th>Received by</th>
+                    <th class="text-end d-print-none"><span class="visually-hidden">Open</span></th>
                 </x-slot:head>
 
                 @forelse ($deliveries as $delivery)
                     <tr>
                         <td class="text-nowrap">
-                            <a href="{{ route('purchasing.deliveries.show', $delivery->id) }}" class="fw-semibold">{{ $delivery->number }}</a>
+                            <span class="fw-semibold">{{ $delivery->number }}</span>
                             <div class="small text-secondary">@date($delivery->date, 'M d, Y g:i A')</div>
                         </td>
                         <td><a href="{{ route('suppliers.show', $delivery->supplier_id) }}" class="text-body">{{ $delivery->supplier }}</a></td>
@@ -89,10 +90,11 @@
                         <td class="ona-num">@if ($delivery->rejected)<span class="text-danger fw-semibold">{{ $delivery->rejected }}</span>@else<span class="text-secondary">0</span>@endif</td>
                         <td class="ona-num fw-semibold">@money($delivery->invoice_total)</td>
                         <td class="small">{{ $delivery->received_by }}</td>
+                        <td class="text-end d-print-none"><a href="{{ route('purchasing.deliveries.show', $delivery->id) }}" class="btn btn-sm btn-outline-secondary text-nowrap" aria-label="View delivery {{ $delivery->number }}">View delivery</a></td>
                     </tr>
                 @empty
                     <tr>
-                        <td colspan="8">
+                        <td colspan="9">
                             @if ($filtered)
                                 <x-empty-state icon="search" title="No deliveries match your filters">
                                     <a href="{{ route('purchasing.deliveries.index') }}">Clear the filters</a> to see every delivery.
@@ -114,6 +116,7 @@
                             <td class="ona-num">{{ $deliveries->sum('rejected') }}</td>
                             <td class="ona-num">@money($deliveries->sum('invoice_total'))</td>
                             <td></td>
+                            <td class="d-print-none"></td>
                         </tr>
                     </x-slot:foot>
                 @endif
