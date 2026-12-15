@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
@@ -88,6 +89,9 @@ class PurchasingPagesTest extends TestCase
 
     public function test_new_order_validates(): void
     {
+        // The expected date is set from today and the database refuses one in the past.
+        Carbon::setTestNow($this->databaseNow());
+
         $this->post('/purchasing/purchase-orders', [])
             ->assertSessionHasErrors(['supplier_id' => 'Choose the supplier.', 'lines' => 'Add at least one product.']);
 
@@ -205,19 +209,5 @@ class PurchasingPagesTest extends TestCase
         $this->from('/purchasing/supplier-returns/3')
             ->post('/purchasing/supplier-returns/3/replaced')
             ->assertSessionHas('error');
-    }
-
-    #[DataProvider('listPages')]
-    public function test_list_preview_states(string $uri): void
-    {
-        $this->get("$uri?preview=empty")->assertOk();
-        $this->get("$uri?preview=error")->assertOk()->assertSee('Try again');
-    }
-
-    public static function listPages(): array
-    {
-        $uris = ['/purchasing/purchase-orders', '/purchasing/deliveries', '/purchasing/supplier-returns'];
-
-        return array_combine($uris, array_map(fn ($uri) => [$uri], $uris));
     }
 }

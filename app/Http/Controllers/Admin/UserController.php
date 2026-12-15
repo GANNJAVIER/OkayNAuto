@@ -19,7 +19,7 @@ use Illuminate\View\View;
  *
  * Write actions validate the form, check the account rules (no changing your
  * own role, always keep one active owner), then save through UserService,
- * which writes the audit trail. The list accepts ?preview=empty|error.
+ * which writes the audit trail.
  * Users are never deleted: their sales and audit trail entries must stay.
  */
 class UserController extends Controller
@@ -29,14 +29,12 @@ class UserController extends Controller
     public function index(Request $request): View
     {
         $filters = $request->only(['q', 'role', 'status']);
-        $preview = $request->query('preview');
         $all = $this->users->users();
         $active = $all->where('status', UserStatus::Active);
 
         return view('admin.users.index', [
-            'users' => Pages::of($preview === 'empty' ? collect() : $this->users->users($filters)),
+            'users' => Pages::of($this->users->users($filters)),
             'filtered' => array_filter($filters) !== [],
-            'loadError' => $preview === 'error',
             'locked' => $all->where('status', UserStatus::Locked),
             'stats' => [
                 'active' => $active->count(),

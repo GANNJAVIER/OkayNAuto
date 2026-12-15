@@ -174,7 +174,7 @@
                     and a corrected copy is printed for {{ $customer->name }}. To fix a wrong payment or sale, correct that record instead.
                 </p>
                 <x-form.textarea name="correction" label="What is wrong and what it should say" rows="3" maxlength="500" required />
-                <x-form.input name="reason" label="Reason" maxlength="255" required placeholder="e.g. Receipt SR-0142 was charged twice" />
+                <x-form.input name="reason" label="Reason" maxlength="255" required />
                 <x-slot:footer>
                     <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
                     <button class="btn btn-primary">Save correction</button>

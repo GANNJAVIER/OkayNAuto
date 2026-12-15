@@ -120,7 +120,7 @@ class SalesSeeder extends Seeder
             ['id' => 160, 'date' => '2026-12-06 11:45', 'customer_id' => null, 'payment_type' => $cash, 'cashier' => 'Paolo Garcia', 'tendered' => 2000.00, 'items' => [$line(9, 2, 765), $line(6, 1, 375)]],
             ['id' => 161, 'date' => '2026-12-06 11:55', 'customer_id' => 2, 'payment_type' => $cash, 'cashier' => 'Paolo Garcia', 'tendered' => 4300.00, 'items' => [$line(5, 1, 4080), $line(10, 1, 210)]],
 
-            // Today (SampleData::TODAY): ₱6,590.00 in 6 sales, as on the dashboard.
+            // 7 Dec 2026 (the "today" the tests run on): ₱6,590.00 in 6 sales.
             ['id' => 162, 'date' => '2026-12-07 09:12', 'customer_id' => null, 'payment_type' => $cash, 'cashier' => 'Maricel Dela Cruz', 'tendered' => 700.00, 'items' => [$line(2, 2, 320)]],
             ['id' => 163, 'date' => '2026-12-07 09:58', 'customer_id' => 3, 'payment_type' => $credit, 'cashier' => 'Maricel Dela Cruz', 'items' => [$line(9, 1, 765)],
                 'discount' => 5.00, 'discount_reason' => 'Rounded down to ₱760', 'discount_approved_by' => 'Store Owner'],

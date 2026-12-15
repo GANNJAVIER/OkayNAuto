@@ -7,6 +7,7 @@ use App\Models\User;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Testing\TestResponse;
 
@@ -39,6 +40,9 @@ abstract class TestCase extends BaseTestCase
         ];
     }
 
+    /** The day the sample records are written around: due dates, overdue days and aging depend on it. */
+    public const TODAY = '2026-12-07';
+
     /** The test-only role that may write test data (granted once per run, in the test database only). */
     public const FIXTURES = 'okn_test_fixtures';
 
@@ -48,8 +52,18 @@ abstract class TestCase extends BaseTestCase
     {
         parent::setUp();
 
+        // The sample records are written around 7 Dec 2026, so the app runs on that
+        // day. The database cannot be pinned: what it stamps uses databaseNow().
+        Carbon::setTestNow(self::TODAY.' 10:00:00');
+
         $this->grantFixtures();
         $this->actingAs($this->user('owner'));
+    }
+
+    /** The database's own clock (the real date): it dates saved rows and checks "not in the past/future". */
+    protected function databaseNow(): Carbon
+    {
+        return Carbon::parse(DB::selectOne("SELECT to_char(now(), 'YYYY-MM-DD HH24:MI:SS') AS at")->at);
     }
 
     /**

@@ -15,14 +15,14 @@
         <x-card title="Supplier profile" class="mb-3">
             <div class="row">
                 <div class="col-md-8">
-                    <x-form.input name="name" label="Supplier name" :value="$supplier?->name" required maxlength="120" placeholder="e.g. Northstar Lubricants Trading" />
+                    <x-form.input name="name" label="Supplier name" :value="$supplier?->name" required maxlength="120" />
                 </div>
                 <div class="col-md-4">
                     <x-form.select name="payment_term" label="Payment terms" :options="\App\Enums\PaymentTerm::options()"
                         :selected="$supplier?->payment_term?->value" placeholder="Select…" required help="Counted from the delivery date." />
                 </div>
                 <div class="col-md-4">
-                    <x-form.input name="phone" label="Phone" type="tel" :value="$supplier?->phone" required placeholder="09175550142" help="Digits only, 7 to 13 (landline or mobile)." data-input="phone" inputmode="tel" maxlength="16" />
+                    <x-form.input name="phone" label="Phone" type="tel" :value="$supplier?->phone" required help="Digits only, 7 to 13 (landline or mobile)." data-input="phone" inputmode="tel" maxlength="16" />
                 </div>
                 <div class="col-md-4">
                     <x-form.input name="email" label="Email" type="email" :value="$supplier?->email" placeholder="Optional" />
@@ -67,7 +67,7 @@
                     <li class="d-flex justify-content-between py-1 border-bottom">
                         <span class="fw-semibold">{{ $term->label() }}</span>
                         <span class="text-secondary">
-                            @php($delivered = \Illuminate\Support\Carbon::parse(\App\Support\SampleData::TODAY))
+                            @php($delivered = today())
                             Delivered {{ $delivered->format('M j') }} → due {{ $delivered->copy()->addDays($term->days())->format('M j') }}
                         </span>
                     </li>

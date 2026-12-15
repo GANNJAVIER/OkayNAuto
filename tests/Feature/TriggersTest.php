@@ -92,12 +92,12 @@ class TriggersTest extends TestCase
     public function test_dates_cannot_be_in_the_future(): void
     {
         $this->assertRefused(DB::connection(), fn () => $this->asFixtures(fn () => DB::table('customer_payments')->insert([
-            'customer_id' => 1, 'paid_on' => now()->addDay()->toDateString(), 'amount' => 100, 'method' => 'cash', 'received_by' => 1,
+            'customer_id' => 1, 'paid_on' => $this->databaseNow()->addDay()->toDateString(), 'amount' => 100, 'method' => 'cash', 'received_by' => 1,
         ])), 'cannot be in the future');
-        $this->assertRefused(DB::connection(), fn () => $this->asFixtures(fn () => DB::table('sales')->where('id', 160)->update(['sold_at' => now()->addHour()])),
+        $this->assertRefused(DB::connection(), fn () => $this->asFixtures(fn () => DB::table('sales')->where('id', 160)->update(['sold_at' => $this->databaseNow()->addHour()])),
             'A sale cannot be dated in the future');
         $this->assertRefused(DB::connection(), fn () => $this->asFixtures(fn () => DB::table('deliveries')->insert([
-            'purchase_order_id' => 45, 'received_at' => now()->addDay(), 'received_by' => 1,
+            'purchase_order_id' => 45, 'received_at' => $this->databaseNow()->addDay(), 'received_by' => 1,
         ])), 'A delivery cannot be received in the future');
     }
 

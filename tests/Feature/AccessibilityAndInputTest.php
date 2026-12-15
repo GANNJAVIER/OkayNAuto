@@ -167,7 +167,7 @@ class AccessibilityAndInputTest extends TestCase
 
     public function test_lists_ignore_filters_that_are_not_plain_text(): void
     {
-        $junk = 'q[]=x&status[]=x&type[]=x&from[]=x&to[]=x&method[]=x&supplier[]=1&category[]=x&user[]=1&module[]=x&event[]=x&month[]=x&page[]=2&preview[]=empty';
+        $junk = 'q[]=x&status[]=x&type[]=x&from[]=x&to[]=x&method[]=x&supplier[]=1&category[]=x&user[]=1&module[]=x&event[]=x&month[]=x&page[]=2';
 
         foreach (self::SCREENS as $uri) {
             $this->withoutVite()->visit($uri.(str_contains($uri, '?') ? '&' : '?').$junk)->assertOk();

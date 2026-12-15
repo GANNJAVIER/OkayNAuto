@@ -6,7 +6,6 @@ use App\Enums\BalanceStatus;
 use App\Enums\PaymentMethod;
 use App\Services\Sales\SaleRecords;
 use App\Support\DocumentNumber;
-use App\Support\SampleData;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -55,7 +54,7 @@ class Ledger
 
     public function today(): Carbon
     {
-        return Carbon::parse(SampleData::TODAY);
+        return today();
     }
 
     /**
@@ -177,9 +176,9 @@ class Ledger
     private function ledger(?string $asOf = null): array
     {
         $today = $asOf ? Carbon::parse($asOf) : $this->today();
-        // Until phase 5 "today" is the sample day (Dec 7) for due dates and aging,
-        // but sales and payments saved since then still count.
-        $cutoff = $asOf ? $today->toDateString() : max($today->toDateString(), today()->toDateString());
+        // Without $asOf, everything saved so far counts: up to the database's date,
+        // which stamps every sale and payment.
+        $cutoff = $asOf ? $today->toDateString() : max($today->toDateString(), DB::selectOne('SELECT current_date::text AS d')->d);
         $key = ($asOf ? 'at ' : 'now ').$cutoff;
         if (isset($this->ledgers[$key])) {
             return $this->ledgers[$key];

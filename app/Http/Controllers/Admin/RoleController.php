@@ -22,12 +22,11 @@ class RoleController extends Controller
 {
     public function __construct(private RoleService $roles) {}
 
-    public function index(Request $request): View
+    public function index(): View
     {
         return view('admin.roles.index', [
             'roles' => $this->roles->roles(),
             'permissions' => $this->roles->permissions(),
-            'loadError' => $request->query('preview') === 'error',
         ]);
     }
 

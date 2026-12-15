@@ -20,9 +20,8 @@ class PayableController extends Controller
     public function index(Request $request): View
     {
         $filters = $request->only(['q', 'status', 'supplier', 'from', 'to']);
-        $preview = $request->query('preview');
 
-        $payables = $preview === 'empty' ? collect() : $this->suppliers->payables($filters);
+        $payables = $this->suppliers->payables($filters);
 
         return view('suppliers.payables.index', [
             'payables' => Pages::of($payables),
@@ -30,7 +29,6 @@ class PayableController extends Controller
             'summary' => $this->suppliers->payableSummary(),
             'supplierOptions' => $this->suppliers->supplierOptions(),
             'filtered' => array_filter($filters) !== [],
-            'loadError' => $preview === 'error',
         ]);
     }
 

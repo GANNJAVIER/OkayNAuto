@@ -236,7 +236,7 @@
                 @csrf
                 <input type="hidden" name="_modal" value="reject-cancel">
                 <p>The sale stays as it is. Tell the cashier why.</p>
-                <x-form.textarea name="reason" id="reject-reason" label="Reason" rows="2" required placeholder="e.g. Process it as a return instead." />
+                <x-form.textarea name="reason" id="reject-reason" label="Reason" rows="2" required />
             </form>
             <x-slot:footer>
                 <button type="button" class="btn btn-light" data-bs-dismiss="modal">Back</button>

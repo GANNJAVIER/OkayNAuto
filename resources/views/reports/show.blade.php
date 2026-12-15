@@ -3,7 +3,6 @@
 @section('title', $info['title'].' report')
 
 @use('App\Support\Format')
-@use('App\Support\SampleData')
 @use('App\Services\Reports\ReportService')
 
 @php
@@ -17,7 +16,7 @@
     $dates = match ($info['period']) {
         'range' => $period->name().', '.$period->dates(),
         'month' => $options['label'],
-        default => 'As of '.Format::date(SampleData::TODAY),
+        default => 'As of '.Format::date(today()->toDateString()),
     };
 @endphp
 

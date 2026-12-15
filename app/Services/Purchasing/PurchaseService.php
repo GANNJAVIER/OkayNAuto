@@ -81,7 +81,7 @@ class PurchaseService
     {
         $orders = $this->allOrders();
         $open = $orders->filter(fn ($o) => $o->status->isOpen());
-        $month = substr(SampleData::TODAY, 0, 7);
+        $month = today()->format('Y-m');
 
         return [
             'open' => $open->count(),
@@ -422,7 +422,7 @@ class PurchaseService
                     default => PurchaseOrderStatus::Ordered,
                 };
 
-                $order->late = $order->status->isOpen() && $order->expected < SampleData::TODAY;
+                $order->late = $order->status->isOpen() && $order->expected < today()->toDateString();
                 $order->history = $this->orderHistory($order);
             })
             ->sortByDesc('id')

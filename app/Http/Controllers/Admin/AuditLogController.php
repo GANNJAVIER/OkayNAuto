@@ -12,7 +12,7 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
  * Read-only audit trail. There are no edit or delete routes on purpose:
- * entries are kept for accountability. The list accepts ?preview=empty|error.
+ * entries are kept for accountability.
  */
 class AuditLogController extends Controller
 {
@@ -23,17 +23,15 @@ class AuditLogController extends Controller
     public function index(Request $request): View
     {
         $filters = $request->only(self::FILTERS);
-        $preview = $request->query('preview');
         $userOptions = $this->logs->userOptions();
 
         return view('admin.audit-logs.index', [
-            'entries' => Pages::of($preview === 'empty' ? collect() : $this->logs->entries($filters)),
+            'entries' => Pages::of($this->logs->entries($filters)),
             'summary' => $this->logs->summary(),
             'userOptions' => $userOptions,
             'modules' => $this->logs->modules(),
             'filtered' => array_filter($filters) !== [],
             'filteredUser' => $userOptions[$filters['user'] ?? ''] ?? null,
-            'loadError' => $preview === 'error',
         ]);
     }
 

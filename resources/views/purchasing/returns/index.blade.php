@@ -9,7 +9,6 @@
 @section('content')
     <x-page-header title="Supplier returns" subtitle="Stocked items sent back to the supplier because a fault was found after delivery."
         :breadcrumbs="['Purchasing' => null, 'Supplier returns' => null]">
-        @include('partials.preview-states')
         @canopen('purchasing.returns.create')
         <a href="{{ route('purchasing.returns.create') }}" class="btn btn-primary"><i class="bi bi-arrow-return-left"></i> Return to supplier</a>
         @endcanopen
@@ -30,53 +29,49 @@
         </div>
     </div>
 
-    @if ($loadError)
-        @include('partials.load-error', ['what' => 'supplier returns'])
-    @else
-        <x-card flush>
-            <div class="px-3 py-2 border-bottom d-print-none">
-                <x-filter-bar placeholder="SRN or DR no., supplier or product…">
-                    <select name="status" class="form-select form-select-sm w-auto" aria-label="Status">
-                        <option value="">Any status</option>
-                        @foreach (SupplierReturnStatus::cases() as $status)
-                            <option value="{{ $status->value }}" @selected(request('status') === $status->value)>{{ $status->label() }}</option>
-                        @endforeach
-                    </select>
+    <x-card flush>
+        <div class="px-3 py-2 border-bottom d-print-none">
+            <x-filter-bar placeholder="SRN or DR no., supplier or product…">
+                <select name="status" class="form-select form-select-sm w-auto" aria-label="Status">
+                    <option value="">Any status</option>
+                    @foreach (SupplierReturnStatus::cases() as $status)
+                        <option value="{{ $status->value }}" @selected(request('status') === $status->value)>{{ $status->label() }}</option>
+                    @endforeach
+                </select>
+                @if ($filtered)
+                    <a href="{{ route('purchasing.returns.index') }}" class="btn btn-sm btn-link">Clear</a>
+                @endif
+            </x-filter-bar>
+        </div>
+        <x-data-table>
+            <x-slot:head>
+                <th>Return</th><th>Supplier</th><th>Items</th><th>Delivery</th><th class="ona-num">Value</th><th>Status</th>
+            </x-slot:head>
+            @forelse ($returns as $return)
+                <tr>
+                    <td class="text-nowrap">
+                        <a href="{{ route('purchasing.returns.show', $return->id) }}" class="fw-semibold">{{ $return->number }}</a>
+                        <div class="small text-secondary">@date($return->date) · {{ $return->returned_by }}</div>
+                    </td>
+                    <td>{{ $return->supplier }}</td>
+                    <td>
+                        @foreach ($return->lines as $line)<div>{{ $line->quantity }} × {{ $line->name }}</div>@endforeach
+                        <div class="small text-secondary">{{ $return->reason }}</div>
+                    </td>
+                    <td><a href="{{ route('purchasing.deliveries.show', $return->delivery_id) }}">{{ $return->delivery_number }}</a></td>
+                    <td class="ona-num">@money($return->value)</td>
+                    <td><x-status-badge :status="$return->status" /></td>
+                </tr>
+            @empty
+                <tr><td colspan="6">
                     @if ($filtered)
-                        <a href="{{ route('purchasing.returns.index') }}" class="btn btn-sm btn-link">Clear</a>
+                        <x-empty-state icon="search" title="No returns match your filters"><a href="{{ route('purchasing.returns.index') }}">Clear the filters</a>.</x-empty-state>
+                    @else
+                        <x-empty-state icon="arrow-return-left" title="No supplier returns">Nothing has been sent back to a supplier.</x-empty-state>
                     @endif
-                </x-filter-bar>
-            </div>
-            <x-data-table>
-                <x-slot:head>
-                    <th>Return</th><th>Supplier</th><th>Items</th><th>Delivery</th><th class="ona-num">Value</th><th>Status</th>
-                </x-slot:head>
-                @forelse ($returns as $return)
-                    <tr>
-                        <td class="text-nowrap">
-                            <a href="{{ route('purchasing.returns.show', $return->id) }}" class="fw-semibold">{{ $return->number }}</a>
-                            <div class="small text-secondary">@date($return->date) · {{ $return->returned_by }}</div>
-                        </td>
-                        <td>{{ $return->supplier }}</td>
-                        <td>
-                            @foreach ($return->lines as $line)<div>{{ $line->quantity }} × {{ $line->name }}</div>@endforeach
-                            <div class="small text-secondary">{{ $return->reason }}</div>
-                        </td>
-                        <td><a href="{{ route('purchasing.deliveries.show', $return->delivery_id) }}">{{ $return->delivery_number }}</a></td>
-                        <td class="ona-num">@money($return->value)</td>
-                        <td><x-status-badge :status="$return->status" /></td>
-                    </tr>
-                @empty
-                    <tr><td colspan="6">
-                        @if ($filtered)
-                            <x-empty-state icon="search" title="No returns match your filters"><a href="{{ route('purchasing.returns.index') }}">Clear the filters</a>.</x-empty-state>
-                        @else
-                            <x-empty-state icon="arrow-return-left" title="No supplier returns">Nothing has been sent back to a supplier.</x-empty-state>
-                        @endif
-                    </td></tr>
-                @endforelse
-            </x-data-table>
-            <x-pagination :items="$returns" noun="return" />
-        </x-card>
-    @endif
+                </td></tr>
+            @endforelse
+        </x-data-table>
+        <x-pagination :items="$returns" noun="return" />
+    </x-card>
 @endsection

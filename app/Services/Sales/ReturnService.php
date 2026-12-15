@@ -66,7 +66,7 @@ class ReturnService
      */
     public function summary(): array
     {
-        $month = substr(SampleData::TODAY, 0, 7);
+        $month = today()->format('Y-m');
         $returns = $this->all()->filter(fn ($r) => str_starts_with($r->date, $month));
 
         return [

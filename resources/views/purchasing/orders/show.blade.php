@@ -193,7 +193,7 @@
                 @else
                     <p>{{ $order->outstanding_qty }} items have not arrived. They will no longer be expected; what was delivered stays as it is.</p>
                 @endif
-                <x-form.textarea name="reason" id="cancel-order-reason" label="Reason" rows="2" required placeholder="e.g. Supplier is out of stock until January." />
+                <x-form.textarea name="reason" id="cancel-order-reason" label="Reason" rows="2" required />
             </form>
             <x-slot:footer>
                 <button type="button" class="btn btn-light" data-bs-dismiss="modal">Keep the order</button>

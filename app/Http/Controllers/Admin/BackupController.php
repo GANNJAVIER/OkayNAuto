@@ -18,32 +18,30 @@ use Symfony\Component\HttpFoundation\BinaryFileResponse;
  *
  * Backups are pg_dump files and restores run pg_restore (BackupService). A
  * restore always asks for the word RESTORE and a reason, and makes a safety
- * copy of the current data first. The page accepts ?preview=empty|error.
+ * copy of the current data first.
  */
 class BackupController extends Controller
 {
     public function __construct(private BackupService $backups) {}
 
-    public function index(Request $request): View
+    public function index(): View
     {
-        $preview = $request->query('preview');
         $all = $this->backups->backups();
         $weekStart = today()->subDays(6)->toDateString();
 
         return view('admin.backups.index', [
-            'backups' => $preview === 'empty' ? collect() : $all,
-            'latest' => $preview === 'empty' ? null : $all->firstWhere('is_latest', true),
-            'recentFailures' => $preview === 'empty' ? collect() : $all
+            'backups' => $all,
+            'latest' => $all->firstWhere('is_latest', true),
+            'recentFailures' => $all
                 ->where('status', BackupStatus::Failed)
                 ->filter(fn ($backup) => substr($backup->created_at, 0, 10) >= $weekStart)
                 ->values(),
             'schedule' => $this->backups->schedule(),
             'storage' => $this->backups->storage(),
-            'restores' => $restores = $preview === 'empty' ? collect() : $this->backups->restores(),
-            'backupPage' => Pages::of($preview === 'empty' ? collect() : $all, 10, 'backups', 'backup-list'),
+            'restores' => $restores = $this->backups->restores(),
+            'backupPage' => Pages::of($all, 10, 'backups', 'backup-list'),
             'restorePage' => Pages::of($restores, 10, 'restores', 'restore-history'),
             'replication' => $this->backups->replication(),
-            'loadError' => $preview === 'error',
         ]);
     }
 

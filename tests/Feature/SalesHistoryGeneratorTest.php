@@ -31,8 +31,8 @@ class SalesHistoryGeneratorTest extends TestCase
 
             $span = $owner->selectOne('SELECT min(sold_at) AS first, max(sold_at) AS last FROM sales WHERE id >= 1000001');
             $this->assertGreaterThanOrEqual('2024-01-01', $span->first);
-            $this->assertLessThanOrEqual(now()->toDateTimeString(), $span->last);
-            $this->assertGreaterThanOrEqual(now()->subMonth()->toDateString(), $span->last, 'it runs up to today');
+            $this->assertLessThanOrEqual($this->databaseNow()->toDateTimeString(), $span->last);
+            $this->assertGreaterThanOrEqual($this->databaseNow()->subMonth()->toDateString(), $span->last, 'it runs up to today');
 
             // Store hours (Mon–Sat 7 AM–3 PM, Sun 7 AM–12 NN), closed on New Year's Day and Christmas, ids follow time.
             $this->assertSame(0, $owner->table('sales')->where('id', '>=', 1000001)

@@ -12,7 +12,7 @@
             <option value="{{ $value }}" @selected($period['month'] === $value)>{{ $label }}</option>
         @endforeach
     </select>
-    <input type="date" name="date" value="{{ $period['date'] }}" max="{{ \App\Support\SampleData::TODAY }}"
+    <input type="date" name="date" value="{{ $period['date'] }}" max="{{ today()->toDateString() }}"
         class="form-control form-control-sm w-auto" aria-label="Date (for as-of statements)">
     <button class="btn btn-sm btn-outline-secondary">Show</button>
 </form>

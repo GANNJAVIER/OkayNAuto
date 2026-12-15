@@ -41,7 +41,7 @@ class SupplierService
 
     public function __construct(private ProductService $products, private PurchaseRecords $purchases, private AuditLogService $audit) {}
 
-    /** Invoices due within this many days of SampleData::TODAY are flagged "due soon". */
+    /** Invoices due within this many days of today are flagged "due soon". */
     public const DUE_SOON_DAYS = 7;
 
     /**
@@ -107,7 +107,7 @@ class SupplierService
     public function payables(array $filters = []): Collection
     {
         $suppliers = collect($this->supplierRows())->keyBy('id');
-        $today = Carbon::parse(SampleData::TODAY);
+        $today = today();
         $invoices = $this->purchases->invoices()->keyBy('delivery_ref');
 
         // Each invoice is a Purchasing delivery; only its payments are kept here.
@@ -172,7 +172,7 @@ class SupplierService
     {
         $payables = $this->payables();
         $open = $payables->where('balance', '>', 0);
-        $month = substr(SampleData::TODAY, 0, 7);
+        $month = today()->format('Y-m');
 
         return [
             'outstanding' => $open->sum('balance'),

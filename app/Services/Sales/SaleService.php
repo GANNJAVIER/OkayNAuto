@@ -86,7 +86,7 @@ class SaleService
      */
     public function summary(): array
     {
-        $types = collect(DB::select('SELECT * FROM sales_by_payment_type(?::date, ?::date)', [SampleData::TODAY, SampleData::TODAY]))
+        $types = collect(DB::select('SELECT * FROM sales_by_payment_type(?::date, ?::date)', [today()->toDateString(), today()->toDateString()]))
             ->keyBy('payment_type');
         $waiting = DB::selectOne('SELECT * FROM pending_and_cancellations()');
         $amount = fn (PaymentType $type) => round((float) ($types[$type->value]->amount ?? 0), 2);
@@ -107,7 +107,7 @@ class SaleService
      */
     public function today(): Collection
     {
-        return $this->list(['from' => SampleData::TODAY, 'to' => SampleData::TODAY])
+        return $this->list(['from' => today()->toDateString(), 'to' => today()->toDateString()])
             ->where('status', '!==', SaleStatus::Cancelled)
             ->values();
     }
@@ -567,6 +567,6 @@ class SaleService
      */
     public static function daysSince(object $sale): int
     {
-        return (int) Carbon::parse(substr($sale->date, 0, 10))->diffInDays(Carbon::parse(SampleData::TODAY));
+        return (int) Carbon::parse(substr($sale->date, 0, 10))->diffInDays(today());
     }
 }

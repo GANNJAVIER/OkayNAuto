@@ -34,9 +34,6 @@ class SalesPagesTest extends TestCase
 
         $this->withoutVite()->get('/sales?q=nothing-matches')
             ->assertOk()->assertSee('No sales match your filters');
-
-        $this->withoutVite()->get('/sales?preview=empty')->assertOk()->assertSee('No sales yet');
-        $this->withoutVite()->get('/sales?preview=error')->assertOk()->assertSee("We couldn't load the sales", false);
     }
 
     public function test_new_sale_screen_renders(): void

@@ -92,7 +92,7 @@
             <x-form.input name="amount" type="number" label="Amount received" :value="$payment->amount" min="0.01" step="0.01" required :prepend="config('okaynauto.currency.symbol')" />
             <x-form.select name="method" label="Paid by" :options="collect(\App\Enums\PaymentMethod::cases())->mapWithKeys(fn ($m) => [$m->value => $m->label()])->all()" :selected="$payment->method->value" required />
             <x-form.input name="reference_no" label="Check number" :value="$payment->reference_no" maxlength="40" help="Required for a check. Not used for cash." data-check-number />
-            <x-form.input name="reason" modal="correct-payment" label="Reason for the correction" maxlength="255" required placeholder="e.g. Amount typed wrong: the check is for ₱5,000" />
+            <x-form.input name="reason" modal="correct-payment" label="Reason for the correction" maxlength="255" required />
             @if ($currentUser->needsApproval('billing_payment_correct'))
                 <div class="form-check">
                     @php($approvalError = old('_modal') === 'correct-payment' ? $errors->first('owner_approved') : null)
@@ -116,7 +116,7 @@
                 The @money($payment->amount) payment stays in the history marked as voided, and the receipts it paid become unpaid again.
                 Use this for a payment recorded by mistake.
             </p>
-            <x-form.input name="reason" id="void-reason" modal="void-payment" label="Reason for voiding" maxlength="255" required placeholder="e.g. Recorded twice" />
+            <x-form.input name="reason" id="void-reason" modal="void-payment" label="Reason for voiding" maxlength="255" required />
             @if ($currentUser->needsApproval('billing_payment_correct'))
                 <div class="form-check">
                     @php($approvalError = old('_modal') === 'void-payment' ? $errors->first('owner_approved') : null)

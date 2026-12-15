@@ -26,8 +26,7 @@ class DeliveryController extends Controller
     public function index(Request $request, SupplierService $suppliers): View
     {
         $filters = $request->only(['q', 'supplier', 'from', 'to', 'rejects']);
-        $preview = $request->query('preview');
-        $deliveries = $preview === 'empty' ? collect() : $this->purchasing->deliveries($filters);
+        $deliveries = $this->purchasing->deliveries($filters);
 
         return view('purchasing.deliveries.index', [
             'deliveries' => $deliveries, // the totals row and stat card count every delivery
@@ -35,7 +34,6 @@ class DeliveryController extends Controller
             'summary' => $this->purchasing->orderSummary(),
             'suppliers' => $suppliers->supplierOptions(),
             'filtered' => array_filter($filters) !== [],
-            'loadError' => $preview === 'error',
         ]);
     }
 

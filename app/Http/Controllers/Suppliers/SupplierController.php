@@ -18,8 +18,7 @@ use Illuminate\View\View;
 /**
  * Supplier profiles and agents.
  *
- * Saved in PostgreSQL (backend phase 1), each change in the audit trail.
- * List pages accept ?preview=empty|error to show those states.
+ * Saved in PostgreSQL, each change in the audit trail.
  */
 class SupplierController extends Controller
 {
@@ -32,16 +31,14 @@ class SupplierController extends Controller
     public function index(Request $request): View
     {
         $filters = $request->only(['q', 'term', 'status']);
-        $preview = $request->query('preview');
         $all = $this->suppliers->suppliers();
         $counts = $this->costs->productCounts();
-        $rows = $preview === 'empty' ? collect() : $this->suppliers->suppliers($filters);
+        $rows = $this->suppliers->suppliers($filters);
         $rows->each(fn ($s) => $s->products_count = $counts[$s->id] ?? 0);
 
         return view('suppliers.index', [
             'suppliers' => Pages::of($rows),
             'filtered' => array_filter($filters) !== [],
-            'loadError' => $preview === 'error',
             'stats' => [
                 'active' => $all->where('status', SupplierStatus::Active)->count(),
                 'inactive' => $all->where('status', SupplierStatus::Inactive)->count(),

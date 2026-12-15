@@ -81,7 +81,7 @@
         <form id="add-category-form" method="POST" action="{{ route('inventory.categories.store') }}">
             @csrf
             <input type="hidden" name="_modal" value="add-category">
-            <x-form.input name="name" label="Category name" required maxlength="60" placeholder="For example: Clutch Kits" />
+            <x-form.input name="name" label="Category name" required maxlength="60" />
         </form>
         <x-slot:footer>
             <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>

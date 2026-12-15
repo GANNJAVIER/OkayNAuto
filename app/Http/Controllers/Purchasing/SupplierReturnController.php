@@ -24,13 +24,11 @@ class SupplierReturnController extends Controller
     public function index(Request $request): View
     {
         $filters = $request->only(['q', 'status']);
-        $preview = $request->query('preview');
 
         return view('purchasing.returns.index', [
-            'returns' => Pages::of($preview === 'empty' ? collect() : $this->returns->list($filters)),
+            'returns' => Pages::of($this->returns->list($filters)),
             'summary' => $this->returns->summary(),
             'filtered' => array_filter($filters) !== [],
-            'loadError' => $preview === 'error',
         ]);
     }
 

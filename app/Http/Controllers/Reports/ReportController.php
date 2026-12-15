@@ -7,7 +7,6 @@ use App\Services\Reports\Report;
 use App\Services\Reports\ReportService;
 use App\Support\Csv;
 use App\Support\Period;
-use App\Support\SampleData;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -59,7 +58,7 @@ class ReportController extends Controller
         $dates = match (ReportService::CATEGORIES[$category]['period']) {
             'range' => '-'.$period->from.'-to-'.$period->to,
             'month' => '-'.$page['options']['month'],
-            default => '-as-of-'.SampleData::TODAY,
+            default => '-as-of-'.today()->toDateString(),
         };
 
         return Csv::download("{$category}-{$report->key}{$dates}", $report->headings(), $report->csvRows(), dated: false);

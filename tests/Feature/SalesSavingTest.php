@@ -360,7 +360,7 @@ class SalesSavingTest extends TestCase
         $customer = DB::table('customers')->where('name', 'Dela Paz Motors')->first();
         $this->assertSame(1, (int) $customer->approved_by);
         $this->assertSame(1, (int) $customer->added_by);
-        $this->assertSame(today()->toDateString(), (string) $customer->approved_on);
+        $this->assertSame($this->databaseNow()->toDateString(), (string) $customer->approved_on);
         $this->assertStringNotContainsString('Owner approval confirmed by', $this->audit('Added trusted customer', 'Dela Paz Motors')->description);
         $this->get("/billing/customers/{$customer->id}")->assertOk()->assertSee('by Store Owner');
 

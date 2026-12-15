@@ -10,7 +10,7 @@
         <form method="GET" class="row g-2 align-items-end">
             <div class="col-sm-6 col-lg-4">
                 <label for="delivery" class="form-label">Delivery number</label>
-                <input type="search" id="delivery" name="delivery" value="{{ $search }}" class="form-control" placeholder="e.g. DR-0029" required autofocus>
+                <input type="search" id="delivery" name="delivery" value="{{ $search }}" class="form-control" placeholder="DR-0000" required autofocus>
             </div>
             <div class="col-auto"><button class="btn btn-outline-primary">Find delivery</button></div>
         </form>
@@ -62,7 +62,7 @@
                 </div>
                 <div class="col-lg-4">
                     <x-card title="Return" class="mb-3">
-                        <x-form.textarea name="reason" label="What is wrong" rows="2" required placeholder="e.g. Wrong size delivered" />
+                        <x-form.textarea name="reason" label="What is wrong" rows="2" required />
                         <label class="form-label">The supplier will<span class="text-danger">*</span></label>
                         @foreach (['replacement' => 'Replace the items (they come back into stock when they arrive)', 'credit' => 'Credit them against invoice '.$delivery->invoice] as $value => $label)
                             <div class="form-check">

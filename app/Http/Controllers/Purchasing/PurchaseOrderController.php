@@ -27,14 +27,12 @@ class PurchaseOrderController extends Controller
     public function index(Request $request, SupplierService $suppliers): View
     {
         $filters = $request->only(['q', 'status', 'supplier']);
-        $preview = $request->query('preview');
 
         return view('purchasing.orders.index', [
-            'orders' => Pages::of($preview === 'empty' ? collect() : $this->purchasing->orders($filters)),
+            'orders' => Pages::of($this->purchasing->orders($filters)),
             'summary' => $this->purchasing->orderSummary(),
             'suppliers' => $suppliers->supplierOptions(),
             'filtered' => array_filter($filters) !== [],
-            'loadError' => $preview === 'error',
         ]);
     }
 

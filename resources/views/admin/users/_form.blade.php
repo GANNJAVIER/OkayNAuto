@@ -13,15 +13,15 @@
         <x-card title="Account" class="mb-3">
             <div class="row">
                 <div class="col-md-7">
-                    <x-form.input name="name" label="Full name" :value="$user?->name" required maxlength="80" placeholder="e.g. Maricel Dela Cruz" data-user-name />
+                    <x-form.input name="name" label="Full name" :value="$user?->name" required maxlength="80" data-user-name />
                 </div>
                 <div class="col-md-5">
                     <x-form.input name="username" label="Username" :value="$user?->username" required maxlength="30" prepend="@"
-                        autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="maricel"
+                        autocomplete="off" autocapitalize="none" spellcheck="false"
                         help="Used to sign in. Lowercase letters, numbers, dot or underscore." data-user-username />
                 </div>
                 <div class="col-md-6">
-                    <x-form.input name="phone" label="Mobile number" type="tel" :value="$user?->phone" placeholder="09175550142" help="Optional. Digits only." data-input="phone" inputmode="tel" maxlength="16" />
+                    <x-form.input name="phone" label="Mobile number" type="tel" :value="$user?->phone" help="Optional. Digits only." data-input="phone" inputmode="tel" maxlength="16" />
                 </div>
                 <div class="col-md-6">
                     <x-form.input name="email" label="Email" type="email" :value="$user?->email" placeholder="Optional" />

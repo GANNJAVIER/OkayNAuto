@@ -37,7 +37,7 @@
                 <x-form.input name="method_label" id="payment-method" label="Payment method" value="Check" readonly disabled />
             </div>
             <div class="col-sm-6">
-                <x-form.input name="reference" id="payment-reference" label="Check no." placeholder="e.g. MBTC 0045900" required maxlength="40" data-payment-reference />
+                <x-form.input name="reference" id="payment-reference" label="Check no." required maxlength="40" data-payment-reference />
             </div>
         </div>
         <x-form.textarea name="note" id="payment-note" label="Note" rows="2" placeholder="Optional" />

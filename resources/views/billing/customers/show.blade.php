@@ -150,7 +150,7 @@
                 <x-form.input name="amount" type="number" label="Amount to refund" :value="$customer->advance" min="0.01" :max="$customer->advance" step="0.01" required :prepend="config('okaynauto.currency.symbol')" />
                 <x-form.select name="method" label="Refunded by" :options="collect(\App\Enums\PaymentMethod::cases())->mapWithKeys(fn ($m) => [$m->value => $m->label()])->all()" selected="cash" required />
                 <x-form.input name="reference_no" label="Check number" maxlength="40" help="Required for a check. Not used for cash." data-check-number />
-                <x-form.input name="reason" label="Reason" maxlength="255" required placeholder="e.g. Customer asked for the overpayment back" />                @if ($currentUser->needsApproval('billing_payment_correct'))
+                <x-form.input name="reason" label="Reason" maxlength="255" required />                @if ($currentUser->needsApproval('billing_payment_correct'))
                     <div class="form-check">
                         <input class="form-check-input @error('owner_approved') is-invalid @enderror" type="checkbox" id="refund-owner-approved" name="owner_approved" value="1" @checked(old('owner_approved'))>
                         <label class="form-check-label" for="refund-owner-approved">The owner approved this</label>

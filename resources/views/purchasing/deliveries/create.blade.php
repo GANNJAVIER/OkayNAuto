@@ -121,7 +121,7 @@
                         <x-form.input name="invoice_total" type="number" label="Invoice total" required min="0" step="0.01" help="As printed, for everything the agent delivered. Rejected items go back with the agent and are taken off what is payable."
                             :prepend="config('okaynauto.currency.symbol')" data-receive-invoice />
                         <div class="small mb-3" data-receive-difference></div>
-                        <x-form.input name="adjustment_note" label="Reason for any difference" maxlength="120" placeholder="e.g. Delivery charge, discount" />
+                        <x-form.input name="adjustment_note" label="Reason for any difference" maxlength="120" />
                         <x-form.textarea name="notes" label="Notes" rows="2" maxlength="500" />
                     </x-card>
                     <div class="d-grid gap-2">

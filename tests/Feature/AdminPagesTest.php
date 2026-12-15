@@ -55,8 +55,6 @@ class AdminPagesTest extends TestCase
             ->assertSeeInOrder(['Permission matrix', 'Sales', 'Give discounts', 'Owner approval', 'Administration'])
             ->assertSee('Maricel Dela Cruz')
             ->assertSee('(+1 inactive)');
-
-        $this->get('/admin/roles?preview=error')->assertSee("couldn't load the roles and permissions", false);
     }
 
     public function test_role_edit_form(): void
@@ -136,8 +134,6 @@ class AdminPagesTest extends TestCase
         $this->get('/admin/audit-logs?module=Backups&from=2026-12-01&to=2026-12-03')
             ->assertSee('backup-20261203-1900.dump')->assertDontSee('backup-20261206-1900.dump');
         $this->get('/admin/audit-logs?q=nothing-matches')->assertSee('No entries match your filters');
-        $this->get('/admin/audit-logs?preview=empty')->assertSee('No audit entries yet');
-        $this->get('/admin/audit-logs?preview=error')->assertSee("couldn't load the audit trail", false);
     }
 
     public function test_audit_entry_page(): void
@@ -196,9 +192,6 @@ class AdminPagesTest extends TestCase
             ->assertSee('Safety copy')
             ->assertSee('data-confirm-phrase="RESTORE"', false)
             ->assertSeeInOrder(['Restore history', 'Undo a price import with wrong costs.']);
-
-        $this->get('/admin/backups?preview=empty')->assertSee('No backups yet')->assertSee('no good backup');
-        $this->get('/admin/backups?preview=error')->assertSee("couldn't load the backups", false);
     }
 
     public function test_back_up_now_and_schedule(): void

@@ -16,7 +16,7 @@
         <form method="GET" class="row g-2 align-items-end">
             <div class="col-sm-6 col-lg-4">
                 <label for="receipt" class="form-label">Receipt number<span class="text-danger">*</span></label>
-                <input type="search" id="receipt" name="receipt" value="{{ $receipt }}" class="form-control" placeholder="e.g. SR-0159" autofocus required>
+                <input type="search" id="receipt" name="receipt" value="{{ $receipt }}" class="form-control" placeholder="SR-0000" autofocus required>
             </div>
             <div class="col-auto">
                 <button class="btn btn-outline-primary"><i class="bi bi-search"></i> Find receipt</button>
@@ -135,7 +135,7 @@
             <div class="row g-3">
                 <div class="col-lg-7">
                     <x-card>
-                        <x-form.textarea name="reason" label="Reason for the return" rows="2" required placeholder="e.g. Wrong model for the customer's car" />
+                        <x-form.textarea name="reason" label="Reason for the return" rows="2" required />
                         <div class="small text-secondary">Refunds use the price on the receipt, not today's price. Exchanges hand over the same item from stock.</div>
                     </x-card>
                 </div>

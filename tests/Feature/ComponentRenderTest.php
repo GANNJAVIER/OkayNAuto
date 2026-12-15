@@ -219,6 +219,6 @@ class ComponentRenderTest extends TestCase
         }
 
         // An empty list shows its empty state and no page footer.
-        $this->withoutVite()->get('/sales?preview=empty')->assertOk()->assertDontSee('Showing ');
+        $this->withoutVite()->get('/sales?q=nothing-matches')->assertOk()->assertDontSee('Showing ');
     }
 }

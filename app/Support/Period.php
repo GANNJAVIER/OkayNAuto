@@ -48,7 +48,7 @@ final class Period
 
     public static function preset(string $key): self
     {
-        $today = Carbon::parse(SampleData::TODAY);
+        $today = today();
 
         return match ($key) {
             'week' => new self('week', $today->copy()->startOfWeek(Carbon::MONDAY)->toDateString(), $today->toDateString()),

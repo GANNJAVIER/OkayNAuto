@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Enums\AuditEvent;
 use App\Services\Suppliers\SupplierCostService;
 use Illuminate\Database\QueryException;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Testing\TestResponse;
 use Tests\TestCase;
@@ -57,6 +58,9 @@ class PurchasingSavingTest extends TestCase
 
     public function test_new_order_saves_with_audit_and_shows_everywhere(): void
     {
+        // The expected date is set from today and the database refuses one in the past.
+        Carbon::setTestNow($this->databaseNow());
+
         $this->post('/purchasing/purchase-orders', [
             'supplier_id' => 3, 'expected' => today()->addDays(2)->toDateString(), 'notes' => 'Call before delivering.',
             'lines' => [['product_id' => 1, 'quantity' => 12, 'unit_cost' => 230], ['product_id' => 6, 'quantity' => 5, 'unit_cost' => 280]],

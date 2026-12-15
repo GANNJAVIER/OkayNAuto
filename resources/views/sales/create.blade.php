@@ -163,7 +163,7 @@
                                     <x-form.input name="discount" label="Amount" type="number" min="0" step="0.01" :prepend="config('okaynauto.currency.symbol')" data-pos-discount />
                                 </div>
                                 <div class="col-sm-7">
-                                    <x-form.input name="discount_reason" label="Reason" maxlength="120" placeholder="e.g. Fleet order" data-pos-discount-reason />
+                                    <x-form.input name="discount_reason" label="Reason" maxlength="120" data-pos-discount-reason />
                                 </div>
                             </div>
                             <div class="form-text mt-n2">{{ $currentUser->needsApproval('sales_discount') ? 'A discount needs the owner\'s approval.' : 'Give the reason.' }} It is kept in the audit trail.</div>

@@ -52,12 +52,6 @@ class UserPagesTest extends TestCase
         $this->get('/admin/users?q=nobody')->assertSee('No users match your filters');
     }
 
-    public function test_user_list_has_empty_and_error_states(): void
-    {
-        $this->get('/admin/users?preview=empty')->assertOk()->assertSee('No user accounts yet');
-        $this->get('/admin/users?preview=error')->assertOk()->assertSee("couldn't load the users", false)->assertSee('Try again');
-    }
-
     public function test_user_details_page(): void
     {
         $this->get('/admin/users/2')

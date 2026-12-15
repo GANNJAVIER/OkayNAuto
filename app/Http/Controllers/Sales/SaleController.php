@@ -8,7 +8,6 @@ use App\Http\Controllers\Controller;
 use App\Services\Sales\ReturnService;
 use App\Services\Sales\SaleService;
 use App\Support\Format;
-use App\Support\Pages;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -26,19 +25,14 @@ class SaleController extends Controller
     public function index(Request $request): View
     {
         $filters = $request->only(['q', 'type', 'status', 'from', 'to']);
-        $preview = $request->query('preview');
-
         // One page of sales, and the totals row of every page, from the database.
-        [$sales, $totals] = $preview === 'empty'
-            ? [Pages::of(collect()), (object) ['counted' => 0, 'items' => 0, 'total' => 0.0]]
-            : $this->sales->page($filters, (int) config('okaynauto.per_page'));
+        [$sales, $totals] = $this->sales->page($filters, (int) config('okaynauto.per_page'));
 
         return view('sales.index', [
             'sales' => $sales,
             'totals' => $totals,
             'summary' => $this->sales->summary(),
             'filtered' => array_filter($filters) !== [],
-            'loadError' => $preview === 'error',
         ]);
     }
 

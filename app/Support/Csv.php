@@ -28,7 +28,7 @@ class Csv
      */
     public static function download(string $name, array $headings, iterable $rows, bool $dated = true): StreamedResponse
     {
-        $filename = $name.($dated ? '-'.SampleData::TODAY : '').'.csv';
+        $filename = $name.($dated ? '-'.today()->toDateString() : '').'.csv';
 
         return response()->streamDownload(function () use ($headings, $rows) {
             echo "\u{FEFF}".self::line($headings);

@@ -3,7 +3,6 @@
 namespace Tests\Feature;
 
 use Illuminate\Support\Facades\DB;
-use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 /**
@@ -43,24 +42,6 @@ class SupplierPagesTest extends TestCase
 
         $this->get('/suppliers?q=nobody')
             ->assertSee('No suppliers match your filters');
-    }
-
-    /**
-     * @return array<string, array{0: string, 1: string, 2: string}>
-     */
-    public static function listStates(): array
-    {
-        return [
-            'suppliers' => ['/suppliers', 'No suppliers yet', "couldn't load the suppliers"],
-            'payables' => ['/suppliers/payables', 'No supplier invoices', "couldn't load the supplier invoices"],
-        ];
-    }
-
-    #[DataProvider('listStates')]
-    public function test_list_pages_have_empty_and_error_states(string $uri, string $empty, string $error): void
-    {
-        $this->get("$uri?preview=empty")->assertOk()->assertSee($empty);
-        $this->get("$uri?preview=error")->assertOk()->assertSee($error, false)->assertSee('Try again');
     }
 
     public function test_supplier_details_page(): void

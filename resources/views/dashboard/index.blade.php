@@ -4,7 +4,7 @@
 @section('title', 'Dashboard')
 
 @section('content')
-    <x-page-header title="Dashboard" :subtitle="'Overview for '.\Illuminate\Support\Carbon::parse(\App\Support\SampleData::TODAY)->format('l, F j, Y')">
+    <x-page-header title="Dashboard" :subtitle="'Overview for '.today()->format('l, F j, Y')">
         <x-period-picker :period="$period" />
     </x-page-header>
 
