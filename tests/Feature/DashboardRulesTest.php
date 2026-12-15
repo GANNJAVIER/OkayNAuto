@@ -13,6 +13,7 @@ use App\Services\Sales\ReturnService;
 use App\Services\Sales\SaleService;
 use App\Services\Suppliers\SupplierService;
 use App\Support\Period;
+use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 /**
@@ -87,18 +88,32 @@ class DashboardRulesTest extends TestCase
 
     public function test_low_stock_level_and_return_period_have_one_source(): void
     {
-        // The owner saves the level in Settings; every request then uses it (ApplySettings).
+        // The owner saves the default for new products in Settings; every request then uses it (ApplySettings).
         app(SettingService::class)->save('inventory', ['low_stock_default' => 10]);
         config(['okaynauto.return_days' => 14]);
         $this->get('/dashboard')->assertOk();
         $this->assertSame(10, config('okaynauto.low_stock_level'));
+        $this->get('/inventory/products/create')->assertOk()->assertSee('name="low_stock_level"', false)->assertSee('value="10"', false);
+
+        // FR-INV-10: each product is judged by its own level. Product 1 sits exactly
+        // at its level (low); every other product's level is 0 (low only when out).
+        $stock = (int) DB::table('products')->where('id', 1)->value('stock');
+        $this->asFixtures(function () use ($stock) {
+            DB::table('products')->update(['low_stock_level' => 0]);
+            DB::table('products')->where('id', 1)->update(['low_stock_level' => $stock]);
+        });
+        $this->app->forgetScopedInstances();
 
         $products = app(ProductService::class)->list();
-        $low = $products->filter(fn ($p) => $p->stock <= 10);
+        $low = $products->filter(fn ($p) => $p->id === 1 || $p->stock <= 0);
+        $this->assertContains(1, $low->pluck('id')->all());
 
-        // Dashboard, product badges and Settings all follow it.
+        // Dashboard, product badges and the reorder shortcut all follow it.
         $this->assertEqualsCanonicalizing($low->pluck('name')->all(), $this->overview()['low_stock']->pluck('name')->all());
-        $low->each(fn ($p) => $this->assertNotSame(StockStatus::InStock, StockStatus::for($p->stock)));
+        $products->each(fn ($p) => $this->assertSame($low->contains('id', $p->id), $p->status !== StockStatus::InStock, $p->name));
+        $this->assertSame(StockStatus::Low, StockStatus::for(5, 5));
+        $this->assertSame(StockStatus::InStock, StockStatus::for(6, 5));
+        $this->assertSame(StockStatus::Out, StockStatus::for(0, 5));
 
         $settings = app(SettingService::class)->sections();
         $this->assertSame(10, $settings['inventory']->values->low_stock_default);

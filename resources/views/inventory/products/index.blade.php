@@ -20,7 +20,7 @@
         </div>
         @endcan
         <div class="col-sm-6 col-xl-3">
-            <x-stat-card label="Low stock" :value="$summary['low']" icon="exclamation-triangle" variant="warning" :hint="config('okaynauto.low_stock_level').' or fewer on hand'" />
+            <x-stat-card label="Low stock" :value="$summary['low']" icon="exclamation-triangle" variant="warning" hint="At or below each product's low-stock level" />
         </div>
         <div class="col-sm-6 col-xl-3">
             <x-stat-card label="Out of stock" :value="$summary['out']" icon="x-octagon" variant="danger" hint="Nothing on hand" />

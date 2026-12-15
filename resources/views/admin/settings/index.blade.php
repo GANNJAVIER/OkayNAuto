@@ -125,7 +125,7 @@
                                     @case('inventory')
                                         <div class="row">
                                             <div class="col-md-6">
-                                                <x-form.input name="low_stock_default" label="Default low-stock level" type="number" min="0" max="1000" :value="$v->low_stock_default" required help="Used for new products; each product can have its own." />
+                                                <x-form.input name="low_stock_default" label="Default low-stock level" type="number" min="0" max="1000" :value="$v->low_stock_default" required help="New products start at this level; set each product's own level on its product form." />
                                             </div>
                                             <div class="col-md-6">
                                                 <x-form.input name="count_reminder_days" label="Remind to do a physical count every" type="number" min="7" max="365" :value="$v->count_reminder_days" required help="Days." />
@@ -151,6 +151,9 @@
                                             </div>
                                             <div class="col-md-6">
                                                 <x-form.input name="password_expiry_days" label="Ask for a new password every" type="number" min="0" max="365" :value="$v->password_expiry_days" required help="Days. 0 = never." />
+                                            </div>
+                                            <div class="col-md-6">
+                                                <x-form.input name="backup_reminder_days" label="Remind me to back up after" type="number" min="1" max="90" :value="$v->backup_reminder_days" required help="Days without a successful backup. Shown on the dashboard." />
                                             </div>
                                         </div>
                                         @break

@@ -11,10 +11,16 @@ use Illuminate\Support\Facades\Route;
 // credit-hold exceptions have their own permissions.
 Route::prefix('billing')->name('billing.')->group(function () {
     Route::middleware('can:billing_payments')->group(function () {
-        Route::resource('customers', CustomerController::class)->except(['destroy']);
+        Route::resource('customers', CustomerController::class)->only(['create', 'store', 'edit', 'update']);
         Route::get('/statements', [StatementController::class, 'index'])->name('statements.index');
         Route::get('/statements/{customer}', [StatementController::class, 'show'])->name('statements.show');
-        Route::resource('payments', PaymentController::class)->only(['index', 'create', 'store', 'show']);
+        Route::resource('payments', PaymentController::class)->only(['create', 'store']);
+    });
+    // Read by whoever records payments and by whoever corrects them (billing_view),
+    // e.g. a cashier correcting a payment taken at the counter.
+    Route::middleware('can:billing_view')->group(function () {
+        Route::resource('customers', CustomerController::class)->only(['index', 'show']);
+        Route::resource('payments', PaymentController::class)->only(['index', 'show']);
     });
 
     // Owner only: credit for a customer on hold.

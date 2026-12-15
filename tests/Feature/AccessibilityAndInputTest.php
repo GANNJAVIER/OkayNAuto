@@ -183,7 +183,7 @@ class AccessibilityAndInputTest extends TestCase
 
     public function test_forms_answer_lists_with_a_message(): void
     {
-        $product = ['name' => 'Oil Filter', 'sku' => 'FLT-OIL-01', 'category' => 'Oil Filters', 'unit' => 'piece', 'cost' => 180, 'markup' => 30];
+        $product = ['name' => 'Oil Filter', 'sku' => 'FLT-OIL-01', 'category' => 'Oil Filters', 'unit' => 'piece', 'cost' => 180, 'markup' => 30, 'low_stock_level' => 5];
 
         $this->put('/inventory/products/3', ['sku' => ['x']] + $product)->assertSessionHasErrors('sku');
         $this->put('/inventory/products/3', ['unit' => ['x'], 'conversions' => [['unit' => 'box', 'quantity' => 10]]] + $product)

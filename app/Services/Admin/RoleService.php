@@ -44,7 +44,9 @@ class RoleService
         $rows = [
             ['sales_record', 'Sales', 'Record sales and print receipts', false, $yes, $no],
             ['sales_discount', 'Sales', 'Give discounts', false, $approval, $no],
-            ['sales_returns', 'Sales', 'Process returns and exchanges', false, $approval, $no],
+            // Returns within the return period (Settings) need no approval; a later
+            // return always needs the owner's (ReturnService::create()).
+            ['sales_returns', 'Sales', 'Process returns and exchanges', false, $yes, $no],
             ['sales_void', 'Sales', 'Cancel a completed sale', false, $approval, $no],
             ['inventory_view', 'Inventory', 'View products, selling prices and stock', false, $yes, $yes],
             ['inventory_costs', 'Inventory', 'View costs and profit', true, $no, $no],
@@ -54,9 +56,11 @@ class RoleService
             ['purchasing_orders', 'Purchasing & Suppliers', 'Create and cancel purchase orders', false, $no, $no],
             ['purchasing_manage', 'Purchasing & Suppliers', 'Suppliers, supplier prices and supplier payments', false, $no, $yes],
             ['billing_payments', 'Billing', 'Record customer payments, prepare SOAs', false, $no, $yes],
-            // Payment corrections: owner or senior staff (client interview); the owner
-            // decides who counts as senior by setting this level.
-            ['billing_payment_correct', 'Billing', 'Correct or void a customer payment, refund an advance', false, $no, $approval],
+            // Payment corrections need no approval (client decision, Dec 2026): the
+            // cashier and inventory/billing staff correct customer payments; supplier
+            // payments are corrected under purchasing_manage. Only sale cancellations
+            // (and discounts) wait for the owner.
+            ['billing_payment_correct', 'Billing', 'Correct or void a customer payment, refund an advance', false, $yes, $yes],
             // BR-14: only the owner may correct an issued Statement of Account.
             ['billing_correct', 'Billing', 'Correct an issued SOA', true, $no, $no],
             ['billing_credit_hold', 'Billing', 'Allow credit sales for customers on hold', true, $no, $no],

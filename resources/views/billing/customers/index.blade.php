@@ -5,8 +5,8 @@
 @section('content')
     <x-page-header title="Customers" subtitle="Trusted customers who can buy on credit, and what they owe"
         :breadcrumbs="['Customers & Billing' => null, 'Customers' => null]">
-        <a href="{{ route('billing.payments.create') }}" class="btn btn-outline-secondary"><i class="bi bi-cash-coin"></i> Receive payment</a>
-        <a href="{{ route('billing.customers.create') }}" class="btn btn-primary"><i class="bi bi-plus-lg"></i> Add customer</a>
+        @canopen('billing.payments.create')<a href="{{ route('billing.payments.create') }}" class="btn btn-outline-secondary"><i class="bi bi-cash-coin"></i> Receive payment</a>@endcanopen
+        @canopen('billing.customers.create')<a href="{{ route('billing.customers.create') }}" class="btn btn-primary"><i class="bi bi-plus-lg"></i> Add customer</a>@endcanopen
     </x-page-header>
 
     <div class="row g-3 mb-4">

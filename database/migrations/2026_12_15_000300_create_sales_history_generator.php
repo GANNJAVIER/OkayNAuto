@@ -13,7 +13,8 @@ use Illuminate\Support\Facades\DB;
  * ledger (since p_ledger_from). Everything refers to existing rows: the five
  * trusted customers, the cashiers and owner, the ten products.
  *
- * Realistic shape: open 8 AM to 6 PM, busiest at midday; Saturdays busy,
+ * Realistic shape: only during store hours (Monday to Saturday 7 AM to 3 PM,
+ * Sunday 7 AM to 12 NN), busiest at midday; Saturdays busy,
  * Sundays half; closed on New Year's Day and Christmas; December and the rainy
  * season busier; about 15% growth over the period. Costs and prices were up
  * to 12% lower at the start (price = cost + markup, rounded to ₱5, the app's
@@ -78,7 +79,8 @@ return new class extends Migration
                        * (1 + 0.15 * (d::date - p_from) / v_span)
                        -- Today only counts the hours already open.
                        * CASE WHEN d::date = v_until::date
-                              THEN least(1, greatest(0, extract(epoch FROM v_until - (d::date + time '08:00')) / 36000))
+                              THEN least(1, greatest(0, extract(epoch FROM v_until - (d::date + time '07:00'))
+                                                             / CASE extract(isodow FROM d) WHEN 7 THEN 18000 ELSE 28800 END))
                               ELSE 1 END AS weight
                 FROM generate_series(p_from, v_until::date, interval '1 day') AS d;
 
@@ -99,13 +101,15 @@ return new class extends Migration
                        v_cashiers[1 + floor(r_cashier * array_length(v_cashiers, 1))::integer] AS cashier,
                        (ts::date - p_from)::numeric / v_span AS age
                 FROM (
-                    SELECT c.day + make_interval(secs => (8 * 3600 + least(open_secs, 36000) * (random() + random()) / 2)::integer) AS ts,
+                    -- Store hours: 7 AM to 3 PM (8 h), Sundays 7 AM to 12 NN (5 h).
+                    SELECT c.day + make_interval(secs => (7 * 3600 + (least(open_secs, day_secs) - 1) * (random() + random()) / 2)::integer) AS ts,
                            random() AS r, random() AS r_customer, random() AS r_cashier, random() AS r_disc, random() AS r_tender,
                            random() AS r_lines
-                    FROM (SELECT day, n, CASE WHEN day = v_until::date
-                                              THEN greatest(60, extract(epoch FROM v_until - (day + time '08:00')))
-                                              ELSE 36000 END AS open_secs
-                          FROM gen_counts WHERE n > 0) c
+                    FROM (SELECT day, n, day_secs, CASE WHEN day = v_until::date
+                                              THEN greatest(60, extract(epoch FROM v_until - (day + time '07:00')))
+                                              ELSE day_secs END AS open_secs
+                          FROM (SELECT day, n, CASE extract(isodow FROM day) WHEN 7 THEN 18000 ELSE 28800 END AS day_secs
+                                FROM gen_counts WHERE n > 0) g) c
                     CROSS JOIN LATERAL generate_series(1, c.n)
                 ) x;
 
@@ -165,7 +169,8 @@ return new class extends Migration
                        CASE WHEN r < 0.6 THEN (ARRAY['BPI', 'BDO', 'Metrobank', 'Landbank'])[1 + floor(r * 100)::integer % 4]
                                               || ' ' || lpad((floor(r * 9999999))::integer::text, 7, '0') END,
                        'Payment for ' || to_char(month, 'FMMonth YYYY'),
-                       v_billing[1 + floor(r * array_length(v_billing, 1))::integer], paid_on + time '10:00' + make_interval(mins => floor(r * 360)::integer)
+                       v_billing[1 + floor(r * array_length(v_billing, 1))::integer], paid_on + time '07:30'
+                           + make_interval(mins => floor(r * CASE extract(isodow FROM paid_on) WHEN 7 THEN 270 ELSE 450 END)::integer)
                 FROM (
                     SELECT customer_id, month, amount, r,
                            least((month + interval '1 month' + make_interval(days => 4 + floor(r * 21)::integer))::date, v_until::date) AS paid_on
@@ -205,7 +210,7 @@ return new class extends Migration
                 ALTER TABLE sale_items DISABLE TRIGGER USER;
                 ALTER TABLE customer_payments DISABLE TRIGGER USER;
 
-                DELETE FROM stock_movements WHERE source = 'Sale' AND reference ~ '^SR-1[0-9]{6}$';
+                DELETE FROM stock_movements WHERE source = 'Sale' AND reference ~ '^SR-[0-9]{7}$';
                 DELETE FROM sale_items WHERE sale_id >= 1000001;
                 DELETE FROM sales WHERE id >= 1000001;
                 DELETE FROM customer_payments WHERE id >= 1000001;

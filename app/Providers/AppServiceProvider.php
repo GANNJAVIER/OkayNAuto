@@ -67,6 +67,8 @@ class AppServiceProvider extends ServiceProvider
         }
         // Purchase orders are read by whoever orders and by whoever receives the deliveries.
         Gate::define('purchasing_view', fn (User $user) => $user->can('purchasing_orders') || $user->can('inventory_stock'));
+        // Customers and their payments are read by whoever records payments and by whoever corrects them.
+        Gate::define('billing_view', fn (User $user) => $user->can('billing_payments') || $user->can('billing_payment_correct'));
         // Approving or rejecting a request (a sale cancellation, …) is the owner's.
         Gate::define('approve', fn (User $user) => false);
         // @canopen('route.name') … @endcanopen: the link or button only for those who may open it.

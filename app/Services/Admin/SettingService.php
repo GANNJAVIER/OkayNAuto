@@ -27,7 +27,7 @@ class SettingService
         'pricing' => ['Pricing', 'tags', 'Selling price = cost + markup, rounded to the nearest ₱5.'],
         'billing' => ['Billing & credit', 'people', 'Monthly statements of account and customer credit.'],
         'inventory' => ['Inventory', 'box-seam', 'Defaults for new products and physical counts.'],
-        'security' => ['Security', 'shield-lock', 'Passwords, failed sign-ins and automatic sign-out.'],
+        'security' => ['Security', 'shield-lock', 'Passwords, failed sign-ins, automatic sign-out and the backup reminder.'],
     ];
 
     /** Field labels for the audit trail. */
@@ -39,7 +39,7 @@ class SettingService
         'auto_credit_hold' => 'Automatic credit hold', 'low_stock_default' => 'Low-stock level',
         'count_reminder_days' => 'Count reminder', 'allow_negative_stock' => 'Allow negative stock',
         'min_password_length' => 'Minimum password length', 'max_failed_attempts' => 'Lock account after failed sign-ins',
-        'session_timeout' => 'Session timeout', 'password_expiry_days' => 'Password expiry',
+        'session_timeout' => 'Session timeout', 'password_expiry_days' => 'Password expiry', 'backup_reminder_days' => 'Backup reminder',
     ];
 
     /** @var array<string, array<string, mixed>>|null values per section, read once per request */
@@ -68,7 +68,7 @@ class SettingService
             'inventory' => ['low_stock_default' => config('okaynauto.low_stock_level'), 'count_reminder_days' => 30, 'allow_negative_stock' => false],
             'security' => [
                 'min_password_length' => UserService::MIN_PASSWORD_LENGTH, 'max_failed_attempts' => UserService::MAX_FAILED_ATTEMPTS,
-                'session_timeout' => 30, 'password_expiry_days' => 0,
+                'session_timeout' => 30, 'password_expiry_days' => 0, 'backup_reminder_days' => 7,
             ],
         ];
     }

@@ -115,7 +115,8 @@ class ProductService
             $id = Procedure::call('product_add', [
                 'actor' => auth()->id(), 'sku' => trim($data['sku']), 'name' => trim($data['name']), 'category_id' => $this->categoryId($data['category']),
                 'brand' => $data['brand'] ?? null, 'unit' => trim($data['unit']), 'cost' => $cost, 'markup' => $markup,
-                'price' => self::priceFor($cost, $markup), 'conversions' => self::conversions($data['conversions'] ?? []), 'id' => null,
+                'price' => self::priceFor($cost, $markup), 'conversions' => self::conversions($data['conversions'] ?? []),
+                'low_stock_level' => (int) $data['low_stock_level'], 'id' => null,
             ])->p_id;
 
             $stock = (int) $data['stock'];
@@ -128,6 +129,7 @@ class ProductService
                 ['field' => 'Markup', 'old' => null, 'new' => "{$markup}%"],
                 ['field' => 'Selling price', 'old' => null, 'new' => Format::money(self::priceFor($cost, $markup))],
                 ['field' => 'On hand', 'old' => null, 'new' => (string) $stock],
+                ['field' => 'Low-stock level', 'old' => null, 'new' => (string) (int) $data['low_stock_level']],
             ]);
 
             return $id;
@@ -162,6 +164,7 @@ class ProductService
                 'Cost' => [Format::money($old->cost), Format::money($cost)],
                 'Markup' => ["{$old->markup}%", "{$markup}%"],
                 'Selling price' => [Format::money($old->price), Format::money(self::priceFor($cost, $markup))],
+                'Low-stock level' => [$old->low_stock_level, (int) $data['low_stock_level']],
             ];
             $changes = collect($fields)->filter(fn ($pair) => (string) $pair[0] !== (string) $pair[1])
                 ->map(fn ($pair, $field) => ['field' => $field, 'old' => $pair[0], 'new' => $pair[1]])->values()->all();
@@ -173,6 +176,7 @@ class ProductService
                 'category_id' => $this->categoryId($data['category']), 'brand' => $data['brand'] ?? null, 'unit' => trim($data['unit']),
                 'cost' => $cost, 'markup' => $markup, 'price' => self::priceFor($cost, $markup),
                 'conversions' => self::conversions($data['conversions'] ?? []),
+                'low_stock_level' => (int) $data['low_stock_level'],
                 // A new cost or markup adds a price-history entry.
                 'price_change' => match (true) {
                     $costChanged && $markupChanged => 'Cost and markup changed',
@@ -296,12 +300,14 @@ class ProductService
                 $cost = (float) $row->cost;
                 $markup = (int) $row->markup;
                 $stock = (int) $row->stock;
+                $level = (int) $row->low_stock_level;
 
                 return (object) [
                     'id' => (int) $row->id, 'sku' => $row->sku, 'name' => $row->name, 'category' => $row->category,
                     'brand' => $row->brand, 'unit' => $row->unit, 'cost' => $cost, 'markup' => $markup, 'stock' => $stock,
+                    'low_stock_level' => $level,
                     'price' => self::priceFor($cost, $markup),
-                    'status' => StockStatus::for($stock),
+                    'status' => StockStatus::for($stock, $level),
                     'conversions' => $conversions->get($row->id, collect())
                         ->map(fn ($c) => (object) ['unit' => $c->unit, 'quantity' => (int) $c->quantity])->values(),
                     'updated_at' => UserService::time($row->updated_at),

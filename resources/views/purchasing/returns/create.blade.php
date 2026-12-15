@@ -3,6 +3,7 @@
 @section('title', 'Return to supplier')
 
 @section('content')
+    @include('partials.store-closed')
     <x-page-header :title="'Return to supplier '.$number" subtitle="Send back stocked items found faulty after delivery. They leave stock now."
         :breadcrumbs="['Purchasing' => null, 'Supplier returns' => route('purchasing.returns.index'), 'New' => null]" />
 

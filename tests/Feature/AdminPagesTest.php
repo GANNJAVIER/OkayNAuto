@@ -51,7 +51,7 @@ class AdminPagesTest extends TestCase
     public function test_roles_page_shows_cards_and_matrix(): void
     {
         $this->get('/admin/roles')
-            ->assertSeeInOrder(['Owner / Admin', 'Always has full access', 'Cashier / Sales', '1 changed from default', 'Inventory / Billing'])
+            ->assertSeeInOrder(['Owner / Admin', 'Always has full access', 'Cashier / Sales', '2 with owner approval', 'Inventory / Billing'])
             ->assertSeeInOrder(['Permission matrix', 'Sales', 'Give discounts', 'Owner approval', 'Administration'])
             ->assertSee('Maricel Dela Cruz')
             ->assertSee('(+1 inactive)');
@@ -65,7 +65,7 @@ class AdminPagesTest extends TestCase
             ->assertSeeInOrder(['Edit Cashier / Sales permissions', 'Default', 'Access'])
             ->assertSee('name="permissions[sales_discount]"', false)
             ->assertSee('Owner only')
-            ->assertSee('Reset to defaults (1 changed)');
+            ->assertSee('Reset to defaults')->assertDontSee('Reset to defaults (', false);
 
         $this->get('/admin/roles/owner/edit')->assertNotFound();
         $this->get('/admin/roles/manager/edit')->assertNotFound();
@@ -97,7 +97,7 @@ class AdminPagesTest extends TestCase
 
         $this->post('/admin/roles/cashier/reset')->assertRedirect(route('admin.roles.index'))->assertSessionHas('success');
         $this->assertSame(PermissionLevel::Approval, $roles->level(Role::Cashier, 'sales_discount'));
-        $this->assertSame(PermissionLevel::Approval, $roles->level(Role::Cashier, 'sales_returns'), 'reset undoes the sample change too');
+        $this->assertSame(PermissionLevel::Allowed, $roles->level(Role::Cashier, 'sales_returns'), 'returns within the return period need no approval');
         $this->assertDatabaseHas('audit_logs', ['module' => 'Roles', 'action' => 'Reset role permissions to defaults']);
 
         // The owner can do everything; owner-only permissions stay "No access" for others.
@@ -112,13 +112,13 @@ class AdminPagesTest extends TestCase
     {
         // 36 entries, 15 to a page, newest first.
         $this->get('/admin/audit-logs')
-            ->assertSeeInOrder(['Monday, Dec 07, 2026', 'Cash sale with pending items', 'Credit sale', 'Sunday, Dec 06, 2026', 'Return', 'Rejected sale cancellation'])
+            ->assertSeeInOrder(['Monday, Dec 07, 2026', 'Cash sale with pending items', 'Credit sale', 'Sunday, Dec 06, 2026', 'Receipt reprint failed', 'Received delivery'])
             ->assertSee('System (automatic)')
             ->assertSee('Showing 1–15 of 36 entries')
             ->assertDontSee('PAY-0039');
 
         $this->get('/admin/audit-logs?page=2')
-            ->assertSeeInOrder(['Sunday, Dec 06, 2026', 'Received delivery'])
+            ->assertSeeInOrder(['Sunday, Dec 06, 2026', 'Return', 'Rejected sale cancellation', 'Requested sale cancellation'])
             ->assertSee('PAY-0039')
             ->assertSee('Recorded against the wrong invoice.')
             ->assertSee('Showing 16–30 of 36 entries');

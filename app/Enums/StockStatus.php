@@ -12,25 +12,25 @@ enum StockStatus: string
     case Out = 'out';
 
     /**
-     * Status for a quantity on hand, using config('okaynauto.low_stock_level')
-     * until per-product minimum levels are approved.
+     * Status for a quantity on hand against the product's own low-stock level
+     * (products.low_stock_level, set by the owner: FR-INV-10).
      */
-    public static function for(int $stock): self
+    public static function for(int $stock, int $lowStockLevel): self
     {
         return match (true) {
             $stock <= 0 => self::Out,
-            self::isLow($stock) => self::Low,
+            self::isLow($stock, $lowStockLevel) => self::Low,
             default => self::InStock,
         };
     }
 
     /**
-     * True when a product needs reordering (low or out of stock). The one
-     * place the low-stock level is read.
+     * True when a product needs reordering (low or out of stock): at or below
+     * its own low-stock level.
      */
-    public static function isLow(int $stock): bool
+    public static function isLow(int $stock, int $lowStockLevel): bool
     {
-        return $stock <= (int) config('okaynauto.low_stock_level');
+        return $stock <= $lowStockLevel;
     }
 
     public function label(): string

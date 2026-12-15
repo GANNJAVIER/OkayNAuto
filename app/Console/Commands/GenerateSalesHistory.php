@@ -46,7 +46,7 @@ class GenerateSalesHistory extends Command
                    (SELECT count(*) FROM sale_items WHERE sale_id >= 1000001) AS items,
                    (SELECT count(*) FROM sales WHERE id >= 1000001 AND payment_type = 'credit') AS credit,
                    (SELECT count(*) FROM customer_payments WHERE id >= 1000001) AS payments,
-                   (SELECT count(*) FROM stock_movements WHERE reference ~ '^SR-1[0-9]{6}$') AS movements,
+                   (SELECT count(*) FROM stock_movements WHERE reference ~ '^SR-[0-9]{7}$') AS movements,
                    (SELECT min(sold_at) FROM sales WHERE id >= 1000001) AS first,
                    (SELECT max(sold_at) FROM sales WHERE id >= 1000001) AS last,
                    pg_size_pretty(pg_total_relation_size('sales') + pg_total_relation_size('sale_items')) AS size

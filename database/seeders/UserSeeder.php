@@ -67,7 +67,7 @@ class UserSeeder extends Seeder
             [
                 'id' => 7, 'name' => 'Paolo Garcia', 'username' => 'paolo', 'role' => Role::Cashier,
                 'status' => UserStatus::Active, 'phone' => '0945-555-0112',
-                'created_at' => '2026-09-01 08:00', 'last_login_at' => '2026-12-06 13:01', 'last_login_device' => 'Front counter PC',
+                'created_at' => '2026-09-01 08:00', 'last_login_at' => '2026-12-06 11:31', 'last_login_device' => 'Front counter PC',
                 'password_changed_at' => '2026-09-01 08:12', 'notes' => 'Afternoon cashier.',
             ],
         ];
@@ -100,7 +100,7 @@ class UserSeeder extends Seeder
             ],
             4 => [['2026-12-07 08:30', SignInResult::Success, $back], ['2026-12-06 08:20', SignInResult::Success, $back]],
             6 => [['2026-11-03 08:04', SignInResult::Blocked, $front], ['2026-10-31 17:05', SignInResult::Success, $front]],
-            7 => [['2026-12-06 13:01', SignInResult::Success, $front]],
+            7 => [['2026-12-06 11:31', SignInResult::Success, $front]],
         ];
         $usernames = array_column($users, 'username', 'id');
 

@@ -248,7 +248,7 @@ class PageRenderTest extends TestCase
 
     public function test_product_update_saves(): void
     {
-        $this->put('/inventory/products/3', ['name' => 'Oil Filter', 'sku' => 'FLT-OIL-01', 'category' => 'Oil Filters', 'unit' => 'piece', 'cost' => 200, 'markup' => 15])
+        $this->put('/inventory/products/3', ['name' => 'Oil Filter', 'sku' => 'FLT-OIL-01', 'category' => 'Oil Filters', 'unit' => 'piece', 'cost' => 200, 'markup' => 15, 'low_stock_level' => 5])
             ->assertRedirect(route('inventory.products.show', 3))
             ->assertSessionHas('success');
         $this->assertDatabaseHas('products', ['id' => 3, 'cost' => 200, 'markup' => 15]);

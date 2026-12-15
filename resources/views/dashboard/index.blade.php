@@ -56,6 +56,29 @@
         </nav>
     </section>
 
+    {{-- FR-ADM-11: the owner sees the last successful backup, and a reminder when it is too old. --}}
+    @if ($backup)
+        <div @class(['alert d-flex flex-wrap align-items-center gap-3 py-2', 'alert-warning' => $backup->due, 'alert-light border' => ! $backup->due]) data-backup-status>
+            <i @class(['bi fs-5', 'bi-exclamation-triangle' => $backup->due, 'bi-shield-check text-success' => ! $backup->due])></i>
+            <div class="flex-grow-1 small">
+                @if ($backup->at)
+                    <strong>Last backup:</strong> {{ $backup->at->format('M d, Y g:i A') }}
+                    ({{ $backup->days === 0 ? 'today' : $backup->days.' '.\Illuminate\Support\Str::plural('day', $backup->days).' ago' }}).
+                @else
+                    <strong>No backup has been made yet.</strong>
+                @endif
+                @if ($backup->due)
+                    Back up the database now: the reminder is set for every {{ $backup->reminder_days }} {{ \Illuminate\Support\Str::plural('day', $backup->reminder_days) }}.
+                @endif
+            </div>
+            @canopen('admin.backups.index')
+                <a href="{{ route('admin.backups.index') }}" @class(['btn btn-sm', 'btn-warning' => $backup->due, 'btn-outline-secondary' => ! $backup->due])>
+                    <i class="bi bi-database-down"></i> {{ $backup->due ? 'Back up now' : 'Backups' }}
+                </a>
+            @endcanopen
+        </div>
+    @endif
+
     {{-- Each panel only for the roles that work with it (Roles & Permissions). --}}
     @php
         $seeBilling = auth()->user()->can('billing_payments');
@@ -77,7 +100,7 @@
             @endif
             @if ($seeStock)
                 <div class="col-md">
-                    <x-stat-card label="Low-stock items" :value="$stats['low_stock_count']" icon="exclamation-triangle" variant="danger" :hint="config('okaynauto.low_stock_level').' or fewer on hand'" />
+                    <x-stat-card label="Low-stock items" :value="$stats['low_stock_count']" icon="exclamation-triangle" variant="danger" hint="At or below each product's low-stock level" />
                 </div>
             @endif
         </div>

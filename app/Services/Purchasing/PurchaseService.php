@@ -16,6 +16,7 @@ use App\Support\Format;
 use App\Support\Lock;
 use App\Support\Procedure;
 use App\Support\SampleData;
+use App\Support\StoreHours;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -188,7 +189,7 @@ class PurchaseService
     {
         return $this->products->list()->map(fn ($p) => (object) [
             'id' => $p->id, 'sku' => $p->sku, 'name' => $p->name, 'unit' => $p->unit,
-            'cost' => $p->cost, 'stock' => $p->stock,
+            'cost' => $p->cost, 'stock' => $p->stock, 'low_stock_level' => $p->low_stock_level,
         ])->values();
     }
 
@@ -316,7 +317,7 @@ class PurchaseService
             $id = DocumentNumber::id($number);
             $invoiceTotal = round((float) $data['invoice_total'], 2);
             Procedure::call('delivery_add', [
-                'actor' => auth()->id(), 'id' => $id, 'order_id' => $orderId, 'received_at' => $data['date'].' '.now()->format('H:i:s'),
+                'actor' => auth()->id(), 'id' => $id, 'order_id' => $orderId, 'received_at' => StoreHours::clamp(Carbon::parse($data['date'].' '.now()->format('H:i:s')))->toDateTimeString(),
                 'notes' => filled($data['notes'] ?? null) ? trim($data['notes']) : null, 'lines' => $lines->all(),
                 'invoice' => trim($data['invoice']), 'invoice_date' => $data['date'], 'invoice_amount' => $invoiceTotal,
                 'adjustment_note' => filled($data['adjustment_note'] ?? null) ? trim($data['adjustment_note']) : null,

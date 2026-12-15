@@ -215,7 +215,7 @@ class ReportService
     private function inventory(Period $period): array
     {
         $products = $this->products->list()->sortBy('name')->values();
-        $low = $products->filter(fn ($p) => StockStatus::isLow($p->stock))->sortBy('stock')->values();
+        $low = $products->filter(fn ($p) => StockStatus::isLow($p->stock, $p->low_stock_level))->sortBy('stock')->values();
         $movements = $this->movements->list(['from' => $period->from, 'to' => $period->to]);
         $counts = $this->counts->list()->filter(fn ($c) => $c->completed_at && $c->date >= $period->from && $c->date <= $period->to);
         $variances = $counts->flatMap(fn ($c) => $c->lines->where('variance', '!=', 0)->map(fn ($l) => [
@@ -236,7 +236,7 @@ class ReportService
             'stats' => [
                 $this->stat('Products', $products->count(), 'int', 'box-seam', 'primary', $products->sum('stock').' items on hand'),
                 $this->stat('Stock value at cost', $value, 'money', 'cash-stack', 'success', 'As of today', owner: true),
-                $this->stat('Low-stock items', $low->count(), 'int', 'exclamation-triangle', 'danger', config('okaynauto.low_stock_level').' or fewer on hand'),
+                $this->stat('Low-stock items', $low->count(), 'int', 'exclamation-triangle', 'danger', 'At or below each product\'s low-stock level'),
                 $this->stat('Stock movements', $movements->count(), 'int', 'arrow-left-right', 'warning', 'In these dates'),
             ],
             'chart' => null,
@@ -262,11 +262,12 @@ class ReportService
                     'name' => Report::column('Product'),
                     'category' => Report::column('Category'),
                     'stock' => Report::column('On hand', 'int'),
+                    'level' => Report::column('Low-stock level', 'int'),
                     'unit' => Report::column('Unit'),
                     'status' => Report::column('Status'),
-                ], $low->map(fn ($p) => ['sku' => $p->sku, 'name' => $p->name, 'category' => $p->category, 'stock' => $p->stock,
+                ], $low->map(fn ($p) => ['sku' => $p->sku, 'name' => $p->name, 'category' => $p->category, 'stock' => $p->stock, 'level' => $p->low_stock_level,
                     'unit' => $p->unit, 'status' => $p->status, '_link' => route('inventory.products.show', $p->id)]),
-                    note: 'Products with '.config('okaynauto.low_stock_level').' or fewer on hand, lowest first.', empty: 'All stock levels are fine.'),
+                    note: 'Products at or below their own low-stock level, lowest first.', empty: 'All stock levels are fine.'),
 
                 new Report('movement-totals', 'Stock in and out by product', [
                     'product' => Report::column('Product'),

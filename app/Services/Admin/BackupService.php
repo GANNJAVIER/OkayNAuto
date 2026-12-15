@@ -363,8 +363,8 @@ class BackupService
             $actor = $type === BackupType::Automatic ? null : auth()->id();
             $id = Procedure::call('backup_add', [
                 'actor' => $actor, 'file_name' => $file, 'folder' => $folder, 'type' => $type,
-                'status' => $error ? 'failed' : 'completed', 'size_bytes' => $size,
-                'started_at' => $started, 'finished_at' => $error ? null : now(), 'usb_copied_at' => $usbCopied,
+                'status' => $error !== null ? 'failed' : 'completed', 'size_bytes' => $size,
+                'started_at' => $started, 'finished_at' => $error !== null ? null : now(), 'usb_copied_at' => $usbCopied,
                 'error' => $error, 'note' => $note, 'id' => null,
             ])->p_id;
             if ($type !== BackupType::BeforeRestore) {
@@ -417,6 +417,12 @@ class BackupService
      * Runs pg_dump or pg_restore against the store's database as the owner of the
      * tables. The password goes in the environment, never on the command line.
      *
+     * The program gets the whole system environment (getenv()). Under the web
+     * server (php artisan serve) a child process would otherwise get only
+     * $_SERVER + $_ENV, which lack SYSTEMROOT, PATH and TEMP: on Windows pg_dump
+     * then cannot open a network connection and fails with an empty
+     * "pg_dump: error:" (Back up now failed in the browser, not in artisan).
+     *
      * @param  array<int, string>  $arguments
      * @param  array<string, string>  $env
      */
@@ -428,7 +434,7 @@ class BackupService
             : [];
 
         return Process::forever()
-            ->env(['PGPASSWORD' => (string) $db['password'], 'PGCONNECT_TIMEOUT' => '10', 'PGTZ' => (string) config('app.timezone')] + $env)
+            ->env(['PGPASSWORD' => (string) $db['password'], 'PGCONNECT_TIMEOUT' => '10', 'PGTZ' => (string) config('app.timezone')] + $env + getenv())
             ->run([self::tool($tool), ...$connect, ...$arguments]);
     }
 
@@ -513,7 +519,8 @@ class BackupService
     private static function firstError(string $output): ?string
     {
         foreach (preg_split('/\R/', $output) as $line) {
-            if (preg_match('/(?:error|fatal):\s*(.+)$/i', $line, $m)) {
+            // An empty message ("pg_dump: error:" alone) is no reason; keep looking.
+            if (preg_match('/(?:error|fatal):\s*(.+)$/i', $line, $m) && trim($m[1]) !== '') {
                 return mb_substr(trim($m[1]), 0, 480);
             }
         }

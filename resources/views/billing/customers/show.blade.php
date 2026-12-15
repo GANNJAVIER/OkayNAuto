@@ -5,9 +5,9 @@
 @section('content')
     <x-page-header :title="$customer->name" :subtitle="$customer->contact_person.' · '.$customer->phone"
         :breadcrumbs="['Customers & Billing' => null, 'Customers' => route('billing.customers.index'), $customer->name => null]">
-        <a href="{{ route('billing.customers.edit', $customer->id) }}" class="btn btn-outline-secondary"><i class="bi bi-pencil"></i> Edit</a>
-        <a href="{{ route('billing.statements.show', ['customer' => $customer->id, 'type' => 'as_of']) }}" class="btn btn-outline-secondary"><i class="bi bi-file-earmark-text"></i> Statement</a>
-        <a href="{{ route('billing.payments.create', ['customer' => $customer->id]) }}" class="btn btn-primary"><i class="bi bi-cash-coin"></i> Receive payment</a>
+        @canopen('billing.customers.edit')<a href="{{ route('billing.customers.edit', $customer->id) }}" class="btn btn-outline-secondary"><i class="bi bi-pencil"></i> Edit</a>@endcanopen
+        @canopen('billing.statements.show')<a href="{{ route('billing.statements.show', ['customer' => $customer->id, 'type' => 'as_of']) }}" class="btn btn-outline-secondary"><i class="bi bi-file-earmark-text"></i> Statement</a>@endcanopen
+        @canopen('billing.payments.create')<a href="{{ route('billing.payments.create', ['customer' => $customer->id]) }}" class="btn btn-primary"><i class="bi bi-cash-coin"></i> Receive payment</a>@endcanopen
     </x-page-header>
 
     @if ($customer->credit_hold)

@@ -117,6 +117,7 @@ class ProductController extends Controller
             'unit' => ['required', 'string', 'max:20'],
             'cost' => ['required', 'numeric', 'min:0', 'max:10000000'],
             'markup' => ['required', Rule::in(array_keys($this->products->markupRates()))],
+            'low_stock_level' => ['required', 'integer', 'min:0', 'max:100000'],
             'conversions' => ['array', 'max:3'],
             'conversions.*.unit' => ['bail', 'required', 'string', 'max:20', 'distinct:ignore_case', function ($attribute, $value, $fail) use ($request) {
                 $unit = $request->input('unit');
@@ -131,6 +132,6 @@ class ProductController extends Controller
             'conversions.*.unit.distinct' => 'This pack unit is already listed.',
             'conversions.*.quantity.required' => 'Enter how many are in one pack.',
             'conversions.*.quantity.min' => 'A pack holds at least 2.',
-        ], ['sku' => 'SKU', 'stock' => 'stock on hand', 'conversions.*.quantity' => 'quantity']);
+        ], ['sku' => 'SKU', 'stock' => 'stock on hand', 'low_stock_level' => 'low-stock level', 'conversions.*.quantity' => 'quantity']);
     }
 }

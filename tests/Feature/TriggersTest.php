@@ -53,13 +53,40 @@ class TriggersTest extends TestCase
         $this->assertSame(0, DB::table('stock_alerts')->where('product_id', 1)->whereNull('resolved_at')->count());
     }
 
-    public function test_the_low_stock_level_follows_settings(): void
+    public function test_the_low_stock_level_is_the_products_own(): void
     {
-        $this->asFixtures(fn () => DB::table('settings')->where('section', 'inventory')
-            ->update(['values' => DB::raw("jsonb_set(values, '{low_stock_default}', '50')")]));
+        // FR-INV-10: the product's level counts, not the shop-wide default in Settings.
+        $this->asFixtures(function () {
+            DB::table('settings')->where('section', 'inventory')
+                ->update(['values' => DB::raw("jsonb_set(values, '{low_stock_default}', '1')")]);
+            DB::table('products')->where('id', 1)->update(['low_stock_level' => 50]);
+        });
 
         DB::transaction(fn () => StockLedger::post(1, MovementType::Adjustment, 'Adjustment', 'ADJ-9006', -1));
         $this->assertSame(50, DB::table('stock_alerts')->where('product_id', 1)->value('low_stock_level'));
+    }
+
+    public function test_the_owner_changing_a_level_raises_or_clears_the_alert_at_once(): void
+    {
+        $this->actingAs($this->user('owner'));
+        $product = DB::table('products')->where('id', 3)->first();
+        $form = ['name' => $product->name, 'sku' => $product->sku, 'category' => DB::table('categories')->where('id', $product->category_id)->value('name'),
+            'brand' => $product->brand, 'unit' => $product->unit, 'cost' => $product->cost, 'markup' => $product->markup];
+
+        $this->put('/inventory/products/3', ['low_stock_level' => $product->stock + 10] + $form)->assertSessionHasNoErrors();
+        $alert = DB::table('stock_alerts')->where('product_id', 3)->whereNull('resolved_at')->sole();
+        $this->assertSame($product->stock + 10, $alert->low_stock_level);
+        $this->assertNull($alert->stock_movement_id);
+        $this->get('/inventory/products/3')->assertSee('Low stock');
+        $this->assertSame('Low-stock level', collect(json_decode(DB::table('audit_logs')->where('action', 'Updated product')->orderByDesc('id')->value('changes'), true))->last()['field']);
+
+        $this->put('/inventory/products/3', ['low_stock_level' => 0] + $form)->assertSessionHasNoErrors();
+        $this->assertSame(0, DB::table('stock_alerts')->where('product_id', 3)->whereNull('resolved_at')->count());
+
+        // The procedure itself refuses a bad level, and only the owner may set it.
+        $this->put('/inventory/products/3', ['low_stock_level' => -1] + $form)->assertSessionHasErrors('low_stock_level');
+        $this->actingAs($this->user('ana.reyes'));
+        $this->put('/inventory/products/3', ['low_stock_level' => 3] + $form)->assertForbidden();
     }
 
     public function test_dates_cannot_be_in_the_future(): void

@@ -45,10 +45,10 @@ class PurchasingSeeder extends Seeder
             [56, 2, '2026-11-10', '09:20', '2026-11-14', null, [$line(3, 2, 171), $line(4, 9, 998), $line(6, 5, 276), $line(7, 4, 399)]],
             [57, 4, '2026-11-15', '11:40', '2026-11-20', 'Supplier will send the last 4 batteries when its stock arrives.',
                 [$line(5, 20, 3230), $line(8, 12, 266), $line(10, 2, 152)]],
-            [58, 3, '2026-11-26', '15:30', '2026-12-01', null, [$line(1, 24, 228), $line(4, 8, 998), $line(5, 5, 3230), $line(6, 5, 276)]],
+            [58, 3, '2026-11-26', '14:30', '2026-12-01', null, [$line(1, 24, 228), $line(4, 8, 998), $line(5, 5, 3230), $line(6, 5, 276)]],
             [59, 1, '2026-12-02', '09:10', '2026-12-04', null, [$line(1, 24, 232)],
                 ['2026-12-03 10:40', 'Northstar has no engine oil until January.']],
-            [60, 1, '2026-12-04', '16:00', '2026-12-05', null, [$line(2, 3, 252), $line(9, 10, 580)]],
+            [60, 1, '2026-12-04', '14:20', '2026-12-05', null, [$line(2, 3, 252), $line(9, 10, 580)]],
             [61, 2, '2026-12-05', '09:00', '2026-12-06', null, [$line(1, 1, 228), $line(2, 2, 252), $line(3, 9, 171), $line(4, 3, 998), $line(5, 3, 3230),
                 $line(6, 7, 276), $line(7, 1, 399), $line(9, 1, 580), $line(10, 1, 152)]],
             [62, 2, '2026-12-07', '10:15', '2026-12-10', 'Wipers are out of stock; 2 are owed to a customer (SR-0167).',
@@ -89,7 +89,7 @@ class PurchasingSeeder extends Seeder
             [24, 52, '2026-11-01 09:45', 2, 1, 'INV-B-8701', 9400.00, null, null,
                 [$line(3, 2, 171), $line(4, 5, 998), $line(7, 4, 399), $line(9, 4, 580), $line(10, 1, 152)]],
             [26, 55, '2026-11-12 10:20', 1, 9, 'INV-A-1188', 4250.00, 'Delivery charge', null, [$line(2, 5, 252), $line(9, 5, 580)]],
-            [27, 56, '2026-11-14 15:10', 2, 5, 'INV-B-8790', 12300.00, null, null,
+            [27, 56, '2026-11-14 14:10', 2, 5, 'INV-B-8790', 12300.00, null, null,
                 [$line(3, 2, 171), $line(4, 9, 998), $line(6, 5, 276), $line(7, 4, 399)]],
             [28, 57, '2026-11-20 11:00', 4, 8, 'INV-D-0601', 55200.00, 'Delivery charge', null,
                 [$line(5, 16, 3230), $line(8, 12, 266), $line(10, 2, 152)]],
@@ -148,7 +148,7 @@ class PurchasingSeeder extends Seeder
         DB::table('supplier_returns')->insert([
             ['id' => 3, 'delivery_id' => 27, 'returned_at' => '2026-11-18 10:00', 'returned_by' => $ana, 'resolution' => 'replacement',
                 'reason' => 'Cracked insulator on two plugs, found when unpacking for display.', 'replaced_at' => '2026-11-25 14:00', 'replaced_by' => $ana],
-            ['id' => 4, 'delivery_id' => 29, 'returned_at' => '2026-12-04 16:00', 'returned_by' => $ana, 'resolution' => 'replacement',
+            ['id' => 4, 'delivery_id' => 29, 'returned_at' => '2026-12-04 14:00', 'returned_by' => $ana, 'resolution' => 'replacement',
                 'reason' => 'Wrong size delivered.', 'replaced_at' => null, 'replaced_by' => null],
         ]);
         DB::table('supplier_return_lines')->insert([

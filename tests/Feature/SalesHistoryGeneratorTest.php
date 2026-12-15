@@ -34,9 +34,9 @@ class SalesHistoryGeneratorTest extends TestCase
             $this->assertLessThanOrEqual(now()->toDateTimeString(), $span->last);
             $this->assertGreaterThanOrEqual(now()->subMonth()->toDateString(), $span->last, 'it runs up to today');
 
-            // Store hours, closed on New Year's Day and Christmas, ids follow time.
+            // Store hours (Mon–Sat 7 AM–3 PM, Sun 7 AM–12 NN), closed on New Year's Day and Christmas, ids follow time.
             $this->assertSame(0, $owner->table('sales')->where('id', '>=', 1000001)
-                ->where(fn ($q) => $q->whereRaw('extract(hour FROM sold_at) NOT BETWEEN 8 AND 17')
+                ->where(fn ($q) => $q->whereRaw("sold_at::time < time '07:00' OR sold_at::time >= CASE WHEN extract(isodow FROM sold_at) = 7 THEN time '12:00' ELSE time '15:00' END")
                     ->orWhereRaw("to_char(sold_at, 'MM-DD') IN ('01-01', '12-25')"))->count());
             $this->assertSame(0, $owner->selectOne('SELECT count(*) AS n FROM (SELECT sold_at < lag(sold_at) OVER (ORDER BY id) AS back
                 FROM sales WHERE id >= 1000001) x WHERE back')->n);

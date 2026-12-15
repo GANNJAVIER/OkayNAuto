@@ -47,6 +47,12 @@
                             help="Count what is on the shelf now. Later changes go through Stock movements." />
                     @endif
                 </div>
+                <div class="col-sm-6">
+                    {{-- FR-INV-10: each product's own reorder point; new products start at Settings > Inventory. --}}
+                    <x-form.input name="low_stock_level" type="number" label="Low-stock level" required min="0" max="100000" step="1"
+                        :value="$product?->low_stock_level ?? config('okaynauto.low_stock_level')"
+                        help="Flagged as low stock at or below this many on hand." />
+                </div>
             </div>
         </x-card>
 

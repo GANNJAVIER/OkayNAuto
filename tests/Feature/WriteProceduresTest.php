@@ -57,7 +57,8 @@ class WriteProceduresTest extends TestCase
 
         foreach (['user_unlock(bigint, bigint)', 'setting_save(bigint, text, jsonb)', 'sale_cancel_decide(bigint, bigint, boolean, text)',
             'statement_correction_add(bigint, bigint, text, text, text, text)', 'customer_credit_exception_allow(bigint, bigint)',
-            'product_add(bigint, text, text, bigint, text, text, numeric, integer, numeric, jsonb, bigint)'] as $ownerOnly) {
+            'product_add(bigint, text, text, bigint, text, text, numeric, integer, numeric, jsonb, integer, bigint)',
+            'product_change(bigint, bigint, text, text, bigint, text, text, numeric, integer, numeric, jsonb, integer, text, text)'] as $ownerOnly) {
             $this->assertTrue($can('okn_owner', $ownerOnly), $ownerOnly);
             $this->assertFalse($can('okn_cashier', $ownerOnly), $ownerOnly);
             $this->assertFalse($can('okn_inventory_billing', $ownerOnly), $ownerOnly);

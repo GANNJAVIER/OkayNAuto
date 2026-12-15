@@ -16,7 +16,7 @@ class InventorySupplierSavingTest extends TestCase
 {
     private const PRODUCT = [
         'name' => 'Brake Fluid DOT4', 'sku' => 'BRK-FLD-D4', 'category' => 'Brake Pads', 'brand' => 'Prestone',
-        'unit' => 'bottle', 'cost' => 150, 'markup' => 25, 'stock' => 12,
+        'unit' => 'bottle', 'cost' => 150, 'markup' => 25, 'stock' => 12, 'low_stock_level' => 4,
         'conversions' => [['unit' => 'box', 'quantity' => 12]],
     ];
 
@@ -38,7 +38,7 @@ class InventorySupplierSavingTest extends TestCase
         $this->post('/inventory/products', self::PRODUCT)->assertSessionHasNoErrors()->assertSessionHas('success', 'Brake Fluid DOT4 added.');
         $id = $this->productId('BRK-FLD-D4');
 
-        $this->assertDatabaseHas('products', ['id' => $id, 'name' => 'Brake Fluid DOT4', 'cost' => 150, 'markup' => 25, 'stock' => 12]);
+        $this->assertDatabaseHas('products', ['id' => $id, 'name' => 'Brake Fluid DOT4', 'cost' => 150, 'markup' => 25, 'stock' => 12, 'low_stock_level' => 4]);
         $this->assertDatabaseHas('product_conversions', ['product_id' => $id, 'unit' => 'box', 'quantity' => 12]);
         $this->assertDatabaseHas('product_prices', ['product_id' => $id, 'change' => 'Product added', 'cost' => 150, 'markup' => 25]);
         $this->assertDatabaseHas('stock_movements', ['product_id' => $id, 'type' => 'stock_in', 'source' => 'Opening stock', 'reference' => 'ADJ-0010', 'quantity' => 12]);
@@ -64,7 +64,7 @@ class InventorySupplierSavingTest extends TestCase
     {
         $before = DB::table('product_prices')->where('product_id', 3)->count();
 
-        $this->put('/inventory/products/3', ['name' => 'Oil Filter', 'sku' => 'FLT-OIL-01', 'category' => 'Oil Filters', 'unit' => 'piece', 'cost' => 200, 'markup' => 15])
+        $this->put('/inventory/products/3', ['name' => 'Oil Filter', 'sku' => 'FLT-OIL-01', 'category' => 'Oil Filters', 'unit' => 'piece', 'cost' => 200, 'markup' => 15, 'low_stock_level' => 5])
             ->assertSessionHasNoErrors();
 
         $this->assertDatabaseHas('products', ['id' => 3, 'cost' => 200, 'markup' => 15, 'stock' => 9]);
@@ -74,7 +74,7 @@ class InventorySupplierSavingTest extends TestCase
         $this->assertNotContains('Name', $changes);
 
         // Saving again without changes adds no price entry.
-        $this->put('/inventory/products/3', ['name' => 'Oil Filter', 'sku' => 'FLT-OIL-01', 'category' => 'Oil Filters', 'unit' => 'piece', 'cost' => 200, 'markup' => 15]);
+        $this->put('/inventory/products/3', ['name' => 'Oil Filter', 'sku' => 'FLT-OIL-01', 'category' => 'Oil Filters', 'unit' => 'piece', 'cost' => 200, 'markup' => 15, 'low_stock_level' => 5]);
         $this->assertSame($before + 1, DB::table('product_prices')->where('product_id', 3)->count());
     }
 

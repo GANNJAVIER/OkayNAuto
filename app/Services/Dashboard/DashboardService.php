@@ -4,6 +4,7 @@ namespace App\Services\Dashboard;
 
 use App\Enums\BalanceStatus;
 use App\Enums\StockStatus;
+use App\Services\Admin\SettingService;
 use App\Services\Billing\CustomerService;
 use App\Services\Inventory\ProductService;
 use App\Services\Purchasing\PurchaseService;
@@ -11,7 +12,10 @@ use App\Services\Sales\SaleService;
 use App\Services\Sales\SalesFigures;
 use App\Services\Suppliers\SupplierService;
 use App\Support\Period;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 
 /**
  * Data for the dashboard overview.
@@ -30,6 +34,7 @@ class DashboardService
         private ProductService $products,
         private PurchaseService $purchasing,
         private SalesFigures $figures,
+        private SettingService $settings,
     ) {}
 
     /**
@@ -65,6 +70,8 @@ class DashboardService
             'recent_sales' => $this->recentSales(),
             'payables_due' => $payables->take(3)->values(),
             'recent_deliveries' => $this->recentDeliveries(),
+            // Backups are the owner's (admin_manage): other roles' database roles cannot read them.
+            'backup' => Gate::allows('admin_manage') ? $this->lastBackup() : null,
         ];
     }
 
@@ -125,12 +132,34 @@ class DashboardService
     }
 
     /**
-     * Inventory products at or below the low-stock level, lowest stock first.
+     * FR-ADM-11: the last successful backup and whether the owner should be
+     * reminded (none within Settings > Security's backup reminder days).
+     * Backups happen in real time, so this uses now(), not the sample today.
+     *
+     * @return object{at: ?Carbon, days: ?int, reminder_days: int, due: bool}
+     */
+    public function lastBackup(): object
+    {
+        $at = DB::table('backups')->where('status', 'completed')->max('finished_at');
+        $at = $at === null ? null : Carbon::parse($at);
+        $reminderDays = (int) $this->settings->value('security', 'backup_reminder_days', 7);
+        $days = $at === null ? null : (int) $at->copy()->startOfDay()->diffInDays(now()->startOfDay());
+
+        return (object) [
+            'at' => $at,
+            'days' => $days,
+            'reminder_days' => $reminderDays,
+            'due' => $at === null || $days >= $reminderDays,
+        ];
+    }
+
+    /**
+     * Inventory products at or below their own low-stock level, lowest stock first.
      */
     public function lowStock(): Collection
     {
         return $this->products->list()
-            ->filter(fn ($p) => StockStatus::isLow($p->stock))
+            ->filter(fn ($p) => StockStatus::isLow($p->stock, $p->low_stock_level))
             ->sortBy('stock')
             ->values();
     }

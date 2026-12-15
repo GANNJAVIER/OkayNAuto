@@ -42,7 +42,7 @@ class SettingController extends Controller
             }
         }
         foreach (['receipt_copies', 'default_markup', 'billing_due_days', 'low_stock_default', 'count_reminder_days',
-            'min_password_length', 'max_failed_attempts', 'session_timeout', 'password_expiry_days'] as $number) {
+            'min_password_length', 'max_failed_attempts', 'session_timeout', 'password_expiry_days', 'backup_reminder_days'] as $number) {
             if (isset($data[$number])) {
                 $data[$number] = (int) $data[$number];
             }
@@ -112,9 +112,10 @@ class SettingController extends Controller
                 'max_failed_attempts' => ['required', 'integer', 'between:3,10'],
                 'session_timeout' => ['required', 'integer', 'between:5,240'],
                 'password_expiry_days' => ['required', 'integer', 'between:0,365'],
+                'backup_reminder_days' => ['required', 'integer', 'between:1,90'],
             ], [], [
                 'min_password_length' => 'minimum password length', 'max_failed_attempts' => 'failed sign-ins',
-                'session_timeout' => 'sign-out time', 'password_expiry_days' => 'password expiry',
+                'session_timeout' => 'sign-out time', 'password_expiry_days' => 'password expiry', 'backup_reminder_days' => 'backup reminder',
             ]],
         };
     }

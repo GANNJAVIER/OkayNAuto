@@ -5,6 +5,7 @@
 @use('App\Enums\StockStatus')
 
 @section('content')
+    @include('partials.store-closed')
     <x-page-header :title="'New purchase order '.$number" subtitle="Order from one supplier: only the products it sells can be added. Costs start at its last cost or quote; change them if the supplier quotes differently."
         :breadcrumbs="['Purchasing' => null, 'Purchase orders' => route('purchasing.orders.index'), 'New' => null]" />
 
@@ -30,7 +31,7 @@
                         <div class="w-100 small text-secondary" data-po-picker-note>Choose the supplier first: the list shows only the products it sells.</div>
                     </div>
 
-                    @php($low = $catalog->filter(fn ($p) => StockStatus::isLow($p->stock)))
+                    @php($low = $catalog->filter(fn ($p) => StockStatus::isLow($p->stock, $p->low_stock_level)))
                     @if ($low->isNotEmpty())
                         <div class="px-3 py-2 border-bottom small d-flex flex-wrap gap-2 align-items-center">
                             <span class="text-secondary">Low stock:</span>

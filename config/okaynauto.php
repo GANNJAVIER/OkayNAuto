@@ -19,6 +19,17 @@ return [
         'tin' => null,
     ],
 
+    // Store hours (client): Monday to Saturday 7 AM to 3 PM, Sunday 7 AM to
+    // 12 NN. Sales, returns, purchase orders, deliveries and supplier returns
+    // are recorded only while the shop is open (App\Support\StoreHours).
+    // STORE_HOURS_ENFORCED=false turns the check off (the tests do, since they
+    // run at any hour; StoreHoursTest turns it back on).
+    'store_hours' => [
+        'weekdays' => ['07:00', '15:00'],
+        'sunday' => ['07:00', '12:00'],
+        'enforced' => (bool) env('STORE_HOURS_ENFORCED', true),
+    ],
+
     // Who built the system, shown under the sign-in form.
     'developer' => 'Syncret',
 

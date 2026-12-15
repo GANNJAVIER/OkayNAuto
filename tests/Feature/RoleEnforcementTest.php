@@ -35,7 +35,8 @@ class RoleEnforcementTest extends TestCase
     public function test_each_role_sees_only_its_menu(): void
     {
         $this->assertSame(['Dashboard', 'Inventory', 'Purchasing', 'Suppliers', 'Sales', 'Customers & Billing', 'Reports', 'Administration'], $this->menuFor('owner'));
-        $this->assertSame(['Dashboard', 'Inventory', 'Sales'], $this->menuFor('maricel'));
+        // The cashier corrects customer payments (client decision), so sees Customers & Billing.
+        $this->assertSame(['Dashboard', 'Inventory', 'Sales', 'Customers & Billing'], $this->menuFor('maricel'));
         $this->assertSame(['Dashboard', 'Inventory', 'Purchasing', 'Suppliers', 'Customers & Billing', 'Reports'], $this->menuFor('ana.reyes'));
 
         // Inside a module, only the links the role may open: purchase orders are
@@ -59,10 +60,10 @@ class RoleEnforcementTest extends TestCase
     {
         $this->actingAs($this->user('maricel'));
         foreach (['/admin/users', '/admin/settings', '/reports', '/reports/sales', '/purchasing/purchase-orders', '/purchasing/deliveries/create',
-            '/suppliers', '/suppliers/payables', '/billing/customers', '/billing/payments/create', '/inventory/products/create', '/inventory/products/1/edit'] as $uri) {
+            '/suppliers', '/suppliers/payables', '/billing/statements', '/billing/customers/create', '/billing/payments/create', '/inventory/products/create', '/inventory/products/1/edit'] as $uri) {
             $this->withoutVite()->get($uri)->assertForbidden();
         }
-        foreach (['/dashboard', '/sales', '/sales/create', '/sales/returns/create', '/inventory/products', '/inventory/products/1', '/inventory/stock-counts'] as $uri) {
+        foreach (['/dashboard', '/sales', '/sales/create', '/sales/returns/create', '/inventory/products', '/inventory/products/1', '/inventory/stock-counts', '/billing/customers', '/billing/payments', '/billing/payments/48'] as $uri) {
             $this->withoutVite()->get($uri)->assertOk();
         }
 
@@ -149,8 +150,8 @@ class RoleEnforcementTest extends TestCase
             ->assertSee('New sale')->assertDontSee('Supplier payables')->assertDontSee('Customer receivables')
             ->assertDontSee('Receive delivery')->assertDontSee('Add product');
         $this->withoutVite()->get('/sales/165')->assertOk()->assertSee('Cancellation requested')->assertDontSee('Approve cancellation');
-        // Customer names are plain text: the cashier cannot open the customer page.
-        $this->withoutVite()->get('/sales')->assertOk()->assertDontSee(route('billing.customers.show', 1));
+        // The cashier may open the customer page (to correct a payment), but not record payments.
+        $this->withoutVite()->get('/billing/customers')->assertOk()->assertDontSee('Receive payment')->assertDontSee('Add customer');
     }
 
     public function test_changing_a_level_takes_effect_at_once(): void

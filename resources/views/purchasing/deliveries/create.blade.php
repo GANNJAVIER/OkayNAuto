@@ -7,6 +7,7 @@
 @use('Illuminate\Support\Str')
 
 @section('content')
+    @include('partials.store-closed')
     <x-page-header :title="'Receive delivery '.$number" subtitle="Check what arrived against the purchase order. Accepted items go into stock; rejected items go back with the driver."
         :breadcrumbs="['Purchasing' => null, 'Deliveries' => route('purchasing.deliveries.index'), 'Receive' => null]" />
 

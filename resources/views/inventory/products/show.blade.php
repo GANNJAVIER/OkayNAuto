@@ -14,7 +14,7 @@
     <div class="row g-3 mb-4">
         <div class="col-sm-6 col-xl-3">
             <x-stat-card label="On hand" :value="$product->stock.' '.$product->unit" icon="box-seam" :variant="$product->status->color()"
-                :hint="collect([$product->status->label(), \App\Services\Inventory\ProductService::inPacks($product, $product->stock)])->filter()->join(' · ')" />
+                :hint="collect([$product->status->label(), \App\Services\Inventory\ProductService::inPacks($product, $product->stock), 'low at '.$product->low_stock_level])->filter()->join(' · ')" />
         </div>
         <div class="col-sm-6 col-xl-3">
             <x-stat-card label="Selling price" :value="\App\Support\Format::money($product->price)" icon="tag" variant="primary" :hint="'Per '.$product->unit.(auth()->user()->can('inventory_costs') ? ' · cost + '.$product->markup.'%' : '')" />

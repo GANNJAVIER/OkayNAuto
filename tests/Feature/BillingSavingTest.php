@@ -84,11 +84,24 @@ class BillingSavingTest extends TestCase
 
         $this->actingAs($this->user('maricel'));
         $this->post('/billing/payments', $payment)->assertForbidden();
-        $this->post('/billing/payments/48/void', ['reason' => 'x'])->assertForbidden();
-        $this->put('/billing/payments/48', ['amount' => 1, 'method' => 'cash', 'reason' => 'x'])->assertForbidden();
-        $this->post('/billing/customers/4/refunds', ['amount' => 1, 'method' => 'cash', 'reason' => 'x'])->assertForbidden();
+        $this->get('/billing/payments/create')->assertForbidden();
         $this->assertDatabaseMissing('customer_payments', ['id' => 53]);
         $this->assertDatabaseHas('customer_payments', ['id' => 48, 'status' => 'posted', 'amount' => 4000]);
+    }
+
+    public function test_the_cashier_corrects_a_payment_without_the_owners_approval(): void
+    {
+        // Client decision: only sale cancellations wait for the owner.
+        $this->actingAs($this->user('maricel'));
+        $this->withoutVite()->get('/billing/payments/48')->assertOk()
+            ->assertSee(route('billing.payments.update', 48), false)->assertDontSee('name="owner_approved"', false);
+        $this->withoutVite()->get('/billing/customers/1')->assertOk()
+            ->assertDontSee(route('billing.payments.create', ['customer' => 1]), false)->assertDontSee(route('billing.customers.edit', 1), false);
+
+        $this->put('/billing/payments/48', ['amount' => 3500, 'method' => 'cash', 'reason' => 'Miscounted at the counter'])
+            ->assertSessionHasNoErrors()->assertRedirect(route('billing.payments.show', 48));
+        $this->assertDatabaseHas('customer_payments', ['id' => 48, 'amount' => 3500]);
+        $this->assertDatabaseHas('customer_payment_corrections', ['customer_payment_id' => 48, 'old_amount' => 4000, 'new_amount' => 3500, 'corrected_by' => 2]);
     }
 
     public function test_november_statements_match_the_sales_and_payments_entered(): void
@@ -138,9 +151,8 @@ class BillingSavingTest extends TestCase
         $this->actingAs($this->user('ana.reyes'));
         $before = $this->customer(1)->balance;
 
-        // Ana's level is "Owner approval": she ticks that the owner approved.
-        $this->post('/billing/payments/48/void', ['reason' => 'Check bounced'])->assertSessionHasErrors('owner_approved');
-        $this->post('/billing/payments/48/void', ['reason' => 'Check bounced', 'owner_approved' => '1'])
+        // Payment corrections need no owner approval (client decision).
+        $this->post('/billing/payments/48/void', ['reason' => 'Check bounced'])
             ->assertRedirect(route('billing.payments.show', 48))->assertSessionHas('success', 'Payment OR-0048 voided.');
 
         $this->assertDatabaseHas('customer_payments', ['id' => 48, 'status' => 'voided', 'voided_by' => 4, 'void_reason' => 'Check bounced']);
@@ -195,11 +207,10 @@ class BillingSavingTest extends TestCase
         $this->assertDatabaseHas('customer_payments', ['id' => 52, 'status' => 'posted', 'amount' => 5000]);
         $this->assertDatabaseMissing('customer_payment_corrections', ['customer_payment_id' => 52]);
 
-        // Ana needs the owner's approval.
+        // Ana refunds without the owner's approval (client decision).
         $this->signOut()->flushSession();
         $this->actingAs($this->user('ana.reyes'));
-        $this->post('/billing/customers/4/refunds', ['amount' => 100, 'method' => 'cash', 'reason' => 'x'])->assertSessionHasErrors('owner_approved');
-        $this->post('/billing/customers/4/refunds', ['amount' => 100, 'method' => 'cash', 'reason' => 'x', 'owner_approved' => '1'])->assertSessionHasNoErrors();
+        $this->post('/billing/customers/4/refunds', ['amount' => 100, 'method' => 'cash', 'reason' => 'x'])->assertSessionHasNoErrors();
         $this->assertSame(1400.0, $this->customer(4)->advance);
     }
 

@@ -60,16 +60,16 @@ class FormValidationTest extends TestCase
         $this->put('/inventory/products/3', [])
             ->assertSessionHasErrors(['name', 'sku', 'category', 'unit', 'cost', 'markup']);
 
-        $this->put('/inventory/products/3', ['name' => 'Oil Filter', 'sku' => 'flt-air-02', 'category' => 'Nope', 'unit' => 'piece', 'cost' => 180, 'markup' => 7])
+        $this->put('/inventory/products/3', ['name' => 'Oil Filter', 'sku' => 'flt-air-02', 'category' => 'Nope', 'unit' => 'piece', 'cost' => 180, 'markup' => 7, 'low_stock_level' => 5])
             ->assertSessionHasErrors(['sku' => 'Another product already uses this SKU.', 'category', 'markup']);
 
-        $this->put('/inventory/products/3', ['name' => 'Oil Filter', 'sku' => 'FLT-OIL-01', 'category' => 'Oil Filters', 'unit' => 'piece', 'cost' => 180, 'markup' => 30])
+        $this->put('/inventory/products/3', ['name' => 'Oil Filter', 'sku' => 'FLT-OIL-01', 'category' => 'Oil Filters', 'unit' => 'piece', 'cost' => 180, 'markup' => 30, 'low_stock_level' => 5])
             ->assertRedirect(route('inventory.products.show', 3))->assertSessionHas('success', 'Oil Filter updated.');
     }
 
     public function test_add_product_rules(): void
     {
-        $valid = ['name' => 'Brake Fluid DOT4', 'sku' => 'BRK-FLD-D4', 'category' => 'Brake Pads', 'unit' => 'bottle', 'cost' => 150, 'markup' => 25, 'stock' => 12];
+        $valid = ['name' => 'Brake Fluid DOT4', 'sku' => 'BRK-FLD-D4', 'category' => 'Brake Pads', 'unit' => 'bottle', 'cost' => 150, 'markup' => 25, 'stock' => 12, 'low_stock_level' => 5];
 
         $this->post('/inventory/products', [])
             ->assertSessionHasErrors(['name', 'sku', 'category', 'unit', 'cost', 'markup', 'stock']);
@@ -84,7 +84,7 @@ class FormValidationTest extends TestCase
 
     public function test_unit_conversion_rules(): void
     {
-        $valid = ['name' => 'Engine Oil 10W-40 (1L)', 'sku' => 'OIL-1040-1L', 'category' => 'Engine Oil', 'unit' => 'bottle', 'cost' => 240, 'markup' => 25];
+        $valid = ['name' => 'Engine Oil 10W-40 (1L)', 'sku' => 'OIL-1040-1L', 'category' => 'Engine Oil', 'unit' => 'bottle', 'cost' => 240, 'markup' => 25, 'low_stock_level' => 5];
 
         // Blank rows are ignored.
         $this->put('/inventory/products/1', $valid + ['conversions' => [['unit' => '', 'quantity' => ''], ['unit' => 'box', 'quantity' => 12]]])

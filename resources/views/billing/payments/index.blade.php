@@ -5,7 +5,7 @@
 @section('content')
     <x-page-header title="Customer payments" subtitle="Money received from credit customers, newest first"
         :breadcrumbs="['Customers & Billing' => null, 'Customer payments' => null]">
-        <a href="{{ route('billing.payments.create') }}" class="btn btn-primary"><i class="bi bi-plus-lg"></i> Receive payment</a>
+        @canopen('billing.payments.create')<a href="{{ route('billing.payments.create') }}" class="btn btn-primary"><i class="bi bi-plus-lg"></i> Receive payment</a>@endcanopen
     </x-page-header>
 
     <div class="row g-3 mb-4">
