@@ -108,8 +108,9 @@ class SupplierPagesTest extends TestCase
 
     public function test_tin_format_message(): void
     {
-        $this->post('/suppliers', ['name' => 'X', 'payment_term' => 'net30', 'phone' => '0917', 'tin' => '12345'])
-            ->assertSessionHasErrors(['tin' => 'Enter the TIN as 000-000-000-000 (the last part has 3 to 5 digits).']);
+        $this->post('/suppliers', ['name' => 'X', 'payment_term' => 'net30', 'phone' => '09171234567', 'tin' => '12345'])
+            ->assertSessionHasErrors(['tin' => 'Enter the TIN as 12 to 14 digits (9 digits and the branch code), e.g. 123-456-789-000.'])
+            ->assertSessionDoesntHaveErrors('phone');
     }
 
     public function test_blank_agent_rows_are_ignored(): void
@@ -145,7 +146,7 @@ class SupplierPagesTest extends TestCase
             ->assertSessionHas('success')
             ->assertSessionMissing('info');
 
-        $this->put('/suppliers/1', ['name' => 'Northstar', 'payment_term' => 'net120', 'phone' => '0917'])
+        $this->put('/suppliers/1', ['name' => 'Northstar', 'payment_term' => 'net120', 'phone' => '09171234567'])
             ->assertRedirect(route('suppliers.show', 1));
 
         $this->patch('/suppliers/1/status')->assertRedirect(route('suppliers.show', 1))->assertSessionHas('success');

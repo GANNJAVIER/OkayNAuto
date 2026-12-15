@@ -9,8 +9,8 @@ use Tests\TestCase;
 
 /**
  * Store hours: Monday to Saturday 7 AM to 3 PM, Sunday 7 AM to 12 NN.
- * Transactions are recorded only while the shop is open, and every sales and
- * purchasing record in the sample data falls inside the hours.
+ * The website works at any hour (client), but every sales and purchasing
+ * record in the sample data falls inside the hours.
  */
 class StoreHoursTest extends TestCase
 {
@@ -30,29 +30,18 @@ class StoreHoursTest extends TestCase
         $this->assertSame('2026-12-14 10:15:00', StoreHours::clamp(Carbon::parse('2026-12-14 10:15'))->toDateTimeString());
     }
 
-    public function test_transactions_are_refused_while_the_shop_is_closed(): void
+    public function test_the_website_can_record_transactions_after_hours(): void
     {
-        config(['okaynauto.store_hours.enforced' => true]);
-        $sales = DB::table('sales')->count();
-        $orders = DB::table('purchase_orders')->count();
-
-        foreach (['2026-12-14 16:00', '2026-12-20 12:30', '2026-12-15 06:30'] as $closed) {
-            $this->travelTo(Carbon::parse($closed));
-            foreach (['sales.store', 'sales.returns.store', 'purchasing.orders.store', 'purchasing.deliveries.store', 'purchasing.returns.store'] as $route) {
-                $this->post(route($route), [])->assertRedirect()
-                    ->assertSessionHas('error', fn (string $m) => str_starts_with($m, 'The shop is closed'));
-            }
-        }
-        $this->assertSame($sales, DB::table('sales')->count());
-        $this->assertSame($orders, DB::table('purchase_orders')->count());
-
-        // The sale page warns before anything is typed.
-        $this->get(route('sales.create'))->assertOk()->assertSee('The shop is closed');
-
-        // Open: the request reaches the form checks.
-        $this->travelTo(Carbon::parse('2026-12-14 10:00'));
+        // Client: the website stays usable when the shop is closed.
+        $this->travelTo(Carbon::parse('2026-12-14 16:30'));
+        $this->get(route('sales.create'))->assertOk();
         $this->post(route('sales.store'), [])->assertSessionHasErrors('items')->assertSessionMissing('error');
-        $this->get(route('sales.create'))->assertOk()->assertDontSee('The shop is closed');
+
+        $this->actingAs($this->user('maricel'));
+        $before = DB::table('sales')->count();
+        $this->post(route('sales.store'), ['payment_type' => 'cash', 'tendered' => 1000, 'items' => [['product_id' => 1, 'quantity' => 1]]])
+            ->assertSessionHasNoErrors();
+        $this->assertSame($before + 1, DB::table('sales')->count());
     }
 
     public function test_sample_sales_and_purchasing_records_are_within_store_hours(): void

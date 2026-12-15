@@ -128,6 +128,7 @@ function initReceiveForm(form) {
     let accepted = 0;
     let rejected = 0;
     let goods = 0;
+    let returned = 0; // value of the rejected items: they go back with the agent
 
     rows.forEach((row) => {
       const ok = num(row.querySelector('[data-receive-accepted]'));
@@ -145,26 +146,55 @@ function initReceiveForm(form) {
       accepted += ok;
       rejected += bad;
       goods += ok * num(costInput);
+      returned += bad * num(costInput);
     });
 
     form.querySelector('[data-receive-accepted-total]').textContent = accepted;
     form.querySelector('[data-receive-rejected-total]').textContent = rejected;
     form.querySelector('[data-receive-goods]').textContent = formatPeso(goods);
 
+    // The invoice total is as printed, for everything delivered; the rejected items are
+    // taken off, and the rest is payable (DeliveryController::store()).
+    const delivered = goods + returned;
+    const lines = [];
+    let tone = 'text-secondary';
     if (invoice.value === '') {
-      difference.textContent = `Accepted goods: ${formatPeso(goods)}`;
-      difference.className = 'small mb-3 text-secondary';
-      return;
-    }
-    const diff = num(invoice) - goods;
-    if (Math.abs(diff) < 0.01) {
-      difference.textContent = 'Matches the accepted goods.';
-      difference.className = 'small mb-3 text-success';
+      lines.push(`Goods delivered: ${formatPeso(delivered)}`);
+      if (returned > 0) lines.push(`Payable after returning the rejected items: ${formatPeso(goods)}`);
     } else {
-      difference.textContent = `${diff > 0 ? 'More' : 'Less'} than the accepted goods by ${formatPeso(Math.abs(diff))}: give the reason below.`;
-      difference.className = 'small mb-3 text-warning-emphasis';
+      const total = num(invoice);
+      const payable = total - returned;
+      const diff = total - delivered;
+      if (returned > 0) lines.push(`Less ${rejected} rejected, returned to the agent: − ${formatPeso(returned)}`);
+      lines.push(`Payable: ${formatPeso(Math.max(payable, 0))}`);
+      if (payable < 0) {
+        lines.push(`The invoice total must include the rejected items (${formatPeso(returned)}).`);
+        tone = 'text-danger';
+      } else if (Math.abs(diff) >= 0.01) {
+        lines.push(`${diff > 0 ? 'More' : 'Less'} than the goods delivered by ${formatPeso(Math.abs(diff))}: give the reason below.`);
+        tone = 'text-warning-emphasis';
+      } else {
+        tone = 'text-success';
+      }
     }
+    difference.replaceChildren(...lines.map((text) => Object.assign(document.createElement('div'), { textContent: text })));
+    difference.className = `small mb-3 ${tone}`;
   };
+
+  // Rejecting items takes them out of the accepted count: what arrived stays the same
+  // (4 arrived, 1 rejected → 3 accepted). Accepted never goes below 0 or above what is still to come.
+  rows.forEach((row) => {
+    const acceptedInput = row.querySelector('[data-receive-accepted]');
+    const rejectedInput = row.querySelector('[data-receive-rejected]');
+    let lastRejected = num(rejectedInput);
+    rejectedInput.addEventListener('input', () => {
+      const outstanding = Number(row.dataset.outstanding);
+      const rejected = Math.min(Math.max(num(rejectedInput), 0), outstanding);
+      const accepted = num(acceptedInput) - (rejected - lastRejected);
+      acceptedInput.value = String(Math.min(Math.max(accepted, 0), outstanding - rejected));
+      lastRejected = rejected;
+    });
+  });
 
   form.addEventListener('input', recalc);
   form.addEventListener('change', recalc);

@@ -149,7 +149,7 @@ class UserPagesTest extends TestCase
             ->assertSessionHas('success');
         $this->get('/admin/users/2')->assertSee('Maricel D. Cruz')->assertSee('Inventory / Billing');
         $entry = app(AuditLogService::class)->entries(['q' => 'Changed user account'])->first();
-        $this->assertSame([['Full name', 'Maricel Dela Cruz', 'Maricel D. Cruz'], ['Role', 'Cashier / Sales', 'Inventory / Billing'], ['Phone', '0918-555-0121', null], ['Notes', 'Opening cashier, Mon–Sat.', null]],
+        $this->assertSame([['Full name', 'Maricel Dela Cruz', 'Maricel D. Cruz'], ['Role', 'Cashier / Sales', 'Inventory / Billing'], ['Phone', '09185550121', null], ['Notes', 'Opening cashier, Mon–Sat.', null]],
             $entry->changes->map(fn ($c) => [$c->field, $c->old, $c->new])->all());
     }
 

@@ -18,11 +18,11 @@ class FormValidationTest extends TestCase
             ->assertSessionHasErrors(['name', 'phone', 'owner_approved'])
             ->assertSessionDoesntHaveErrors('credit_limit');
 
-        $this->post('/billing/customers', ['name' => 'abc company', 'phone' => '0917', 'owner_approved' => '1'])
+        $this->post('/billing/customers', ['name' => 'abc company', 'phone' => '09171234567', 'owner_approved' => '1'])
             ->assertSessionHasErrors(['name' => 'A customer with this name already exists.']);
 
         // Keeping its own name while editing is fine.
-        $this->put('/billing/customers/1', ['name' => 'ABC Company', 'phone' => '0917', 'owner_approved' => '1'])
+        $this->put('/billing/customers/1', ['name' => 'ABC Company', 'phone' => '09171234567', 'owner_approved' => '1'])
             ->assertSessionHasNoErrors();
 
         $this->put('/billing/customers/99', [])->assertNotFound();

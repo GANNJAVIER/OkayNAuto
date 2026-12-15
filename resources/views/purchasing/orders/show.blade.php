@@ -101,7 +101,7 @@
                         <th>Supplier invoice</th>
                         <th class="ona-num">Accepted</th>
                         <th class="ona-num">Rejected</th>
-                        <th class="ona-num">Invoice total</th>
+                        <th class="ona-num">Payable</th>
                         <th>Received by</th>
                     </x-slot:head>
                     @forelse ($order->deliveries as $delivery)

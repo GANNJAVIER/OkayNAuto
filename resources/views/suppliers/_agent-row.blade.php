@@ -12,7 +12,7 @@
     </div>
     <div class="col-md-3">
         <label class="form-label small mb-1" for="agent-{{ $i }}-phone">Phone</label>
-        <input type="tel" id="agent-{{ $i }}-phone" name="agents[{{ $i }}][phone]" value="{{ $agent['phone'] ?? '' }}" class="form-control form-control-sm" maxlength="30">
+        <input type="tel" id="agent-{{ $i }}-phone" name="agents[{{ $i }}][phone]" value="{{ $agent['phone'] ?? '' }}" class="form-control form-control-sm" data-input="phone" inputmode="tel" maxlength="16">
     </div>
     <div class="col-md-2">
         <label class="form-label small mb-1" for="agent-{{ $i }}-messenger">Messenger</label>

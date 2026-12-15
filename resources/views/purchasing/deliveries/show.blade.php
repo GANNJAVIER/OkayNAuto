@@ -80,8 +80,15 @@
                                 <td class="ona-num">{{ $delivery->adjustment > 0 ? '' : '− ' }}@money(abs($delivery->adjustment))</td>
                             </tr>
                         @endif
+                        @if ($delivery->rejected > 0)
+                            {{-- Rejected items go back with the agent: on the invoice, but not payable. --}}
+                            <tr class="text-secondary">
+                                <td colspan="5">{{ $delivery->rejected }} rejected, returned to the agent</td>
+                                <td class="ona-num">not payable: @money($delivery->rejected_value)</td>
+                            </tr>
+                        @endif
                         <tr class="fw-bold">
-                            <td colspan="5">Invoice total ({{ $delivery->invoice }})</td>
+                            <td colspan="5">Payable to {{ $delivery->supplier }} ({{ $delivery->invoice }})</td>
                             <td class="ona-num fs-5">@money($delivery->invoice_total)</td>
                         </tr>
                     </x-slot:foot>

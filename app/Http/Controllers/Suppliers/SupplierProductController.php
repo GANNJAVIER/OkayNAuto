@@ -23,7 +23,7 @@ class SupplierProductController extends Controller
 
         $data = $request->validate([
             'product_id' => ['required', Rule::in(array_keys($options))],
-            'cost' => ['required', 'numeric', 'min:0.01', 'max:999999.99'],
+            'cost' => ['required', 'numeric', 'decimal:0,2', 'min:0.01', 'max:999999.99'],
         ], [], ['product_id' => 'product', 'cost' => 'purchase cost']);
 
         if ($this->costs->supplierProducts($supplier)->contains('product_id', (int) $data['product_id'])) {
@@ -46,7 +46,7 @@ class SupplierProductController extends Controller
         $link = $this->findOrFail($supplier, $product);
 
         $data = $request->validate(
-            ['new_cost' => ['required', 'numeric', 'min:0.01', 'max:999999.99']],
+            ['new_cost' => ['required', 'numeric', 'decimal:0,2', 'min:0.01', 'max:999999.99']],
             [], ['new_cost' => 'purchase cost'],
         );
 

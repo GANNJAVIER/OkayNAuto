@@ -15,46 +15,46 @@ class SupplierSeeder extends Seeder
     public function run(): void
     {
         $suppliers = [
-            [1, 'SUP-A', 'Northstar Lubricants Trading', 'net120', 'active', '0917-555-0142', 'orders@northstar-lube.example',
+            [1, 'SUP-A', 'Northstar Lubricants Trading', 'net120', 'active', '09175550142', 'orders@northstar-lube.example',
                 '112 Rizal Ave., Brgy. San Roque, Antipolo City', '008-214-556-000', '2019-03-01', 'Agent visits every Tuesday and collects the checks that are due.', [
-                    ['Ramon Dizon', 'Sales agent', '0917-555-0188', 'Ramon Dizon NLT', true],
-                    ['Liza Cortez', 'Billing', '0918-555-0103', null, false],
+                    ['Ramon Dizon', 'Sales agent', '09175550188', 'Ramon Dizon NLT', true],
+                    ['Liza Cortez', 'Billing', '09185550103', null, false],
                 ]],
-            [2, 'SUP-B', 'Bayview Auto Parts Distributor', 'net30', 'active', '(02) 8555-0164', 'sales@bayview-parts.example',
+            [2, 'SUP-B', 'Bayview Auto Parts Distributor', 'net30', 'active', '0285550164', 'sales@bayview-parts.example',
                 '48 E. Rodriguez Jr. Ave., Quezon City', '004-781-302-000', '2017-08-15', 'Orders by Messenger before 3 PM are delivered the next day.', [
-                    ['Jerome Santos', 'Sales agent', '0927-555-0119', 'Jerome Santos', true],
+                    ['Jerome Santos', 'Sales agent', '09275550119', 'Jerome Santos', true],
                 ]],
-            [3, 'SUP-C', 'Southpoint Motorworks Supply', 'net60', 'active', '0998-555-0137', null,
+            [3, 'SUP-C', 'Southpoint Motorworks Supply', 'net60', 'active', '09985550137', null,
                 'Km. 21 Ortigas Ave. Ext., Cainta, Rizal', '009-332-118-000', '2021-01-10', null, [
-                    ['Aileen Ramos', 'Sales agent', '0998-555-0150', 'Aileen Ramos SMS', true],
-                    ['Paolo Villanueva', 'Delivery coordinator', '0999-555-0171', null, false],
+                    ['Aileen Ramos', 'Sales agent', '09985550150', 'Aileen Ramos SMS', true],
+                    ['Paolo Villanueva', 'Delivery coordinator', '09995550171', null, false],
                 ]],
-            [4, 'SUP-D', 'Kalayaan Tire & Battery Center', 'net90', 'active', '0919-555-0126', 'kalayaan.tirebattery@mail.example',
+            [4, 'SUP-D', 'Kalayaan Tire & Battery Center', 'net90', 'active', '09195550126', 'kalayaan.tirebattery@mail.example',
                 '7 Sumulong Hwy., Marikina City', '006-559-410-000', '2022-06-20', 'Batteries are delivered charged; check voltage on receiving.', [
-                    ['Noel Bautista', 'Sales agent', '0919-555-0177', 'Noel Bautista', true],
+                    ['Noel Bautista', 'Sales agent', '09195550177', 'Noel Bautista', true],
                 ]],
-            [5, 'SUP-E', 'Rizal Hardware & General Merchandise', 'net30', 'inactive', '0916-555-0190', null,
+            [5, 'SUP-E', 'Rizal Hardware & General Merchandise', 'net30', 'inactive', '09165550190', null,
                 'P. Burgos St., Taytay, Rizal', null, '2018-11-05', 'Stopped carrying automotive items in October 2026.', []],
-            [6, 'SUP-F', 'Metro East Filters & Parts Corp.', 'net60', 'active', '(02) 8555-0181', 'orders@metroeast-filters.example',
+            [6, 'SUP-F', 'Metro East Filters & Parts Corp.', 'net60', 'active', '0285550181', 'orders@metroeast-filters.example',
                 '25 Marcos Hwy., Brgy. Mayamot, Antipolo City', '010-224-875-000', '2020-02-17', 'Filters and spark plugs; free delivery above ₱10,000.', [
-                    ['Grace Mendoza', 'Sales agent', '0917-555-0164', 'Grace Mendoza MEF', true],
+                    ['Grace Mendoza', 'Sales agent', '09175550164', 'Grace Mendoza MEF', true],
                 ]],
-            [7, 'SUP-G', 'Sierra Madre Coolants and Chemicals', 'net30', 'active', '0995-555-0132', null,
+            [7, 'SUP-G', 'Sierra Madre Coolants and Chemicals', 'net30', 'active', '09955550132', null,
                 'Ortigas Ext., Brgy. Dolores, Taytay, Rizal', '011-406-229-000', '2023-04-03', null, [
-                    ['Rodel Aquino', 'Sales agent', '0995-555-0145', 'Rodel Aquino', true],
+                    ['Rodel Aquino', 'Sales agent', '09955550145', 'Rodel Aquino', true],
                 ]],
-            [8, 'SUP-H', 'Pasig River Brake & Clutch Supply', 'net90', 'active', '(02) 8555-0127', 'sales@pasigriver-brake.example',
+            [8, 'SUP-H', 'Pasig River Brake & Clutch Supply', 'net90', 'active', '0285550127', 'sales@pasigriver-brake.example',
                 '310 C. Raymundo Ave., Pasig City', '007-883-641-000', '2016-09-12', 'Brake pads and shoes; returns within 7 days with the box.', [
-                    ['Marites Lim', 'Sales agent', '0918-555-0136', 'Marites Lim', true],
-                    ['Arnel Garcia', 'Billing', '0918-555-0158', null, false],
+                    ['Marites Lim', 'Sales agent', '09185550136', 'Marites Lim', true],
+                    ['Arnel Garcia', 'Billing', '09185550158', null, false],
                 ]],
-            [9, 'SUP-I', 'Bulacan Lighting & Electrical Trading', 'net30', 'active', '0926-555-0173', null,
+            [9, 'SUP-I', 'Bulacan Lighting & Electrical Trading', 'net30', 'active', '09265550173', null,
                 'McArthur Hwy., Malolos, Bulacan', '012-518-093-000', '2024-01-08', 'Bulbs and wiring; delivers on Mondays and Thursdays.', [
-                    ['Dennis Pascual', 'Sales agent', '0926-555-0186', 'Dennis Pascual', true],
+                    ['Dennis Pascual', 'Sales agent', '09265550186', 'Dennis Pascual', true],
                 ]],
-            [10, 'SUP-J', 'Laguna Lakeside Lubes and Batteries', 'net120', 'active', '0917-555-0195', 'orders@lakeside-lubes.example',
+            [10, 'SUP-J', 'Laguna Lakeside Lubes and Batteries', 'net120', 'active', '09175550195', 'orders@lakeside-lubes.example',
                 'National Hwy., Calamba, Laguna', '013-662-417-000', '2019-07-22', 'Agent collects checks on the last Friday of the month.', [
-                    ['Jonalyn Reyes', 'Sales agent', '0917-555-0109', 'Jonalyn Reyes LLB', true],
+                    ['Jonalyn Reyes', 'Sales agent', '09175550109', 'Jonalyn Reyes LLB', true],
                 ]],
         ];
 

@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Services\Admin\SettingService;
+use App\Support\Input;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -32,6 +33,9 @@ class SettingController extends Controller
 
     public function update(Request $request, string $section): RedirectResponse
     {
+        if ($section === 'store') {
+            Input::prepare($request, phones: ['contact'], tins: ['tin'], emails: ['email']);
+        }
         [$rules, $messages, $attributes] = $this->rules($request, $section);
         $data = $request->validate($rules, $messages, $attributes);
 
@@ -70,14 +74,14 @@ class SettingController extends Controller
     {
         return match ($section) {
             'store' => [[
-                'store_name' => ['required', 'string', 'max:120'],
+                'store_name' => Input::businessName(),
                 'branch' => ['nullable', 'string', 'max:80'],
                 'address' => ['required', 'string', 'max:255'],
-                'contact' => ['required', 'string', 'max:60'],
-                'email' => ['nullable', 'email', 'max:120'],
-                'tin' => ['nullable', 'regex:/^\d{3}-\d{3}-\d{3}-\d{3,5}$/'],
+                'contact' => Input::phone(required: true),
+                'email' => Input::email(),
+                'tin' => Input::tin(),
                 'logo' => ['nullable', 'image', 'mimes:png,jpg,jpeg', 'max:2048'],
-            ], ['tin.regex' => 'Enter the TIN as 000-000-000-000 (the last part has 3 to 5 digits).'], ['store_name' => 'store name', 'tin' => 'TIN']],
+            ], Input::messages(phones: ['contact'], names: ['store_name']), ['store_name' => 'store name', 'contact' => 'contact number', 'tin' => 'TIN']],
 
             'receipts' => [[
                 'receipt_paper' => ['required', Rule::in(['58mm', '80mm'])],

@@ -51,9 +51,9 @@
                                             <div class="col-md-8"><x-form.input name="store_name" label="Store name" :value="$v->store_name" required maxlength="120" /></div>
                                             <div class="col-md-4"><x-form.input name="branch" label="Branch" :value="$v->branch" maxlength="80" /></div>
                                             <div class="col-12"><x-form.input name="address" label="Address" :value="$v->address" required maxlength="255" /></div>
-                                            <div class="col-md-4"><x-form.input name="contact" label="Contact number" :value="$v->contact" required maxlength="60" /></div>
+                                            <div class="col-md-4"><x-form.input name="contact" label="Contact number" type="tel" :value="$v->contact" required data-input="phone" inputmode="tel" maxlength="16" /></div>
                                             <div class="col-md-4"><x-form.input name="email" label="Email" type="email" :value="$v->email" placeholder="Optional" /></div>
-                                            <div class="col-md-4"><x-form.input name="tin" label="TIN" :value="$v->tin" placeholder="000-000-000-000" help="Optional" /></div>
+                                            <div class="col-md-4"><x-form.input name="tin" label="TIN" :value="$v->tin" placeholder="000-000-000-000" help="Optional. 12 digits; the dashes are added for you." data-input="tin" inputmode="numeric" maxlength="17" /></div>
                                         </div>
                                         <div class="d-flex align-items-center gap-3">
                                             <img src="{{ asset('images/logo.png') }}" alt="Current logo" class="border rounded p-1 bg-dark" style="height: 56px">

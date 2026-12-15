@@ -7,6 +7,7 @@ use App\Enums\UserStatus;
 use App\Http\Controllers\Controller;
 use App\Services\Admin\RoleService;
 use App\Services\Admin\UserService;
+use App\Support\Input;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -53,10 +54,11 @@ class UserController extends Controller
 
     public function store(Request $request): RedirectResponse
     {
+        Input::prepare($request, phones: ['phone'], emails: ['email']);
         $data = $request->validate($this->rules() + [
             'password' => ['required', 'string', 'min:'.$this->users->minPasswordLength(), 'confirmed'],
             'must_change_password' => ['boolean'],
-        ], [], $this->attributes());
+        ], $this->messages(), $this->attributes());
 
         $this->users->create($data + ['must_change_password' => $request->boolean('must_change_password', true)]);
 
@@ -89,7 +91,8 @@ class UserController extends Controller
     public function update(Request $request, int $user): RedirectResponse
     {
         $record = $this->findOrFail($user);
-        $data = $request->validate($this->rules($record->id), [], $this->attributes());
+        Input::prepare($request, phones: ['phone'], emails: ['email']);
+        $data = $request->validate($this->rules($record->id), $this->messages(), $this->attributes());
 
         if ($data['role'] !== $record->role->value) {
             if ($record->is_current) {
@@ -166,13 +169,19 @@ class UserController extends Controller
     private function rules(?int $except = null): array
     {
         return [
-            'name' => ['required', 'string', 'max:80'],
+            'name' => Input::person(required: true),
             'username' => ['required', 'string', 'min:3', 'max:30', 'regex:/^[a-z0-9._]+$/', Rule::notIn($this->users->usernames($except))],
             'role' => ['required', Rule::enum(Role::class)],
-            'phone' => ['nullable', 'string', 'max:30'],
-            'email' => ['nullable', 'email', 'max:120'],
+            'phone' => Input::phone(),
+            'email' => Input::email(),
             'notes' => ['nullable', 'string', 'max:500'],
         ];
+    }
+
+    /** @return array<string, string> */
+    private function messages(): array
+    {
+        return Input::messages(people: ['name'], names: [], tins: []) + ['username.regex' => 'The username can have small letters, numbers, dots and underscores only.'];
     }
 
     /**

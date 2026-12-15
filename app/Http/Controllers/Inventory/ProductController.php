@@ -114,12 +114,12 @@ class ProductController extends Controller
             }],
             'category' => ['required', Rule::in(array_keys($this->categories->names()))],
             'brand' => ['nullable', 'string', 'max:60'],
-            'unit' => ['required', 'string', 'max:20'],
-            'cost' => ['required', 'numeric', 'min:0', 'max:10000000'],
+            'unit' => ['required', 'string', 'max:20', 'regex:/^\pL[\pL .-]*$/u'],
+            'cost' => ['required', 'numeric', 'decimal:0,2', 'min:0', 'max:10000000'],
             'markup' => ['required', Rule::in(array_keys($this->products->markupRates()))],
             'low_stock_level' => ['required', 'integer', 'min:0', 'max:100000'],
             'conversions' => ['array', 'max:3'],
-            'conversions.*.unit' => ['bail', 'required', 'string', 'max:20', 'distinct:ignore_case', function ($attribute, $value, $fail) use ($request) {
+            'conversions.*.unit' => ['bail', 'required', 'string', 'max:20', 'regex:/^\pL[\pL .-]*$/u', 'distinct:ignore_case', function ($attribute, $value, $fail) use ($request) {
                 $unit = $request->input('unit');
                 if (is_string($unit) && mb_strtolower(trim($value)) === mb_strtolower(trim($unit))) {
                     $fail('A pack needs a different unit from the product.');
@@ -127,6 +127,8 @@ class ProductController extends Controller
             }],
             'conversions.*.quantity' => ['required', 'integer', 'min:2', 'max:10000'],
         ] + $extra, [
+            'unit.regex' => 'The unit must be a word such as piece, set or liter (letters only).',
+            'conversions.*.unit.regex' => 'The pack unit must be a word such as box or case (letters only).',
             'conversions.max' => 'Add at most 3 unit conversions.',
             'conversions.*.unit.required' => 'Enter the pack unit, e.g. box.',
             'conversions.*.unit.distinct' => 'This pack unit is already listed.',

@@ -106,7 +106,7 @@ class PurchasingPagesTest extends TestCase
             'lines' => [['product_id' => 8, 'quantity' => 10, 'unit_cost' => 280]],
         ])->assertSessionHasNoErrors()
             ->assertRedirect(route('purchasing.orders.show', 63))
-            ->assertSessionHas('success', 'PO-0063 for ₱2,800.00 sent to Bayview Auto Parts Distributor.');
+            ->assertSessionHas('success', 'PO-0063 ordered from Bayview Auto Parts Distributor (₱2,800.00). Nothing is paid now: the invoice goes to Accounts Payable when the delivery is received.');
 
         // The expected delivery is always a week after ordering; a date sent along is ignored.
         $this->assertSame(today()->addWeek()->toDateString(), substr((string) DB::table('purchase_orders')->where('id', 63)->value('expected'), 0, 10));
@@ -182,7 +182,7 @@ class PurchasingPagesTest extends TestCase
         $this->post('/purchasing/deliveries', $valid)
             ->assertSessionHasNoErrors()
             ->assertRedirect(route('purchasing.orders.show', 62))
-            ->assertSessionHas('success', 'DR-0032 received: 14 accepted. Stock, costs and Accounts Payable are updated.');
+            ->assertSessionHas('success', 'DR-0032 received: 14 accepted. ₱7,000.00 added to Accounts Payable, due Jan 06, 2027.');
     }
 
     public function test_supplier_return_rules(): void

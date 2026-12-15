@@ -60,7 +60,7 @@ class SupplierReturnController extends Controller
             'reason' => ['required', 'string', 'max:255'],
             'resolution' => ['required', Rule::in(['replacement', 'credit'])],
             'items' => ['required', 'array'],
-            'items.*' => ['nullable', 'integer', 'min:0'],
+            'items.*' => ['nullable', 'integer', 'min:0', 'max:100000'],
         ], [
             'reason.required' => 'Say what is wrong with the items.',
             'resolution.required' => 'Choose whether the supplier replaces or credits the items.',

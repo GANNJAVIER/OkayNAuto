@@ -66,7 +66,7 @@
                     <th>Invoice</th>
                     <th class="ona-num">Accepted</th>
                     <th class="ona-num">Rejected</th>
-                    <th class="ona-num">Invoice total</th>
+                    <th class="ona-num">Payable</th>
                     <th>Received by</th>
                     <th class="text-end d-print-none"><span class="visually-hidden">Open</span></th>
                 </x-slot:head>

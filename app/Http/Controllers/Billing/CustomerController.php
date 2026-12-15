@@ -7,6 +7,7 @@ use App\Http\Controllers\Controller;
 use App\Services\Billing\CustomerService;
 use App\Services\Billing\PaymentService;
 use App\Support\Format;
+use App\Support\Input;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -97,14 +98,14 @@ class CustomerController extends Controller
         }
 
         $data = $request->validate([
-            'amount' => ['required', 'numeric', 'min:0.01', 'max:'.$found->advance],
+            'amount' => ['required', ...Input::money(max: (string) $found->advance)],
             'method' => ['required', Rule::enum(PaymentMethod::class)],
-            'reference_no' => ['nullable', 'required_unless:method,cash', 'string', 'max:40'],
+            'reference_no' => ['required_unless:method,cash', ...Input::reference()],
             'reason' => ['required', 'string', 'max:255'],
         ], [
             'amount.max' => 'The refund cannot be more than the advance of '.Format::money($found->advance).'.',
             'reference_no.required_unless' => 'Enter the check number.',
-        ], ['reference_no' => 'check number', 'reason' => 'reason for the refund']);
+        ] + Input::messages(phones: [], tins: [], emails: [], names: [], references: ['reference_no']), ['reference_no' => 'check number', 'reason' => 'reason for the refund']);
         PaymentController::ensureOwnerApproved($request);
 
         $payments->refund($found->id, $data);
@@ -118,16 +119,17 @@ class CustomerController extends Controller
      */
     private function validated(Request $request, ?int $except = null): array
     {
+        Input::prepare($request, phones: ['phone']);
         $data = $request->validate([
-            'name' => ['required', 'string', 'max:120'],
-            'contact_person' => ['nullable', 'string', 'max:80'],
-            'phone' => ['required', 'string', 'max:30'],
+            'name' => Input::businessName(),
+            'contact_person' => Input::person(),
+            'phone' => Input::phone(required: true),
             'address' => ['nullable', 'string', 'max:255'],
             'notes' => ['nullable', 'string', 'max:500'],
             'owner_approved' => ['accepted'],
         ], [
             'owner_approved.accepted' => 'Only customers the owner has approved can buy on credit.',
-        ]);
+        ] + Input::messages(people: ['contact_person'], emails: [], tins: []));
 
         $taken = collect($this->customers->options())
             ->except($except)

@@ -12,6 +12,7 @@ import { initHashTabs } from './components/hash-tabs';
 import { initPageLoader } from './components/page-loader';
 import { initPasswordToggles } from './components/password-toggle';
 import { initReopenModal } from './components/reopen-modal';
+import { initInputFilters } from './components/input-filters';
 
 window.bootstrap = bootstrap;
 
@@ -24,4 +25,5 @@ document.addEventListener('DOMContentLoaded', () => {
   initPasswordToggles();
   initCharts();
   initReopenModal();
+  initInputFilters();
 });

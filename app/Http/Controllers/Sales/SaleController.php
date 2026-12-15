@@ -62,9 +62,9 @@ class SaleController extends Controller
             'items' => ['required', 'array', 'min:1'],
             'items.*.product_id' => ['required', 'distinct', Rule::in($catalog->keys())],
             'items.*.quantity' => ['required', 'integer', 'min:1', 'max:999'],
-            'discount' => ['nullable', 'numeric', 'min:0'],
+            'discount' => ['nullable', 'numeric', 'decimal:0,2', 'min:0'],
             'discount_reason' => ['nullable', 'string', 'max:120'],
-            'tendered' => ['nullable', 'required_if:payment_type,cash', 'numeric', 'min:0'],
+            'tendered' => ['nullable', 'required_if:payment_type,cash', 'numeric', 'decimal:0,2', 'min:0'],
             'owner_approved' => ['nullable', 'boolean'],
         ], [
             'customer_id.required_if' => 'Choose the trusted customer this credit sale is charged to.',

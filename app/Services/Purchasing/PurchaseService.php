@@ -315,11 +315,23 @@ class PurchaseService
 
             $number = DocumentNumber::next('DR');
             $id = DocumentNumber::id($number);
+            // The invoice total is as printed, for everything the agent delivered. Rejected items go
+            // back with the agent at once, so their value is taken off: the rest is payable.
             $invoiceTotal = round((float) $data['invoice_total'], 2);
+            $returned = round($lines->sum(fn ($l) => $l['rejected'] * $l['unit_cost']), 2);
+            $payable = round($invoiceTotal - $returned, 2);
+            if ($payable < 0) {
+                throw ValidationException::withMessages(['invoice_total' => 'The invoice total must include the rejected items ('.Format::money($returned).').']);
+            }
+            // Received now; a delivery entered for an earlier day is timed within that day's store hours.
+            $receivedAt = Carbon::parse($data['date'].' '.now()->format('H:i:s'));
+            if ($receivedAt->toDateString() < today()->toDateString()) {
+                $receivedAt = StoreHours::clamp($receivedAt);
+            }
             Procedure::call('delivery_add', [
-                'actor' => auth()->id(), 'id' => $id, 'order_id' => $orderId, 'received_at' => StoreHours::clamp(Carbon::parse($data['date'].' '.now()->format('H:i:s')))->toDateTimeString(),
+                'actor' => auth()->id(), 'id' => $id, 'order_id' => $orderId, 'received_at' => $receivedAt->toDateTimeString(),
                 'notes' => filled($data['notes'] ?? null) ? trim($data['notes']) : null, 'lines' => $lines->all(),
-                'invoice' => trim($data['invoice']), 'invoice_date' => $data['date'], 'invoice_amount' => $invoiceTotal,
+                'invoice' => trim($data['invoice']), 'invoice_date' => $data['date'], 'invoice_amount' => $payable,
                 'adjustment_note' => filled($data['adjustment_note'] ?? null) ? trim($data['adjustment_note']) : null,
             ], 'lines');
 
@@ -342,6 +354,8 @@ class PurchaseService
                     ['field' => 'Accepted', 'old' => null, 'new' => (string) $lines->sum('accepted')],
                     ['field' => 'Rejected', 'old' => null, 'new' => (string) $lines->sum('rejected')],
                     ['field' => 'Invoice total', 'old' => null, 'new' => Format::money($invoiceTotal)],
+                    ...($returned > 0 ? [['field' => 'Rejected, returned to the agent', 'old' => null, 'new' => '− '.Format::money($returned)]] : []),
+                    ['field' => 'Payable', 'old' => null, 'new' => Format::money($payable)],
                     ...$costChanges,
                 ], $data['adjustment_note'] ?? null);
 
@@ -471,6 +485,9 @@ class PurchaseService
                 $d->accepted = $d->lines->sum('accepted');
                 $d->rejected = $d->lines->sum('rejected');
                 $d->goods_value = round($d->lines->sum('total'), 2);
+                // invoice_total is what is payable: the printed invoice less the rejected items,
+                // which went back with the agent (receiveDelivery()).
+                $d->rejected_value = round($d->lines->sum(fn ($l) => $l->rejected * $l->unit_cost), 2);
                 $d->adjustment = round($d->invoice_total - $d->goods_value, 2);
                 $d->adjustment_note ??= null;
                 $d->notes ??= null;

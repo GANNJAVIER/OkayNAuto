@@ -27,10 +27,10 @@ class PayablePaymentController extends Controller
         }
 
         $data = $request->validate([
-            'amount' => ['required', 'numeric', 'min:0.01', 'max:'.$invoice->balance],
+            'amount' => ['required', 'numeric', 'decimal:0,2', 'min:0.01', 'max:'.$invoice->balance],
             'paid_on' => ['required', 'date', 'before_or_equal:today'],
             'method' => ['required', Rule::enum(PaymentMethod::class)->only(PaymentMethod::forSuppliers())],
-            'reference' => ['required', 'string', 'max:40'],
+            'reference' => ['required', 'string', 'max:40', 'regex:'.\App\Support\Input::REFERENCE],
             'note' => ['nullable', 'string', 'max:255'],
         ], [
             'amount.max' => 'The amount cannot be more than the balance of '.Format::money($invoice->balance).'.',

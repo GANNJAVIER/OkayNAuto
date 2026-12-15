@@ -66,20 +66,20 @@ class DeliveryController extends Controller
             'order_id' => ['required'],
             'date' => ['required', 'date', 'after_or_equal:'.$order->date, 'before_or_equal:today'],
             // An invoice number is unique per supplier (two suppliers may both use INV-0001).
-            'invoice' => ['required', 'string', 'max:40', function ($attribute, $value, $fail) use ($suppliers, $order) {
+            'invoice' => ['required', 'string', 'max:40', 'regex:'.\App\Support\Input::REFERENCE, function ($attribute, $value, $fail) use ($suppliers, $order) {
                 $used = $suppliers->payables(['supplier' => $order->supplier_id])->pluck('invoice')->map(fn ($i) => mb_strtolower($i));
                 if ($used->contains(mb_strtolower(trim((string) $value)))) {
                     $fail('This invoice is already recorded in Accounts Payable.');
                 }
             }],
-            'invoice_total' => ['required', 'numeric', 'min:0', 'max:10000000'],
+            'invoice_total' => ['required', 'numeric', 'decimal:0,2', 'min:0', 'max:10000000'],
             'adjustment_note' => ['nullable', 'string', 'max:120'],
             'notes' => ['nullable', 'string', 'max:500'],
             'lines' => ['required', 'array'],
-            'lines.*.accepted' => ['nullable', 'integer', 'min:0'],
-            'lines.*.rejected' => ['nullable', 'integer', 'min:0'],
+            'lines.*.accepted' => ['nullable', 'integer', 'min:0', 'max:100000'],
+            'lines.*.rejected' => ['nullable', 'integer', 'min:0', 'max:100000'],
             'lines.*.reject_reason' => ['nullable', Rule::enum(RejectReason::class)],
-            'lines.*.unit_cost' => ['required', 'numeric', 'min:0.01', 'max:1000000'],
+            'lines.*.unit_cost' => ['required', 'numeric', 'decimal:0,2', 'min:0.01', 'max:1000000'],
         ], [
             'invoice.required' => "Enter the number on the supplier's invoice.",
             'invoice.not_in' => 'This invoice is already recorded in Accounts Payable.',
@@ -91,6 +91,7 @@ class DeliveryController extends Controller
 
         $errors = [];
         $goods = 0.0;
+        $returned = 0.0; // value of the rejected items, sent back with the agent
         $accepted = $rejected = 0;
 
         foreach ($data['lines'] as $productId => $line) {
@@ -110,6 +111,7 @@ class DeliveryController extends Controller
                 $errors["lines.$productId.reject_reason"] = 'Say why items were rejected.';
             }
             $goods += $ok * (float) $line['unit_cost'];
+            $returned += $bad * (float) $line['unit_cost'];
             $accepted += $ok;
             $rejected += $bad;
         }
@@ -117,17 +119,27 @@ class DeliveryController extends Controller
         if ($accepted + $rejected === 0) {
             $errors['lines'] = 'Enter what arrived: at least one item accepted or rejected.';
         }
-        if (abs($data['invoice_total'] - $goods) >= 0.01 && blank($data['adjustment_note'] ?? null)) {
-            $errors['adjustment_note'] = 'The invoice differs from the accepted goods ('.Format::money($goods).'). Say why, for example a delivery charge or a discount.';
+        // The invoice is for everything the agent delivered; the rejected items go back with the
+        // agent, so only the accepted goods (plus any charge or discount) are payable.
+        $delivered = $goods + $returned;
+        if (abs($data['invoice_total'] - $delivered) >= 0.01 && blank($data['adjustment_note'] ?? null)) {
+            $errors['adjustment_note'] = 'The invoice differs from the goods delivered ('.Format::money($delivered).'). Say why, for example a delivery charge or a discount.';
+        }
+        if ($returned > 0 && $data['invoice_total'] - $returned < 0) {
+            $errors['invoice_total'] = 'The invoice total must include the rejected items ('.Format::money($returned).'), which are taken off what is payable.';
         }
         if ($errors) {
             throw ValidationException::withMessages($errors);
         }
 
         $saved = $this->purchasing->receiveDelivery($order->id, $data);
+        $due = \Illuminate\Support\Carbon::parse($data['date'])->addDays($order->payment_term->days());
 
+        // Nothing is paid now: the invoice is a payable the owner settles by its due date.
         return redirect()->route('purchasing.orders.show', [$order->id])
-            ->with('success', "{$saved->number} received: {$accepted} accepted".($rejected ? ", {$rejected} rejected" : '').'. Stock, costs and Accounts Payable are updated.');
+            ->with('success', "{$saved->number} received: {$accepted} accepted"
+                .($rejected ? ", {$rejected} rejected and returned to the agent" : '')
+                .'. '.Format::money($saved->invoice_total)." added to Accounts Payable, due {$due->format('M d, Y')}.");
     }
 
     public function show(int $delivery, SupplierReturnService $returns): View

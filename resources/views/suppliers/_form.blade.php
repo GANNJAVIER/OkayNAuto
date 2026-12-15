@@ -22,13 +22,13 @@
                         :selected="$supplier?->payment_term?->value" placeholder="Select…" required help="Counted from the delivery date." />
                 </div>
                 <div class="col-md-4">
-                    <x-form.input name="phone" label="Phone" type="tel" :value="$supplier?->phone" required placeholder="0917-555-0142" />
+                    <x-form.input name="phone" label="Phone" type="tel" :value="$supplier?->phone" required placeholder="09175550142" help="Digits only, 7 to 13 (landline or mobile)." data-input="phone" inputmode="tel" maxlength="16" />
                 </div>
                 <div class="col-md-4">
                     <x-form.input name="email" label="Email" type="email" :value="$supplier?->email" placeholder="Optional" />
                 </div>
                 <div class="col-md-4">
-                    <x-form.input name="tin" label="TIN" :value="$supplier?->tin" placeholder="000-000-000-000" help="Optional" />
+                    <x-form.input name="tin" label="TIN" :value="$supplier?->tin" placeholder="000-000-000-000" help="Optional. 12 digits; the dashes are added for you." data-input="tin" inputmode="numeric" maxlength="17" />
                 </div>
                 <div class="col-12">
                     <x-form.input name="address" label="Address" :value="$supplier?->address" placeholder="Street, barangay, city" />

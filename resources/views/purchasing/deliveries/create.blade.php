@@ -7,7 +7,6 @@
 @use('Illuminate\Support\Str')
 
 @section('content')
-    @include('partials.store-closed')
     <x-page-header :title="'Receive delivery '.$number" subtitle="Check what arrived against the purchase order. Accepted items go into stock; rejected items go back with the driver."
         :breadcrumbs="['Purchasing' => null, 'Deliveries' => route('purchasing.deliveries.index'), 'Receive' => null]" />
 
@@ -119,14 +118,14 @@
                     <x-card title="Supplier's invoice" class="mb-3">
                         <x-form.input name="date" type="date" label="Date received" :value="today()->toDateString()" required :min="$order->date" :max="today()->toDateString()" />
                         <x-form.input name="invoice" label="Invoice number" required maxlength="40" placeholder="As printed on the invoice" />
-                        <x-form.input name="invoice_total" type="number" label="Invoice total" required min="0" step="0.01"
+                        <x-form.input name="invoice_total" type="number" label="Invoice total" required min="0" step="0.01" help="As printed, for everything the agent delivered. Rejected items go back with the agent and are taken off what is payable."
                             :prepend="config('okaynauto.currency.symbol')" data-receive-invoice />
                         <div class="small mb-3" data-receive-difference></div>
                         <x-form.input name="adjustment_note" label="Reason for any difference" maxlength="120" placeholder="e.g. Delivery charge, discount" />
                         <x-form.textarea name="notes" label="Notes" rows="2" maxlength="500" />
                     </x-card>
                     <div class="d-grid gap-2">
-                        <button class="btn btn-primary btn-lg" data-confirm="Accepted items go into stock and the invoice is added to Accounts Payable." data-confirm-title="Receive this delivery?">
+                        <button class="btn btn-primary btn-lg" data-confirm="Accepted items go into stock. Rejected items go back with the agent. The rest of the invoice is added to Accounts Payable, to be paid by its due date." data-confirm-title="Receive this delivery?">
                             <i class="bi bi-box-arrow-in-down"></i> Receive delivery
                         </button>
                         <a href="{{ route('purchasing.orders.show', $order->id) }}" class="btn btn-light">Back to {{ $order->number }}</a>

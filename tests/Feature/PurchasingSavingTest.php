@@ -39,11 +39,15 @@ class PurchasingSavingTest extends TestCase
         return (int) DB::table('products')->where('id', $productId)->value('stock');
     }
 
-    /** PO-0062 (Bayview): 10 wiper blades at ₱280 and 4 brake pads at ₱1,050, nothing received yet. */
+    /**
+     * PO-0062 (Bayview): 10 wiper blades at ₱280 and 4 brake pads at ₱1,050, nothing received yet.
+     * The invoice (₱6,050) is for everything delivered; the rejected brake pad (₱1,050) goes back
+     * with the agent, so ₱5,000 is payable.
+     */
     private function receiveOn62(array $override = []): TestResponse
     {
         return $this->post('/purchasing/deliveries', $override + [
-            'order_id' => 62, 'date' => today()->toDateString(), 'invoice' => 'INV-B-8900', 'invoice_total' => 5000,
+            'order_id' => 62, 'date' => today()->toDateString(), 'invoice' => 'INV-B-8900', 'invoice_total' => 6050,
             'lines' => [
                 8 => ['accepted' => 10, 'rejected' => 0, 'unit_cost' => 290],
                 4 => ['accepted' => 2, 'rejected' => 1, 'reject_reason' => 'damaged', 'unit_cost' => 1050],
@@ -57,7 +61,7 @@ class PurchasingSavingTest extends TestCase
             'supplier_id' => 3, 'expected' => today()->addDays(2)->toDateString(), 'notes' => 'Call before delivering.',
             'lines' => [['product_id' => 1, 'quantity' => 12, 'unit_cost' => 230], ['product_id' => 6, 'quantity' => 5, 'unit_cost' => 280]],
         ])->assertSessionHasNoErrors()->assertRedirect(route('purchasing.orders.show', 63))
-            ->assertSessionHas('success', 'PO-0063 for ₱4,160.00 sent to Southpoint Motorworks Supply.');
+            ->assertSessionHas('success', 'PO-0063 ordered from Southpoint Motorworks Supply (₱4,160.00). Nothing is paid now: the invoice goes to Accounts Payable when the delivery is received.');
 
         $this->assertDatabaseHas('purchase_orders', ['id' => 63, 'supplier_id' => 3, 'ordered_by' => 1, 'notes' => 'Call before delivering.', 'cancelled_at' => null]);
         $this->assertSame(2, DB::table('purchase_order_lines')->where('purchase_order_id', 63)->count());
@@ -106,7 +110,8 @@ class PurchasingSavingTest extends TestCase
         $pads = $this->stock(4);
 
         $this->receiveOn62()->assertSessionHasNoErrors()->assertRedirect(route('purchasing.orders.show', 62))
-            ->assertSessionHas('success', 'DR-0032 received: 12 accepted, 1 rejected. Stock, costs and Accounts Payable are updated.');
+            ->assertSessionHas('success', 'DR-0032 received: 12 accepted, 1 rejected and returned to the agent. ₱5,000.00 added to Accounts Payable, due '
+                .today()->addDays(30)->format('M d, Y').'.');
 
         // Stock: only accepted items, through the ledger.
         $this->assertSame($wipers + 10, $this->stock(8));
@@ -121,7 +126,7 @@ class PurchasingSavingTest extends TestCase
         $offer = app(SupplierCostService::class)->costsByProduct()->firstWhere('id', 8)->offers->firstWhere('supplier_id', 2);
         $this->assertEquals(290, $offer->cost);
 
-        // Accounts Payable: the invoice, due after Bayview's 30 days.
+        // Accounts Payable: the invoice less the rejected pad sent back with the agent, due after Bayview's 30 days.
         $invoice = DB::table('supplier_invoices')->where('delivery_id', 32)->first();
         $this->assertSame('INV-B-8900', $invoice->invoice);
         $this->assertEquals(5000, $invoice->amount);
@@ -129,12 +134,29 @@ class PurchasingSavingTest extends TestCase
         $this->get('/suppliers/payables')->assertSee('INV-B-8900');
 
         $changes = collect(json_decode($this->audit('Received delivery', 'DR-0032')->changes, true))->pluck('new', 'field');
-        $this->assertSame(['12', '1', '₱5,000.00', '₱290.00'], [$changes['Accepted'], $changes['Rejected'], $changes['Invoice total'], $changes['Cost of Wiper Blade 22"']]);
+        $this->assertSame(['12', '1', '₱6,050.00', '− ₱1,050.00', '₱5,000.00', '₱290.00'],
+            [$changes['Accepted'], $changes['Rejected'], $changes['Invoice total'], $changes['Rejected, returned to the agent'], $changes['Payable'], $changes['Cost of Wiper Blade 22"']]);
 
         // The order shows it: one brake pad is still to come.
         $this->get('/purchasing/purchase-orders/62')->assertSee('Partially delivered')->assertSee('DR-0032');
         $this->get('/purchasing/deliveries')->assertSee('DR-0032');
-        $this->get('/purchasing/deliveries/32')->assertOk()->assertSee('INV-B-8900');
+        $this->get('/purchasing/deliveries/32')->assertOk()->assertSee('INV-B-8900')
+            ->assertSeeInOrder(['1 rejected, returned to the agent', 'not payable: ₱1,050.00', 'Payable to Bayview', '₱5,000.00']);
+    }
+
+    public function test_a_rejected_item_goes_back_with_the_agent_and_is_not_payable(): void
+    {
+        // 4 wipers on the invoice at ₱280 (₱1,120); 1 is damaged and handed back, so ₱840 is owed.
+        $line = [8 => ['accepted' => 3, 'rejected' => 1, 'reject_reason' => 'damaged', 'unit_cost' => 280]];
+
+        // The invoice must cover the rejected item too.
+        $this->receiveOn62(['invoice_total' => 200, 'adjustment_note' => 'x', 'lines' => $line])->assertSessionHasErrors('invoice_total');
+
+        $this->receiveOn62(['invoice_total' => 1120, 'lines' => $line])->assertSessionHasNoErrors();
+        $this->assertEquals(840, DB::table('supplier_invoices')->where('delivery_id', 32)->value('amount'));
+        $this->assertDatabaseHas('supplier_invoices', ['delivery_id' => 32, 'adjustment_note' => null]);
+        $this->assertDatabaseMissing('supplier_payments', ['supplier_invoice_id' => DB::table('supplier_invoices')->where('delivery_id', 32)->value('id')]);
+        $this->assertDatabaseHas('stock_movements', ['reference' => 'DR-0032', 'product_id' => 8, 'quantity' => 3]);
     }
 
     public function test_delivery_refuses_more_than_outstanding_and_wrong_roles(): void
@@ -160,7 +182,7 @@ class PurchasingSavingTest extends TestCase
 
     public function test_received_order_takes_no_more_deliveries(): void
     {
-        $this->receiveOn62(['invoice_total' => 5950, 'lines' => [
+        $this->receiveOn62(['invoice_total' => 7000, 'lines' => [
             8 => ['accepted' => 10, 'rejected' => 0, 'unit_cost' => 280], 4 => ['accepted' => 3, 'rejected' => 1, 'reject_reason' => 'damaged', 'unit_cost' => 1050],
         ]])->assertSessionHasNoErrors();
         $this->get('/purchasing/purchase-orders/62')->assertSee('Delivered');

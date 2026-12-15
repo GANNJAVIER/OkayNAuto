@@ -363,8 +363,8 @@ class SalesSavingTest extends TestCase
 
         $this->put("/billing/customers/{$customer->id}", ['phone' => '0917 555 0333'] + $form)
             ->assertRedirect(route('billing.customers.show', $customer->id))->assertSessionHas('success', 'Dela Paz Motors updated.');
-        $this->assertDatabaseHas('customers', ['id' => $customer->id, 'phone' => '0917 555 0333']);
-        $this->assertEquals([['field' => 'Phone', 'old' => '0917 555 0222', 'new' => '0917 555 0333']],
+        $this->assertDatabaseHas('customers', ['id' => $customer->id, 'phone' => '09175550333']);
+        $this->assertEquals([['field' => 'Phone', 'old' => '09175550222', 'new' => '09175550333']],
             json_decode($this->audit('Edited customer', 'Dela Paz Motors')->changes, true));
         $this->put('/billing/customers/1', ['name' => 'Dela Paz Motors'] + $form)->assertSessionHasErrors('name');
 

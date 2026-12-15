@@ -8,7 +8,6 @@
 @use('App\Enums\SaleStatus')
 
 @section('content')
-    @include('partials.store-closed')
     <x-page-header title="Return or exchange" :subtitle="'Return '.$number.' · against one receipt'"
         :breadcrumbs="['Sales' => null, 'Returns & exchanges' => route('sales.returns.index'), 'New return' => null]" />
 

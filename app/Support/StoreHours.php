@@ -7,9 +7,9 @@ use Illuminate\Support\Carbon;
 
 /**
  * When the shop is open (config okaynauto.store_hours): Monday to Saturday
- * 7 AM to 3 PM, Sunday 7 AM to 12 NN. Sales, returns, purchase orders,
- * deliveries and supplier returns are recorded only while it is open
- * (App\Http\Middleware\EnsureStoreOpen).
+ * 7 AM to 3 PM, Sunday 7 AM to 12 NN. The website can be used at any hour;
+ * the sample and generated records fall inside these hours, and a delivery
+ * entered for an earlier day is timed within that day's hours (clamp()).
  */
 class StoreHours
 {
@@ -54,14 +54,5 @@ class StoreHours
         $span = fn (array $w) => Carbon::parse($w[0])->format('g:i A').' – '.Carbon::parse($w[1])->format('g:i A');
 
         return 'Mon–Sat '.$span($hours['weekdays']).', Sun '.$span($hours['sunday']);
-    }
-
-    public static function closedMessage(): string
-    {
-        $now = now();
-        $next = $now->lt(self::opensAt($now)) ? self::opensAt($now) : self::opensAt($now->copy()->addDay());
-
-        return 'The shop is closed, so no transactions can be recorded now. Store hours: '.self::label()
-            .'. It opens again '.($next->isToday() ? 'today' : $next->format('l')).' at '.$next->format('g:i A').'.';
     }
 }

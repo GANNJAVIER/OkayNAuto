@@ -10,7 +10,7 @@
                     <x-form.input name="contact_person" label="Contact person" :value="$customer?->contact_person" maxlength="80" />
                 </div>
                 <div class="col-sm-6">
-                    <x-form.input name="phone" label="Phone" :value="$customer?->phone" required maxlength="30" />
+                    <x-form.input name="phone" label="Phone" type="tel" :value="$customer?->phone" required placeholder="09175550142" data-input="phone" inputmode="tel" maxlength="16" />
                 </div>
             </div>
             <x-form.textarea name="address" label="Address" :value="$customer?->address" rows="2" />

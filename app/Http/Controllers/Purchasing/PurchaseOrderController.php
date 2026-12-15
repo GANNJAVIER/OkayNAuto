@@ -80,7 +80,7 @@ class PurchaseOrderController extends Controller
             'lines' => ['required', 'array', 'min:1'],
             'lines.*.product_id' => ['required', 'distinct', Rule::in($catalog->keys()->all())],
             'lines.*.quantity' => ['required', 'integer', 'min:1', 'max:9999'],
-            'lines.*.unit_cost' => ['required', 'numeric', 'min:0.01', 'max:1000000'],
+            'lines.*.unit_cost' => ['required', 'numeric', 'decimal:0,2', 'min:0.01', 'max:1000000'],
         ], [
             'supplier_id.required' => 'Choose the supplier.',
             'supplier_id.in' => 'Choose an active supplier.',
@@ -105,8 +105,11 @@ class PurchaseOrderController extends Controller
 
         $saved = $this->purchasing->createOrder($data);
 
+        // An order is not a payment: nothing is owed until the delivery is received, and then
+        // the invoice is a payable the owner settles by its due date.
         return redirect()->route('purchasing.orders.show', [$saved->id])
-            ->with('success', "{$saved->number} for ".Format::money($saved->ordered_value)." sent to {$saved->supplier}.");
+            ->with('success', "{$saved->number} ordered from {$saved->supplier} (".Format::money($saved->ordered_value)
+                .'). Nothing is paid now: the invoice goes to Accounts Payable when the delivery is received.');
     }
 
     public function show(int $order, SupplierReturnService $returns): View

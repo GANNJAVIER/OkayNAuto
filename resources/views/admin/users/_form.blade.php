@@ -21,7 +21,7 @@
                         help="Used to sign in. Lowercase letters, numbers, dot or underscore." data-user-username />
                 </div>
                 <div class="col-md-6">
-                    <x-form.input name="phone" label="Mobile number" type="tel" :value="$user?->phone" placeholder="0917-555-0142" help="Optional" />
+                    <x-form.input name="phone" label="Mobile number" type="tel" :value="$user?->phone" placeholder="09175550142" help="Optional. Digits only." data-input="phone" inputmode="tel" maxlength="16" />
                 </div>
                 <div class="col-md-6">
                     <x-form.input name="email" label="Email" type="email" :value="$user?->email" placeholder="Optional" />

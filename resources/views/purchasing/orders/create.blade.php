@@ -5,7 +5,6 @@
 @use('App\Enums\StockStatus')
 
 @section('content')
-    @include('partials.store-closed')
     <x-page-header :title="'New purchase order '.$number" subtitle="Order from one supplier: only the products it sells can be added. Costs start at its last cost or quote; change them if the supplier quotes differently."
         :breadcrumbs="['Purchasing' => null, 'Purchase orders' => route('purchasing.orders.index'), 'New' => null]" />
 

@@ -51,11 +51,11 @@ class SalesSeeder extends Seeder
     private function customers(): void
     {
         $customers = [
-            ['id' => 1, 'name' => 'ABC Company', 'contact_person' => 'Carlos Mendoza', 'phone' => '0917 555 0101', 'address' => 'Purok 2, Brgy. Poblacion', 'approved_on' => '2026-03-14', 'notes' => 'Fleet of delivery vans; pays by check.'],
-            ['id' => 2, 'name' => 'Rizal Trucking', 'contact_person' => 'Lito Rizal', 'phone' => '0918 555 0144', 'address' => 'National Highway, Brgy. San Roque', 'approved_on' => '2026-05-02', 'notes' => null],
-            ['id' => 3, 'name' => 'Garcia Hardware', 'contact_person' => 'Elena Garcia', 'phone' => '0927 555 0178', 'address' => 'Rizal St., Brgy. Centro', 'approved_on' => '2026-06-20', 'notes' => null],
-            ['id' => 4, 'name' => 'Santos Auto Repair', 'contact_person' => 'Ramon Santos', 'phone' => '0935 555 0112', 'address' => 'Mabini St., Brgy. Malinis', 'approved_on' => '2026-08-09', 'notes' => 'Sometimes pays ahead.'],
-            ['id' => 5, 'name' => 'Lopez Transport', 'contact_person' => 'Grace Lopez', 'phone' => '0945 555 0190', 'address' => 'Bonifacio Ave., Brgy. Bagong Silang', 'approved_on' => '2026-11-30', 'notes' => 'New account.'],
+            ['id' => 1, 'name' => 'ABC Company', 'contact_person' => 'Carlos Mendoza', 'phone' => '09175550101', 'address' => 'Purok 2, Brgy. Poblacion', 'approved_on' => '2026-03-14', 'notes' => 'Fleet of delivery vans; pays by check.'],
+            ['id' => 2, 'name' => 'Rizal Trucking', 'contact_person' => 'Lito Rizal', 'phone' => '09185550144', 'address' => 'National Highway, Brgy. San Roque', 'approved_on' => '2026-05-02', 'notes' => null],
+            ['id' => 3, 'name' => 'Garcia Hardware', 'contact_person' => 'Elena Garcia', 'phone' => '09275550178', 'address' => 'Rizal St., Brgy. Centro', 'approved_on' => '2026-06-20', 'notes' => null],
+            ['id' => 4, 'name' => 'Santos Auto Repair', 'contact_person' => 'Ramon Santos', 'phone' => '09355550112', 'address' => 'Mabini St., Brgy. Malinis', 'approved_on' => '2026-08-09', 'notes' => 'Sometimes pays ahead.'],
+            ['id' => 5, 'name' => 'Lopez Transport', 'contact_person' => 'Grace Lopez', 'phone' => '09455550190', 'address' => 'Bonifacio Ave., Brgy. Bagong Silang', 'approved_on' => '2026-11-30', 'notes' => 'New account.'],
         ];
         $owner = $this->user('Store Owner');
 

@@ -18,7 +18,6 @@
 @endphp
 
 @section('content')
-    @include('partials.store-closed')
     <x-page-header title="New sale" :subtitle="'Receipt '.$number.' · '.$currentUser->name"
         :breadcrumbs="['Sales' => route('sales.index'), 'New sale' => null]">
         <a href="{{ route('sales.index') }}" class="btn btn-outline-secondary">Sales history</a>

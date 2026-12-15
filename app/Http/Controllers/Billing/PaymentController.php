@@ -45,9 +45,9 @@ class PaymentController extends Controller
         $data = $request->validate([
             'customer_id' => ['required', Rule::in(array_keys($customers->options()))],
             'date' => ['required', 'date', 'before_or_equal:today'],
-            'amount' => ['required', 'numeric', 'min:0.01', 'max:10000000'],
+            'amount' => ['required', 'numeric', 'decimal:0,2', 'min:0.01', 'max:10000000'],
             'method' => ['required', Rule::enum(PaymentMethod::class)],
-            'reference_no' => ['nullable', 'required_unless:method,cash', 'string', 'max:40'],
+            'reference_no' => ['nullable', 'required_unless:method,cash', 'string', 'max:40', 'regex:'.\App\Support\Input::REFERENCE],
             'notes' => ['nullable', 'string', 'max:500'],
         ], [
             'customer_id.required' => 'Choose the customer who paid.',
@@ -80,9 +80,9 @@ class PaymentController extends Controller
         $record = $this->payments->find($payment);
 
         $data = $request->validate([
-            'amount' => ['required', 'numeric', 'min:0.01', 'max:10000000'],
+            'amount' => ['required', 'numeric', 'decimal:0,2', 'min:0.01', 'max:10000000'],
             'method' => ['required', Rule::enum(PaymentMethod::class)],
-            'reference_no' => ['nullable', 'required_unless:method,cash', 'string', 'max:40'],
+            'reference_no' => ['nullable', 'required_unless:method,cash', 'string', 'max:40', 'regex:'.\App\Support\Input::REFERENCE],
             'reason' => ['required', 'string', 'max:255'],
         ], [
             'reference_no.required_unless' => 'Enter the check number.',

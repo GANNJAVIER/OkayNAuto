@@ -8,6 +8,7 @@ use App\Http\Controllers\Controller;
 use App\Services\Purchasing\PurchaseService;
 use App\Services\Suppliers\SupplierCostService;
 use App\Services\Suppliers\SupplierService;
+use App\Support\Input;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -124,19 +125,19 @@ class SupplierController extends Controller
     private function rules(): array
     {
         return [
-            'name' => ['required', 'string', 'max:120'],
+            'name' => Input::businessName(),
             'payment_term' => ['required', Rule::enum(PaymentTerm::class)],
-            'phone' => ['required', 'string', 'max:30'],
-            'email' => ['nullable', 'email', 'max:120'],
+            'phone' => Input::phone(required: true),
+            'email' => Input::email(),
             'address' => ['nullable', 'string', 'max:255'],
-            'tin' => ['nullable', 'regex:/^\d{3}-\d{3}-\d{3}-\d{3,5}$/'],
+            'tin' => Input::tin(),
             'notes' => ['nullable', 'string', 'max:500'],
             'agents' => ['array'],
-            'agents.*.name' => ['required_with:agents.*.phone,agents.*.messenger', 'nullable', 'string', 'max:80'],
+            'agents.*.name' => ['required_with:agents.*.phone,agents.*.messenger', ...Input::person()],
             'agents.*.role' => ['nullable', 'string', 'max:60'],
-            'agents.*.phone' => ['nullable', 'string', 'max:30'],
+            'agents.*.phone' => Input::phone(),
             'agents.*.messenger' => ['nullable', 'string', 'max:80'],
-            'primary_agent' => ['nullable', 'integer'],
+            'primary_agent' => ['nullable', 'integer', 'min:0', 'max:1000'],
         ];
     }
 
@@ -146,6 +147,7 @@ class SupplierController extends Controller
      */
     private function dropBlankAgents(Request $request): void
     {
+        Input::prepare($request, phones: ['phone', 'agents.*.phone'], tins: ['tin'], emails: ['email']);
         $agents = array_filter(
             (array) $request->input('agents', []),
             fn ($agent) => is_array($agent) && collect($agent)->only(['name', 'phone', 'messenger'])->filter(fn ($v) => trim((string) $v) !== '')->isNotEmpty(),
@@ -159,7 +161,7 @@ class SupplierController extends Controller
      */
     private function messages(): array
     {
-        return ['tin.regex' => 'Enter the TIN as 000-000-000-000 (the last part has 3 to 5 digits).'];
+        return Input::messages(phones: ['phone', 'agents.*.phone'], people: ['agents.*.name']);
     }
 
     /**
