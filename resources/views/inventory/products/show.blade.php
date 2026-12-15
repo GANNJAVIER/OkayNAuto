@@ -97,7 +97,7 @@
     @endcan
 
     @can('inventory_costs')
-    <x-card title="Price history" flush class="mt-3">
+    <x-card title="Price history" flush class="mt-3" id="price-history">
         <x-data-table>
             <x-slot:head>
                 <th>Effective from</th>
@@ -108,10 +108,10 @@
                 <th>By</th>
             </x-slot:head>
             @foreach ($priceHistory as $entry)
-                <tr @class(['fw-semibold' => $loop->first])>
+                <tr @class(['fw-semibold' => $loop->first && $priceHistory->onFirstPage()])>
                     <td>
                         @date($entry->date)
-                        @if ($loop->first)<x-status-badge label="Current" variant="primary" class="ms-1" />@endif
+                        @if ($loop->first && $priceHistory->onFirstPage())<x-status-badge label="Current" variant="primary" class="ms-1" />@endif
                     </td>
                     <td>
                         {{ $entry->change }}
@@ -124,6 +124,7 @@
                 </tr>
             @endforeach
         </x-data-table>
+        <x-pagination :items="$priceHistory" noun="price change" />
         <x-slot:footer>
             <span class="small text-secondary">
                 <i class="bi bi-info-circle"></i>

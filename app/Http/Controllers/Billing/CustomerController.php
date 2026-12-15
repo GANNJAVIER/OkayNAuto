@@ -8,6 +8,7 @@ use App\Services\Billing\CustomerService;
 use App\Services\Billing\PaymentService;
 use App\Support\Format;
 use App\Support\Input;
+use App\Support\Pages;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -21,7 +22,7 @@ class CustomerController extends Controller
     public function index(Request $request): View
     {
         return view('billing.customers.index', [
-            'customers' => $this->customers->list($request->only('q', 'status')),
+            'customers' => Pages::of($this->customers->list($request->only('q', 'status'))),
             'summary' => $this->customers->summary(),
         ]);
     }
@@ -42,8 +43,15 @@ class CustomerController extends Controller
 
     public function show(int $customer): View
     {
+        $found = $this->customers->find($customer);
+
+        // Long histories (a loyal customer has thousands of receipts) are shown a page at a time;
+        // each list keeps its own page in the URL.
         return view('billing.customers.show', [
-            'customer' => $this->customers->find($customer),
+            'customer' => $found,
+            'unpaid' => Pages::of($found->open_receipts, pageName: 'unpaid', fragment: 'unpaid-receipts'),
+            'payments' => Pages::of($found->payments, pageName: 'payments', fragment: 'payments'),
+            'paidReceipts' => Pages::of($found->paid_receipts, pageName: 'paid', fragment: 'paid-receipts'),
         ]);
     }
 
@@ -100,11 +108,12 @@ class CustomerController extends Controller
         $data = $request->validate([
             'amount' => ['required', ...Input::money(max: (string) $found->advance)],
             'method' => ['required', Rule::enum(PaymentMethod::class)],
-            'reference_no' => ['required_unless:method,cash', ...Input::reference()],
+            'reference_no' => ['required_if:method,check', 'prohibited_if:method,cash', ...Input::reference()],
             'reason' => ['required', 'string', 'max:255'],
         ], [
             'amount.max' => 'The refund cannot be more than the advance of '.Format::money($found->advance).'.',
-            'reference_no.required_unless' => 'Enter the check number.',
+            'reference_no.required_if' => 'Enter the check number: it is required for a check.',
+            'reference_no.prohibited_if' => 'A cash refund has no check number. Clear it, or choose Check.',
         ] + Input::messages(phones: [], tins: [], emails: [], names: [], references: ['reference_no']), ['reference_no' => 'check number', 'reason' => 'reason for the refund']);
         PaymentController::ensureOwnerApproved($request);
 

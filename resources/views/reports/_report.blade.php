@@ -1,7 +1,10 @@
 {{--
     One report table (App\Services\Reports\Report): the same rows and totals
     as its CSV. Expects $report, and $exportUrl for the Export CSV link.
+    Long tables are shown 25 rows at a time, each table with its own page in
+    the URL; the totals row and the CSV always cover every row.
 --}}
+@php($rows = \App\Support\Pages::of($report->rows, 25, str_replace('-', '_', $report->key).'_page', 'report-'.$report->key))
 <x-card :title="$report->title" flush class="mb-4 ona-report" id="report-{{ $report->key }}">
     <x-slot:actions>
         {{ $actions ?? '' }}
@@ -19,7 +22,7 @@
             @endforeach
         </x-slot:head>
 
-        @forelse ($report->rows as $row)
+        @forelse ($rows as $row)
             <tr>
                 @foreach ($report->columns as $key => $column)
                     <td @class(['ona-num' => $report->isNumeric($key), 'text-nowrap' => $report->isUnbroken($key)])>
@@ -45,7 +48,7 @@
                     @foreach ($report->columns as $key => $column)
                         <td @class(['ona-num' => $report->isNumeric($key)])>
                             @if ($loop->first)
-                                Total
+                                {{ $rows->hasPages() ? 'Total, all pages' : 'Total' }}
                             @elseif (array_key_exists($key, $report->totals))
                                 {{ $report->display($key, $report->totals[$key]) }}
                             @endif
@@ -55,4 +58,5 @@
             </x-slot:foot>
         @endif
     </x-data-table>
+    <div class="d-print-none"><x-pagination :items="$rows" :noun="'row'" /></div>
 </x-card>

@@ -47,12 +47,13 @@ class PaymentController extends Controller
             'date' => ['required', 'date', 'before_or_equal:today'],
             'amount' => ['required', 'numeric', 'decimal:0,2', 'min:0.01', 'max:10000000'],
             'method' => ['required', Rule::enum(PaymentMethod::class)],
-            'reference_no' => ['nullable', 'required_unless:method,cash', 'string', 'max:40', 'regex:'.\App\Support\Input::REFERENCE],
+            'reference_no' => ['nullable', 'required_if:method,check', 'prohibited_if:method,cash', 'string', 'max:40', 'regex:'.\App\Support\Input::REFERENCE],
             'notes' => ['nullable', 'string', 'max:500'],
         ], [
             'customer_id.required' => 'Choose the customer who paid.',
             'date.before_or_equal' => 'The payment date cannot be in the future.',
-            'reference_no.required_unless' => 'Enter the check number.',
+            'reference_no.required_if' => 'Enter the check number: it is required for a check.',
+            'reference_no.prohibited_if' => 'A cash payment has no check number. Clear it, or choose Check.',
         ], ['reference_no' => 'check number']);
 
         $payment = $this->payments->record($data);
@@ -82,10 +83,11 @@ class PaymentController extends Controller
         $data = $request->validate([
             'amount' => ['required', 'numeric', 'decimal:0,2', 'min:0.01', 'max:10000000'],
             'method' => ['required', Rule::enum(PaymentMethod::class)],
-            'reference_no' => ['nullable', 'required_unless:method,cash', 'string', 'max:40', 'regex:'.\App\Support\Input::REFERENCE],
+            'reference_no' => ['nullable', 'required_if:method,check', 'prohibited_if:method,cash', 'string', 'max:40', 'regex:'.\App\Support\Input::REFERENCE],
             'reason' => ['required', 'string', 'max:255'],
         ], [
-            'reference_no.required_unless' => 'Enter the check number.',
+            'reference_no.required_if' => 'Enter the check number: it is required for a check.',
+            'reference_no.prohibited_if' => 'A cash payment has no check number. Clear it, or choose Check.',
             'reason.required' => 'Say why the payment is being corrected. It is kept in the audit trail.',
         ], ['reference_no' => 'check number', 'reason' => 'reason for the correction']);
         self::ensureOwnerApproved($request);

@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Purchasing;
 
 use App\Enums\RejectReason;
 use App\Http\Controllers\Controller;
+use App\Support\Pages;
 use App\Services\Purchasing\PurchaseService;
 use App\Services\Purchasing\SupplierReturnService;
 use App\Services\Suppliers\SupplierService;
@@ -29,7 +30,8 @@ class DeliveryController extends Controller
         $deliveries = $preview === 'empty' ? collect() : $this->purchasing->deliveries($filters);
 
         return view('purchasing.deliveries.index', [
-            'deliveries' => $deliveries,
+            'deliveries' => $deliveries, // the totals row and stat card count every delivery
+            'rows' => Pages::of($deliveries),
             'summary' => $this->purchasing->orderSummary(),
             'suppliers' => $suppliers->supplierOptions(),
             'filtered' => array_filter($filters) !== [],

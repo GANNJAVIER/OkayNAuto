@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Suppliers;
 use App\Enums\PaymentTerm;
 use App\Enums\SupplierStatus;
 use App\Http\Controllers\Controller;
+use App\Support\Pages;
 use App\Services\Purchasing\PurchaseService;
 use App\Services\Suppliers\SupplierCostService;
 use App\Services\Suppliers\SupplierService;
@@ -38,7 +39,7 @@ class SupplierController extends Controller
         $rows->each(fn ($s) => $s->products_count = $counts[$s->id] ?? 0);
 
         return view('suppliers.index', [
-            'suppliers' => $rows,
+            'suppliers' => Pages::of($rows),
             'filtered' => array_filter($filters) !== [],
             'loadError' => $preview === 'error',
             'stats' => [
@@ -76,6 +77,10 @@ class SupplierController extends Controller
 
         return view('suppliers.show', [
             'supplier' => $record,
+            'productPage' => Pages::of($record->products, pageName: 'products', fragment: 'products'),
+            'invoicePage' => Pages::of($record->payables, pageName: 'invoices', fragment: 'invoices'),
+            'paymentPage' => Pages::of($record->payments, pageName: 'payments', fragment: 'payments'),
+            'purchasePage' => Pages::of($record->purchases, pageName: 'purchases', fragment: 'purchases'),
             // Only products this supplier does not sell yet can be added.
             'productOptions' => array_diff_key(
                 $this->suppliers->productOptions(),

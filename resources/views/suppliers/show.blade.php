@@ -155,7 +155,7 @@
                                 <th>Last purchased</th>
                                 <th class="text-end position-relative"><span class="visually-hidden">Actions</span></th>
                             </x-slot:head>
-                            @forelse ($supplier->products as $product)
+                            @forelse ($productPage as $product)
                                 <tr>
                                     <td style="min-width: 220px">{{ $product->product }}<div class="small text-secondary">{{ $product->sku }} &middot; {{ $product->category }} &middot; per {{ $product->unit }}</div></td>
                                     <td class="ona-num">@money($product->cost)</td>
@@ -185,6 +185,7 @@
                                 <tr><td colspan="4"><x-empty-state icon="box-seam" title="No products linked">Add the products this supplier sells and their purchase cost.</x-empty-state></td></tr>
                             @endforelse
                         </x-data-table>
+                        <x-pagination :items="$productPage" noun="product" />
                     </div>
 
                     {{-- Invoices --}}
@@ -197,7 +198,7 @@
                                 <th class="ona-num">Balance</th>
                                 <th>Status</th>
                             </x-slot:head>
-                            @forelse ($supplier->payables as $payable)
+                            @forelse ($invoicePage as $payable)
                                 <tr>
                                     <td><a href="{{ route('suppliers.payables.show', $payable->id) }}" class="fw-semibold">{{ $payable->invoice }}</a><div class="small text-secondary">@date($payable->invoice_date) &middot; {{ $payable->delivery_ref }}</div></td>
                                     <td>@date($payable->due_date)<div>@include('suppliers._due', ['payable' => $payable])</div></td>
@@ -209,11 +210,12 @@
                                 <tr><td colspan="5"><x-empty-state icon="receipt" title="No invoices">Invoices appear here after a delivery from this supplier is accepted.</x-empty-state></td></tr>
                             @endforelse
                         </x-data-table>
+                        <x-pagination :items="$invoicePage" noun="invoice" />
                     </div>
 
                     {{-- Payments --}}
                     <div class="tab-pane fade" id="pane-payments" role="tabpanel" aria-labelledby="tab-payments" tabindex="0">
-                        @include('suppliers.payables._payments-table', ['payments' => $supplier->payments, 'showInvoice' => true, 'actions' => false])
+                        @include('suppliers.payables._payments-table', ['payments' => $paymentPage, 'showInvoice' => true, 'actions' => false])
                     </div>
 
                     {{-- Purchase history (owned by Purchasing) --}}
@@ -227,7 +229,7 @@
                                 <th class="ona-num">Amount</th>
                                 <th>Status</th>
                             </x-slot:head>
-                            @forelse ($supplier->purchases as $purchase)
+                            @forelse ($purchasePage as $purchase)
                                 <tr>
                                     <td><a href="{{ route('purchasing.orders.show', $purchase->order_id) }}" class="fw-semibold">{{ $purchase->po_ref }}</a><div class="small text-secondary">{{ $purchase->reference ?? 'Not delivered yet' }}</div></td>
                                     <td>@date($purchase->date)</td>
@@ -240,6 +242,7 @@
                                 <tr><td colspan="6"><x-empty-state icon="cart" title="No purchases yet">Purchase orders to this supplier will be listed here.</x-empty-state></td></tr>
                             @endforelse
                         </x-data-table>
+                        <x-pagination :items="$purchasePage" noun="purchase" />
                     </div>
                 </div>
             </div>

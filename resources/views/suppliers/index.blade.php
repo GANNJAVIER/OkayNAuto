@@ -122,11 +122,7 @@
                 @endforelse
             </x-data-table>
 
-            @if ($suppliers->isNotEmpty())
-                <x-slot:footer>
-                    <span class="small text-secondary">Showing {{ $suppliers->count() }} {{ \Illuminate\Support\Str::plural('supplier', $suppliers->count()) }}</span>
-                </x-slot:footer>
-            @endif
+            <x-pagination :items="$suppliers" noun="supplier" />
         </x-card>
     @endif
 @endsection

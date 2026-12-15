@@ -7,6 +7,7 @@ use App\Enums\PaymentType;
 use App\Enums\ReturnResolution;
 use App\Enums\SaleStatus;
 use App\Http\Controllers\Controller;
+use App\Support\Pages;
 use App\Services\Sales\ReturnService;
 use App\Services\Sales\SaleService;
 use App\Support\Format;
@@ -29,7 +30,7 @@ class ReturnController extends Controller
         $preview = $request->query('preview');
 
         return view('sales.returns.index', [
-            'returns' => $preview === 'empty' ? collect() : $this->returns->list($filters),
+            'returns' => Pages::of($preview === 'empty' ? collect() : $this->returns->list($filters)),
             'summary' => $this->returns->summary(),
             'filtered' => array_filter($filters) !== [],
             'loadError' => $preview === 'error',

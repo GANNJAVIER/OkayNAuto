@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Inventory;
 
 use App\Http\Controllers\Controller;
+use App\Support\Pages;
 use App\Services\Inventory\CategoryService;
 use App\Services\Inventory\ProductService;
 use App\Services\Inventory\StockMovementService;
@@ -23,7 +24,7 @@ class ProductController extends Controller
     public function index(Request $request): View
     {
         return view('inventory.products.index', [
-            'products' => $this->products->list($request->only('q', 'category', 'status')),
+            'products' => Pages::of($this->products->list($request->only('q', 'category', 'status'))),
             'summary' => $this->products->summary(),
             'categories' => $this->categories->names(),
         ]);
@@ -62,7 +63,7 @@ class ProductController extends Controller
         return view('inventory.products.show', [
             'product' => $this->products->find($product),
             'movements' => $this->movements->forProduct($product),
-            'priceHistory' => $this->products->priceHistory($product),
+            'priceHistory' => Pages::of($this->products->priceHistory($product), 10, 'prices', 'price-history'),
             'supplierCosts' => $supplierCosts->costsByProduct()->firstWhere('id', $product),
         ]);
     }

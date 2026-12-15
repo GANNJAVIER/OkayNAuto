@@ -62,5 +62,6 @@
                 </tr>
             @endforelse
         </x-data-table>
+        <x-pagination :items="$counts" noun="physical count" />
     </x-card>
 @endsection

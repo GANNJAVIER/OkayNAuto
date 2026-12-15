@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Enums\BackupStatus;
 use App\Enums\BackupType;
 use App\Http\Controllers\Controller;
+use App\Support\Pages;
 use App\Services\Admin\BackupService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -38,7 +39,9 @@ class BackupController extends Controller
                 ->values(),
             'schedule' => $this->backups->schedule(),
             'storage' => $this->backups->storage(),
-            'restores' => $preview === 'empty' ? collect() : $this->backups->restores(),
+            'restores' => $restores = $preview === 'empty' ? collect() : $this->backups->restores(),
+            'backupPage' => Pages::of($preview === 'empty' ? collect() : $all, 10, 'backups', 'backup-list'),
+            'restorePage' => Pages::of($restores, 10, 'restores', 'restore-history'),
             'replication' => $this->backups->replication(),
             'loadError' => $preview === 'error',
         ]);

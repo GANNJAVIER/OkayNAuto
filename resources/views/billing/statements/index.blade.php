@@ -21,7 +21,7 @@
                 <th class="ona-num">Balance</th>
                 <th></th>
             </x-slot:head>
-            @forelse ($statements as $statement)
+            @forelse ($rows as $statement)
                 <tr>
                     <td><a href="{{ route('billing.customers.show', $statement->customer_id) }}">{{ $statement->customer }}</a></td>
                     <td>
@@ -50,7 +50,7 @@
             @if ($statements->isNotEmpty())
                 <x-slot:foot>
                     <tr class="fw-semibold">
-                        <td>Total</td>
+                        <td>Total, all pages</td>
                         <td></td>
                         <td class="ona-num">@money($statements->sum('previous_balance'))</td>
                         <td class="ona-num">@money($statements->sum('charges'))</td>
@@ -61,5 +61,6 @@
                 </x-slot:foot>
             @endif
         </x-data-table>
+        <x-pagination :items="$rows" noun="statement" />
     </x-card>
 @endsection

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Billing;
 
 use App\Http\Controllers\Controller;
+use App\Support\Pages;
 use App\Services\Billing\StatementService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -19,7 +20,8 @@ class StatementController extends Controller
 
         return view('billing.statements.index', [
             'period' => $period,
-            'statements' => $this->statements->list($period),
+            'statements' => $statements = $this->statements->list($period), // the totals row counts every statement
+            'rows' => Pages::of($statements),
             'months' => $this->statements->months(),
         ]);
     }

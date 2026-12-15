@@ -83,5 +83,6 @@
                 </tr>
             @endforelse
         </x-data-table>
+        <x-pagination :items="$products" noun="product" />
     </x-card>
 @endsection

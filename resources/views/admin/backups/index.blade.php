@@ -57,7 +57,7 @@
 
         <div class="row g-3">
             <div class="col-xl-8">
-                <x-card title="Backups" flush class="mb-3">
+                <x-card title="Backups" flush class="mb-3" id="backup-list">
                     <x-data-table>
                         <x-slot:head>
                             <th>Backup</th>
@@ -68,7 +68,7 @@
                             <th class="text-end position-relative"><span class="visually-hidden">Actions</span></th>
                         </x-slot:head>
 
-                        @forelse ($backups as $backup)
+                        @forelse ($backupPage as $backup)
                             @php
                                 $failed = $backup->status === \App\Enums\BackupStatus::Failed;
                             @endphp
@@ -130,9 +130,10 @@
                             </tr>
                         @endforelse
                     </x-data-table>
+                    <x-pagination :items="$backupPage" noun="backup" />
                 </x-card>
 
-                <x-card title="Restore history" flush>
+                <x-card title="Restore history" flush id="restore-history">
                     <x-data-table>
                         <x-slot:head>
                             <th>Restored</th>
@@ -140,7 +141,7 @@
                             <th>Reason</th>
                             <th>Status</th>
                         </x-slot:head>
-                        @forelse ($restores as $restore)
+                        @forelse ($restorePage as $restore)
                             <tr>
                                 <td class="text-nowrap">@date($restore->at, 'M d, Y g:i A')<div class="small text-secondary">{{ $restore->by }} &middot; {{ $restore->duration }}</div></td>
                                 <td>
@@ -154,6 +155,7 @@
                             <tr><td colspan="4"><x-empty-state icon="arrow-counterclockwise" title="No restores yet">Restores are listed here with who did them and why.</x-empty-state></td></tr>
                         @endforelse
                     </x-data-table>
+                    <x-pagination :items="$restorePage" noun="restore" />
                 </x-card>
             </div>
 

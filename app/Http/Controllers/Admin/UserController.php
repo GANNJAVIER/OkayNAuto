@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Enums\Role;
 use App\Enums\UserStatus;
 use App\Http\Controllers\Controller;
+use App\Support\Pages;
 use App\Services\Admin\RoleService;
 use App\Services\Admin\UserService;
 use App\Support\Input;
@@ -33,7 +34,7 @@ class UserController extends Controller
         $active = $all->where('status', UserStatus::Active);
 
         return view('admin.users.index', [
-            'users' => $preview === 'empty' ? collect() : $this->users->users($filters),
+            'users' => Pages::of($preview === 'empty' ? collect() : $this->users->users($filters)),
             'filtered' => array_filter($filters) !== [],
             'loadError' => $preview === 'error',
             'locked' => $all->where('status', UserStatus::Locked),
@@ -72,6 +73,8 @@ class UserController extends Controller
 
         return view('admin.users.show', [
             'user' => $record,
+            'activity' => Pages::of($record->activity, pageName: 'activity', fragment: 'activity'),
+            'signIns' => Pages::of($record->sign_ins, pageName: 'sign_ins', fragment: 'sign-ins'),
             'permissions' => $this->roles->permissions(),
             'isLastOwner' => $this->isLastOwner($record),
         ]);

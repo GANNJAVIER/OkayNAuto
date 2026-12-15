@@ -47,3 +47,6 @@
         </tr>
     @endforelse
 </x-data-table>
+@if ($payments instanceof \Illuminate\Contracts\Pagination\LengthAwarePaginator)
+    <x-pagination :items="$payments" noun="payment" />
+@endif

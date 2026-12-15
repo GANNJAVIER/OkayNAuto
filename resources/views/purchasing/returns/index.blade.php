@@ -76,6 +76,7 @@
                     </td></tr>
                 @endforelse
             </x-data-table>
+            <x-pagination :items="$returns" noun="return" />
         </x-card>
     @endif
 @endsection

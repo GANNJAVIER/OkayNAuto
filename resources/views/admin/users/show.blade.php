@@ -156,7 +156,7 @@
                                 <th class="ona-num">Amount</th>
                                 <th>Status</th>
                             </x-slot:head>
-                            @forelse ($user->activity as $entry)
+                            @forelse ($activity as $entry)
                                 <tr>
                                     <td class="text-nowrap small">@date($entry->at, 'M d, Y')<div class="text-secondary">@date($entry->at, 'g:i A')</div></td>
                                     <td>{{ $entry->action }}<div class="small text-secondary">{{ $entry->module }}</div></td>
@@ -182,6 +182,7 @@
                                 </tr>
                             @endforelse
                         </x-data-table>
+                        <x-pagination :items="$activity" noun="activity entry" />
                         @if ($user->activity->isNotEmpty())
                             <div class="px-3 py-2 border-top small">
                                 <a href="{{ route('admin.audit-logs.index', ['user' => $user->id]) }}">Open the full audit trail <i class="bi bi-arrow-right"></i></a>
@@ -198,7 +199,7 @@
                                 <th>Computer</th>
                                 <th>IP address</th>
                             </x-slot:head>
-                            @forelse ($user->sign_ins as $attempt)
+                            @forelse ($signIns as $attempt)
                                 <tr>
                                     <td class="text-nowrap">@date($attempt->at, 'M d, Y g:i A')</td>
                                     <td><x-status-badge :status="$attempt->result" /></td>
@@ -215,6 +216,7 @@
                                 </tr>
                             @endforelse
                         </x-data-table>
+                        <x-pagination :items="$signIns" noun="sign-in" />
                         <div class="px-3 py-2 border-top small text-secondary">
                             An account is locked after {{ \App\Services\Admin\UserService::MAX_FAILED_ATTEMPTS }} wrong passwords in a row.
                         </div>

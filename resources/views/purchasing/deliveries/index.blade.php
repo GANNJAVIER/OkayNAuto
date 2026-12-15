@@ -71,7 +71,7 @@
                     <th class="text-end d-print-none"><span class="visually-hidden">Open</span></th>
                 </x-slot:head>
 
-                @forelse ($deliveries as $delivery)
+                @forelse ($rows as $delivery)
                     <tr>
                         <td class="text-nowrap">
                             <span class="fw-semibold">{{ $delivery->number }}</span>
@@ -111,7 +111,7 @@
                 @if ($deliveries->isNotEmpty())
                     <x-slot:foot>
                         <tr class="fw-semibold">
-                            <td colspan="4">Total ({{ $deliveries->count() }} {{ Str::plural('delivery', $deliveries->count()) }})</td>
+                            <td colspan="4">Total, all pages ({{ $deliveries->count() }} {{ Str::plural('delivery', $deliveries->count()) }})</td>
                             <td class="ona-num">{{ $deliveries->sum('accepted') }}</td>
                             <td class="ona-num">{{ $deliveries->sum('rejected') }}</td>
                             <td class="ona-num">@money($deliveries->sum('invoice_total'))</td>
@@ -121,6 +121,7 @@
                     </x-slot:foot>
                 @endif
             </x-data-table>
+            <x-pagination :items="$rows" noun="delivery" />
         </x-card>
     @endif
 @endsection

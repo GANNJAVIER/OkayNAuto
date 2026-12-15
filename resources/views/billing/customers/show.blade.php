@@ -92,17 +92,18 @@
         </div>
     </div>
 
-    <x-card title="Unpaid receipts" flush class="mb-3">
+    <x-card title="Unpaid receipts" flush class="mb-3" id="unpaid-receipts">
         <x-slot:actions><span class="small text-secondary">Payments are applied oldest first</span></x-slot:actions>
-        @include('billing.payments._receipts', ['receipts' => $customer->open_receipts, 'empty' => 'Nothing unpaid'])
+        @include('billing.payments._receipts', ['receipts' => $unpaid, 'empty' => 'Nothing unpaid'])
+        <x-pagination :items="$unpaid" noun="unpaid receipt" />
     </x-card>
 
     <div class="row g-3">
         <div class="col-lg-7">
-            <x-card title="Payments" flush class="h-100">
+            <x-card title="Payments" flush class="h-100" id="payments">
                 <x-data-table>
                     <x-slot:head><th>OR no.</th><th>Date</th><th>Method</th><th class="ona-num">Amount</th><th class="ona-num">Advance</th></x-slot:head>
-                    @forelse ($customer->payments as $payment)
+                    @forelse ($payments as $payment)
                         <tr>
                             <td><a href="{{ route('billing.payments.show', $payment->id) }}">{{ $payment->reference }}</a></td>
                             <td>@date($payment->date)</td>
@@ -114,13 +115,14 @@
                         <tr><td colspan="5"><x-empty-state title="No payments yet" /></td></tr>
                     @endforelse
                 </x-data-table>
+                <x-pagination :items="$payments" noun="payment" />
             </x-card>
         </div>
         <div class="col-lg-5">
-            <x-card title="Paid receipts" flush class="h-100">
+            <x-card title="Paid receipts" flush class="h-100" id="paid-receipts">
                 <x-data-table>
                     <x-slot:head><th>Receipt</th><th>Date</th><th class="ona-num">Amount</th></x-slot:head>
-                    @forelse ($customer->paid_receipts as $receipt)
+                    @forelse ($paidReceipts as $receipt)
                         <tr>
                             <td>{{ $receipt->reference }}</td>
                             <td>@date($receipt->date)</td>
@@ -130,6 +132,7 @@
                         <tr><td colspan="3"><x-empty-state title="No fully paid receipts yet" /></td></tr>
                     @endforelse
                 </x-data-table>
+                <x-pagination :items="$paidReceipts" noun="paid receipt" />
             </x-card>
         </div>
     </div>
@@ -146,7 +149,7 @@
                 </p>
                 <x-form.input name="amount" type="number" label="Amount to refund" :value="$customer->advance" min="0.01" :max="$customer->advance" step="0.01" required :prepend="config('okaynauto.currency.symbol')" />
                 <x-form.select name="method" label="Refunded by" :options="collect(\App\Enums\PaymentMethod::cases())->mapWithKeys(fn ($m) => [$m->value => $m->label()])->all()" selected="cash" required />
-                <x-form.input name="reference_no" label="Check number" maxlength="40" help="Not needed for cash." />
+                <x-form.input name="reference_no" label="Check number" maxlength="40" help="Required for a check. Not used for cash." data-check-number />
                 <x-form.input name="reason" label="Reason" maxlength="255" required placeholder="e.g. Customer asked for the overpayment back" />                @if ($currentUser->needsApproval('billing_payment_correct'))
                     <div class="form-check">
                         <input class="form-check-input @error('owner_approved') is-invalid @enderror" type="checkbox" id="refund-owner-approved" name="owner_approved" value="1" @checked(old('owner_approved'))>

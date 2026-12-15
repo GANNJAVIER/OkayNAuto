@@ -13,6 +13,7 @@ import { initPageLoader } from './components/page-loader';
 import { initPasswordToggles } from './components/password-toggle';
 import { initReopenModal } from './components/reopen-modal';
 import { initInputFilters } from './components/input-filters';
+import { initCheckNumbers } from './components/check-number';
 
 window.bootstrap = bootstrap;
 
@@ -26,4 +27,5 @@ document.addEventListener('DOMContentLoaded', () => {
   initCharts();
   initReopenModal();
   initInputFilters();
+  initCheckNumbers();
 });

@@ -147,7 +147,8 @@ class ClientRulesTest extends TestCase
         $this->withoutVite()->get('/billing/payments/create')->assertOk()->assertDontSee('Bank transfer')->assertDontSee('transfer');
         $payment = ['customer_id' => 1, 'date' => '2026-12-07', 'amount' => 500];
         $this->post('/billing/payments', $payment + ['method' => 'bank_transfer', 'reference_no' => 'BDO 1'])->assertSessionHasErrors('method');
-        $this->post('/billing/payments', $payment + ['method' => 'check'])->assertSessionHasErrors(['reference_no' => 'Enter the check number.']);
+        $this->post('/billing/payments', $payment + ['method' => 'check'])->assertSessionHasErrors(['reference_no' => 'Enter the check number: it is required for a check.']);
+        $this->post('/billing/payments', $payment + ['method' => 'cash', 'reference_no' => 'BPI 0041900'])->assertSessionHasErrors(['reference_no' => 'A cash payment has no check number. Clear it, or choose Check.']);
         $this->post('/billing/payments', $payment + ['method' => 'check', 'reference_no' => 'BPI 0041900'])->assertSessionHasNoErrors();
         $this->post('/billing/payments', $payment + ['method' => 'cash'])->assertSessionHasNoErrors();
     }

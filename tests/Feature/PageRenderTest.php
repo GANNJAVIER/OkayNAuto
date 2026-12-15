@@ -261,13 +261,17 @@ class PageRenderTest extends TestCase
 
     public function test_categories_list_renders_every_category(): void
     {
-        $response = $this->withoutVite()->get('/inventory/categories')
+        // 15 a page: every category is on page 1 or page 2.
+        $first = $this->withoutVite()->get('/inventory/categories')
             ->assertOk()
             ->assertSeeInOrder(['Categories', 'In use', 'Empty', 'Need restocking'])
-            ->assertSee('Add category');
+            ->assertSee('Add category')
+            ->assertSee('Showing 1–15 of '.count(CategoryService::NAMES).' categories')
+            ->getContent();
+        $both = $first.$this->get('/inventory/categories?page=2')->assertOk()->getContent();
 
         foreach (CategoryService::NAMES as $name) {
-            $response->assertSee($name);
+            $this->assertStringContainsString(e($name), $both);
         }
     }
 

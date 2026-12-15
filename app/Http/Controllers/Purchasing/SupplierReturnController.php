@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Purchasing;
 
 use App\Enums\SupplierReturnStatus;
 use App\Http\Controllers\Controller;
+use App\Support\Pages;
 use App\Services\Purchasing\PurchaseService;
 use App\Services\Purchasing\SupplierReturnService;
 use Illuminate\Http\RedirectResponse;
@@ -26,7 +27,7 @@ class SupplierReturnController extends Controller
         $preview = $request->query('preview');
 
         return view('purchasing.returns.index', [
-            'returns' => $preview === 'empty' ? collect() : $this->returns->list($filters),
+            'returns' => Pages::of($preview === 'empty' ? collect() : $this->returns->list($filters)),
             'summary' => $this->returns->summary(),
             'filtered' => array_filter($filters) !== [],
             'loadError' => $preview === 'error',

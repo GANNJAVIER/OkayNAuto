@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Inventory;
 
 use App\Http\Controllers\Controller;
+use App\Support\Pages;
 use App\Services\Inventory\CategoryService;
 use App\Services\Inventory\StockCountService;
 use Illuminate\Http\RedirectResponse;
@@ -18,7 +19,7 @@ class StockCountController extends Controller
     public function index(): View
     {
         return view('inventory.counts.index', [
-            'counts' => $this->counts->list(),
+            'counts' => Pages::of($this->counts->list()),
             'summary' => $this->counts->summary(),
         ]);
     }

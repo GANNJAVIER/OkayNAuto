@@ -91,7 +91,7 @@
             </p>
             <x-form.input name="amount" type="number" label="Amount received" :value="$payment->amount" min="0.01" step="0.01" required :prepend="config('okaynauto.currency.symbol')" />
             <x-form.select name="method" label="Paid by" :options="collect(\App\Enums\PaymentMethod::cases())->mapWithKeys(fn ($m) => [$m->value => $m->label()])->all()" :selected="$payment->method->value" required />
-            <x-form.input name="reference_no" label="Check number" :value="$payment->reference_no" maxlength="40" help="Not needed for cash." />
+            <x-form.input name="reference_no" label="Check number" :value="$payment->reference_no" maxlength="40" help="Required for a check. Not used for cash." data-check-number />
             <x-form.input name="reason" modal="correct-payment" label="Reason for the correction" maxlength="255" required placeholder="e.g. Amount typed wrong: the check is for ₱5,000" />
             @if ($currentUser->needsApproval('billing_payment_correct'))
                 <div class="form-check">

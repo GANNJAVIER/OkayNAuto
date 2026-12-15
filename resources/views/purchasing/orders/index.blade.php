@@ -139,6 +139,7 @@
                     </tr>
                 @endforelse
             </x-data-table>
+            <x-pagination :items="$orders" noun="purchase order" />
         </x-card>
     @endif
 @endsection

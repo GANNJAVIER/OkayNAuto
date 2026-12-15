@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Purchasing;
 
 use App\Enums\PurchaseOrderStatus;
 use App\Http\Controllers\Controller;
+use App\Support\Pages;
 use App\Services\Purchasing\PurchaseService;
 use App\Services\Purchasing\SupplierReturnService;
 use App\Services\Suppliers\SupplierCostService;
@@ -29,7 +30,7 @@ class PurchaseOrderController extends Controller
         $preview = $request->query('preview');
 
         return view('purchasing.orders.index', [
-            'orders' => $preview === 'empty' ? collect() : $this->purchasing->orders($filters),
+            'orders' => Pages::of($preview === 'empty' ? collect() : $this->purchasing->orders($filters)),
             'summary' => $this->purchasing->orderSummary(),
             'suppliers' => $suppliers->supplierOptions(),
             'filtered' => array_filter($filters) !== [],

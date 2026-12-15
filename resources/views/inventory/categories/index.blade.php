@@ -72,6 +72,7 @@
                 </tr>
             @endforelse
         </x-data-table>
+        <x-pagination :items="$categories" noun="category" />
     </x-card>
 @endsection
 

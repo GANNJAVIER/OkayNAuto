@@ -144,11 +144,7 @@
                 @endforelse
             </x-data-table>
 
-            @if ($users->isNotEmpty())
-                <x-slot:footer>
-                    <span class="small text-secondary">Showing {{ $users->count() }} {{ \Illuminate\Support\Str::plural('user', $users->count()) }}</span>
-                </x-slot:footer>
-            @endif
+            <x-pagination :items="$users" noun="user" />
         </x-card>
     @endif
 

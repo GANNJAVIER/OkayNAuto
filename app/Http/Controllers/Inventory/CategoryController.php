@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Inventory;
 
 use App\Http\Controllers\Controller;
+use App\Support\Pages;
 use App\Services\Inventory\CategoryService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -15,7 +16,7 @@ class CategoryController extends Controller
     public function index(Request $request): View
     {
         return view('inventory.categories.index', [
-            'categories' => $this->categories->list($request->query('q')),
+            'categories' => Pages::of($this->categories->list($request->query('q'))),
             'summary' => $this->categories->summary(),
         ]);
     }
