@@ -15,7 +15,7 @@ use App\Support\DocumentNumber;
 use App\Support\Format;
 use App\Support\Lock;
 use App\Support\Procedure;
-use App\Support\SampleData;
+use App\Support\Rows;
 use App\Support\StoreHours;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
@@ -377,7 +377,7 @@ class PurchaseService
         $suppliers = $this->suppliers->profiles()->keyBy('id');
         $deliveries = $this->allDeliveries()->groupBy('order_id');
 
-        return SampleData::collect($this->records->orderRows())
+        return Rows::collect($this->records->orderRows())
             ->each(function ($order) use ($products, $suppliers, $deliveries) {
                 $supplier = $suppliers[$order->supplier_id];
                 $order->number = self::orderNumber($order->id);
@@ -443,7 +443,7 @@ class PurchaseService
                 'text' => ($order->deliveries->isEmpty() ? 'Order cancelled: ' : 'Rest of the order closed: ').$c->reason];
         }
 
-        return SampleData::collect($entries)->sortBy('at')->values();
+        return Rows::collect($entries)->sortBy('at')->values();
     }
 
     /**
@@ -456,7 +456,7 @@ class PurchaseService
         $orders = collect($this->records->orderRows())->keyBy('id');
         $payables = $this->suppliers->payables()->keyBy('delivery_ref');
 
-        return SampleData::collect($this->records->deliveryRows())
+        return Rows::collect($this->records->deliveryRows())
             ->each(function ($d) use ($products, $suppliers, $orders, $payables) {
                 $order = $orders[$d->order_id];
                 $ordered = collect($order['lines'])->keyBy('product_id');

@@ -1,6 +1,6 @@
 # OkayNAuto database
 
-Generated from the live PostgreSQL database by `php database/schema-doc.php` on Dec 15, 2026. Do not edit by hand: change the migration, run `php artisan migrate:fresh --seed`, then run the script again.
+Generated from the live PostgreSQL database by `php artisan okaynauto:schema-doc` on Dec 16, 2026. Do not edit by hand: change the migration, run `php artisan migrate:fresh --seed`, then run the command again.
 
 38 application tables. Laravel's own tables (cache, cache_locks, failed_jobs, job_batches, jobs, migrations, sessions, password_reset_tokens) are left out: they are framework plumbing, not store data. Sessions and cache are kept in files, not in these tables.
 

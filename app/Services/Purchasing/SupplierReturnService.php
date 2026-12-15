@@ -13,7 +13,7 @@ use App\Support\DocumentNumber;
 use App\Support\Format;
 use App\Support\Lock;
 use App\Support\Procedure;
-use App\Support\SampleData;
+use App\Support\Rows;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -204,7 +204,7 @@ class SupplierReturnService
     {
         $deliveries = $this->purchasing->deliveries()->keyBy('id');
 
-        return SampleData::collect($this->rows())
+        return Rows::collect($this->rows())
             ->each(function ($r) use ($deliveries) {
                 $delivery = $deliveries[$r->delivery_id];
                 $costs = $delivery->lines->keyBy('product_id');

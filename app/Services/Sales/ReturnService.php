@@ -14,7 +14,7 @@ use App\Support\DocumentNumber;
 use App\Support\Format;
 use App\Support\Lock;
 use App\Support\Procedure;
-use App\Support\SampleData;
+use App\Support\Rows;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -127,7 +127,7 @@ class ReturnService
 
     private function all(): Collection
     {
-        return SampleData::collect($this->rows())->each(function ($return) {
+        return Rows::collect($this->rows())->each(function ($return) {
             $sale = $this->sales->find($return->sale_id);
             $lines = $sale->items->keyBy('product_id');
 

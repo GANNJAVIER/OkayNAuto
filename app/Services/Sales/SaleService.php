@@ -14,7 +14,7 @@ use App\Support\DocumentNumber;
 use App\Support\Format;
 use App\Support\Lock;
 use App\Support\Procedure;
-use App\Support\SampleData;
+use App\Support\Rows;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
@@ -480,7 +480,7 @@ class SaleService
         $products = $this->products->list()->keyBy('id');
         $customers = $this->customers->options();
 
-        return SampleData::collect($this->records->rows($ids))
+        return Rows::collect($this->records->rows($ids))
             ->each(fn ($sale) => $this->complete($sale, $products, $customers))
             ->values();
     }
@@ -559,7 +559,7 @@ class SaleService
             }
         }
 
-        return SampleData::collect($entries)->sortBy('at')->values();
+        return Rows::collect($entries)->sortBy('at')->values();
     }
 
     /**

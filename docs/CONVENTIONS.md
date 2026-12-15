@@ -25,7 +25,7 @@ Every module is built; there are no placeholder pages left. A new screen gets a 
 
 | Phase | What happens | What changes |
 |---|---|---|
-| **1. Frontend first (done)** | All screens built as Blade views with sample data | `app/Services/*` return `SampleData` objects; forms post to real routes that answer with `$this->pending()` |
+| **1. Frontend first (done)** | All screens built as Blade views with sample data | `app/Services/*` return `Rows` objects; forms post to real routes that answer with `$this->pending()` |
 | **2. Backend (current)** | PostgreSQL, one module at a time, in the [backend plan](https://claude.ai/artifact/EXZbdupjqBDMBHSVq5D5cY)'s order. Phase 0 (Foundation) is done: sign-in, users, roles enforced on every page and button, audit trail, settings, document numbers. Phase 1 (Inventory and Suppliers) is done: products, categories, the stock ledger, adjustments, counts, suppliers, agents and supplier costs. Phase 2 (Purchasing and Accounts Payable) is done: orders, deliveries, supplier invoices, returns and payments. Phase 3 (Sales) is done: trusted customers, credit holds and exceptions, sales, pending items, cancellations, returns and exchanges. Phase 4 (Billing) is done: customer payments, corrections and voids, advance refunds, month-end statements and the owner's statement corrections | Service method bodies switch to queries and keep their shapes; controllers swap `pending()` for the service's save and a real redirect (section 17) |
 
 Views and controllers should **not** need rewriting in phase 2. That is why:
@@ -38,12 +38,13 @@ Views and controllers should **not** need rewriting in phase 2. That is why:
 
 ```
 app/
+  Console/Commands/         artisan okaynauto:* tools (backup, generate-history, use-database, app-login, schema-doc)
   Enums/                    Role, PaymentType, BalanceStatus, StockStatus, MovementType, CountStatus, PaymentMethod, PaymentTerm, SupplierStatus, UserStatus, SignInResult, PermissionLevel, AuditEvent, BackupStatus, BackupType, SaleStatus, ItemCondition, ReturnResolution, PurchaseOrderStatus, RejectReason, SupplierReturnStatus (add your module's statuses here)
-  Http/Controllers/         DashboardController, Auth/LoginController; add <Module>/ folders (Inventory, Purchasing, …)
+  Http/Controllers/<Module>/  one folder per module (Auth, Dashboard, Inventory, Purchasing, …)
   Http/Middleware/          PlainQueryValues (URL filters are plain text; registered in bootstrap/app.php)
   Services/<Module>/        business logic + data access (module services hold sample data for now; DashboardService only reads other modules' services)
   Support/                  Navigation (sidebar menu), Format (money/date), Pages (lists in pages), DocumentNumber
-                            (SR-0154, PO-0062…), Period (date ranges), Csv (Excel downloads), SampleData (phase 1 only)
+                            (SR-0154, PO-0062…), Period (date ranges), Csv (Excel downloads), Rows (database rows → objects for the views)
   View/Components/          class-based Blade components (Sidebar)
 config/okaynauto.php        store info, currency, demo user
 routes/web.php              guest routes + includes routes/modules/*.php
@@ -60,6 +61,14 @@ resources/
                             x-chart, x-filter-bar, x-money, x-empty-state, x-pagination, x-period-picker,
                             x-form.input/select/textarea
   views/<module>/<resource>/  index, create, edit, show, _form
+database/
+  migrations/, seeders/     the schema (tables, roles, triggers, functions, procedures) and the sample records
+  demo/                     psql scripts that show each DBA feature (roles, triggers, procedures, 1M rows, indexes)
+  backup/                   the full backup for submission (pg_dump), its roles and how to restore it
+tests/
+  Feature/<Module>/         each module's screens, rules and saves (Admin, Billing, Inventory, …)
+  Feature/Database/         roles, triggers, read functions, write procedures, 1M-row generator, backup, HA
+  Feature/*.php             rules that cover every screen (render, accessibility, input, paging, store hours)
 public/images/logo.png
 ```
 
@@ -349,7 +358,7 @@ The views get the signed-in account as `$currentUser` (a `User` model: `name`, `
   its closing date, so October (due Nov 7) left unpaid when November closes gives an **October – November** SOA
   listing every transaction of both months (`StatementService::coverage()`). A month not yet due is not rolled in.
 - The dashboard's receivables card and aging chart read `CustomerService`, so they always match Billing.
-- Sample data is written around `SampleData::TODAY` (Dec 7, 2026) so due dates and aging don't drift; real data uses today(). Due dates, aging and the dashboard date read it until phase 5; the date fields of new records (payment, delivery and expected dates) use today() (section 17).
+- Due dates, aging, the dashboard date and the date fields of new records (payment, delivery and expected dates) all use `today()` (section 17). The tests pin `today()` to Dec 7, 2026, the day the sample records are written around (`Tests\TestCase::TODAY`).
 
 ## 13. Sales, pending items and returns
 
@@ -576,11 +585,10 @@ The views get the signed-in account as `$currentUser` (a `User` model: `name`, `
 - **Services read many times per page** (`ProductService`, `SupplierService`, `PurchaseRecords`, `SaleRecords`, Billing's
   `Ledger`, `SettingService`, `RoleService`) are `scoped` in `AppServiceProvider` and keep a memo of their rows; a save clears it (`refresh()`).
   Import the class in the provider: a scoped binding to a name that is not imported silently binds nothing.
-- **Dates:** the sample records are written around `SampleData::TODAY` (Dec 7, 2026) and screens still use it until
-  phase 5 replaces it with `today()`. New records (sign-ins, audit entries, saves) use the real time, and their date
-  fields default to and are checked against `today()` (delivery and payment dates). Until phase 5,
-  screens that count from "today" (this month's report period, days to a due date, late orders, "Receipts today",
-  aging) still count from Dec 7, but Billing's receipts and payments include records saved after it, so a credit sale
-  made today is on the customer's balance at once (`Ledger::ledger()`).
+- **Dates:** every screen counts from the real `today()`: this month's report period, days to a due date, late
+  orders, "Receipts today" and aging. New records (sign-ins, audit entries, saves) use the real time, and their date
+  fields default to and are checked against `today()` (delivery and payment dates). The tests pin `today()` to
+  Dec 7, 2026 (`Tests\TestCase::TODAY`); the database's `now()` cannot be pinned, so tests that write dates use
+  `databaseNow()`.
   The PostgreSQL session runs in the app's time zone (`config/database.php`, `timezone`), so the database's own `now()`
   agrees with the app's.

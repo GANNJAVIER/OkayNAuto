@@ -6,7 +6,7 @@ use App\Enums\AuditEvent;
 use App\Enums\BackupStatus;
 use App\Enums\BackupType;
 use App\Support\Procedure;
-use App\Support\SampleData;
+use App\Support\Rows;
 use Illuminate\Contracts\Process\ProcessResult;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
@@ -52,7 +52,7 @@ class BackupService
     {
         $latest = null;
 
-        return SampleData::collect($this->backupRows())
+        return Rows::collect($this->backupRows())
             ->map(function (object $backup) use (&$latest) {
                 $backup->is_latest = false;
                 if ($latest === null && $backup->status === BackupStatus::Completed) {
@@ -76,7 +76,7 @@ class BackupService
     {
         $row = DB::table('backup_schedule')->leftJoin('users', 'users.id', '=', 'backup_schedule.updated_by')
             ->where('backup_schedule.id', 1)->select('backup_schedule.*', 'users.name as updated_by_name')->first();
-        $schedule = SampleData::object([
+        $schedule = Rows::object([
             'enabled' => (bool) ($row->enabled ?? false),
             'time' => substr($row->run_at ?? '19:00', 0, 5),
             'keep' => (int) ($row->keep ?? 14),
@@ -149,7 +149,7 @@ class BackupService
      */
     public function restores(): Collection
     {
-        return SampleData::collect(DB::table('backup_restores as r')
+        return Rows::collect(DB::table('backup_restores as r')
             ->join('users', 'users.id', '=', 'r.restored_by')
             ->leftJoin('backups as safety', 'safety.id', '=', 'r.safety_backup_id')
             ->orderByDesc('r.started_at')->orderByDesc('r.id')

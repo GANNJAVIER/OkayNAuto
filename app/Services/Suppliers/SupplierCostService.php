@@ -7,7 +7,7 @@ use App\Services\Admin\AuditLogService;
 use App\Services\Inventory\ProductService;
 use App\Services\Purchasing\PurchaseService;
 use App\Support\Procedure;
-use App\Support\SampleData;
+use App\Support\Rows;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
@@ -85,7 +85,7 @@ class SupplierCostService
         return $this->products->list()
             ->map(fn ($p) => (object) ['id' => $p->id, 'name' => $p->name, 'sku' => $p->sku, 'category' => $p->category, 'unit' => $p->unit])
             ->map(function (object $product) use ($offers, $suppliers) {
-                $product->offers = SampleData::collect($offers->where('product_id', $product->id)
+                $product->offers = Rows::collect($offers->where('product_id', $product->id)
                     ->map(fn ($offer) => [
                         'supplier_id' => $offer['supplier_id'],
                         'supplier' => $suppliers[$offer['supplier_id']]['name'],

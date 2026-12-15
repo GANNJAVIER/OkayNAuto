@@ -14,7 +14,7 @@ use App\Support\DocumentNumber;
 use App\Support\Format;
 use App\Support\Lock;
 use App\Support\Procedure;
-use App\Support\SampleData;
+use App\Support\Rows;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -53,7 +53,7 @@ class SupplierService
     {
         $payables = $this->payables();
 
-        return SampleData::collect($this->supplierRows())
+        return Rows::collect($this->supplierRows())
             ->map(function (object $supplier) use ($payables) {
                 $open = $payables->where('supplier_id', $supplier->id)->where('balance', '>', 0);
 
@@ -111,7 +111,7 @@ class SupplierService
         $invoices = $this->purchases->invoices()->keyBy('delivery_ref');
 
         // Each invoice is a Purchasing delivery; only its payments are kept here.
-        return SampleData::collect($this->payableRows())
+        return Rows::collect($this->payableRows())
             ->map(function (object $payable) use ($suppliers, $today, $invoices) {
                 $invoice = $invoices[$payable->delivery_ref];
                 foreach (['invoice', 'supplier_id', 'po_ref', 'invoice_date', 'amount'] as $key) {
@@ -212,7 +212,7 @@ class SupplierService
      */
     public function profiles(): Collection
     {
-        return SampleData::collect($this->supplierRows());
+        return Rows::collect($this->supplierRows());
     }
 
     /**
